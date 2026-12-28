@@ -15,6 +15,13 @@
   }
   Q.applyTheme = applyTheme;
 
+  Q.isClient = function () {
+    let stored = false;
+    try { stored = sessionStorage.getItem('q_client') === '1'; } catch (_) {}
+    return stored || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
+      document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
+  };
+
   Q.steamButton = function (label, next, large, direct) {
     const target = next || '/lobby';
     // By default go through /signin so an access code is required first.
@@ -187,7 +194,7 @@
     const inClient = storedClient || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
       document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
     const navExtra = upgrade + (inClient ? '' :
-      '<a class="btn btn-sm btn-ghost" href="/assets/downloads/Queued-Client-win.exe" download title="Download the Queued client" aria-label="Download the Queued client">⤓</a>');
+      '<a class="btn btn-sm btn-ghost" href="/api/client/download" title="Download the Queued client" aria-label="Download the Queued client">⤓</a>');
     const account = user
       ? '<div class="account-menu">' +
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +

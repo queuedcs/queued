@@ -484,6 +484,10 @@
     state.locked = locked;
     $('referral-box').hidden = !locked;
     $('queue-btn').disabled = locked;
+    if (state.config.clientRequiredForPlay && !Q.isClient()) {
+      notice('Play is available in the Queued client. Download it from the Client page.');
+      $('queue-btn').disabled = true;
+    }
     $('server-addr').textContent = state.config.serverAddr || 'Not configured';
     $('mm-open').textContent = state.config.matchmakingOpen ? 'Open' : 'Closed. Waiting for a live server';
     renderScenes();

@@ -27,6 +27,7 @@ DEFAULTS = {
     "DATHOST_API_KEY": "",
     "DATHOST_API_HEADER": "X-Dathost-Api-Key",
     "SERVER_API_KEY": "",
+    "CLIENT_REQUIRED_FOR_PLAY": "0",
     "SMTP_HOST": "smtp.gmail.com",
     "SMTP_PORT": "587",
     "SMTP_USER": "",

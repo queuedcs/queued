@@ -31,7 +31,6 @@ ACCESS = _access_cookie()
 PAGES = [
     "/", "/signin", "/lobby", "/leaderboard", "/compare", "/friends", "/forum",
     "/shop", "/upgrade", "/account", "/support", "/client", "/favicon.svg", "/assets/steam.svg",
-    "/assets/Queued-Client.bat",
     "/css/theme.css", "/css/app.css",
     "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js",
     "/js/profile.js", "/js/match.js", "/js/compare.js", "/js/charts.js", "/js/signin.js",

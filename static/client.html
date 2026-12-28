@@ -24,11 +24,10 @@
         <div class="num">CLIENT STATUS</div>
         <h3>Installable web app</h3>
         <p>The full Queued experience runs in the browser today. Install it as an app window from this page; a signed desktop installer is not published yet.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <a class="btn btn-primary download-only" href="/assets/downloads/Queued-Client-win.exe" download>⤓ Download Queued Client</a>
+        <div id="download-area" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <a class="btn btn-primary download-only" id="client-download" href="/api/client/download">⤓ Download Queued Client</a>
           <button class="btn download-only" id="install-btn">Install web app</button>
           <button class="btn download-only" id="open-window">Open client window</button>
-          <a class="btn btn-sm btn-ghost download-only" href="/assets/Queued-Client.bat" download>Lightweight launcher (.bat)</a>
           <span class="tiny muted" id="install-msg"></span>
         </div>
         <div class="tiny muted" style="margin-top:8px" id="client-state">The launcher opens Queued in its own app window with no tabs. Windows may warn about downloaded scripts.</div>

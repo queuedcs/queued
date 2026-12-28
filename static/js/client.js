@@ -12,6 +12,14 @@
       document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
       const st = document.getElementById('client-state');
       if (st) st.textContent = 'You are running the Queued client.';
+    } else {
+      const dl = document.getElementById('client-download');
+      const u = Q.session.user;
+      if (dl && !u) {
+        dl.outerHTML = '<a class="btn btn-primary" href="/signin?next=%2Fclient">Sign in to download</a>';
+      } else if (dl && !u.canMatchmake) {
+        dl.outerHTML = '<a class="btn btn-primary" href="/lobby">Enter a referral code to download</a>';
+      }
     }
     const themeButtons = function () {
       const cur = document.documentElement.getAttribute('data-theme');

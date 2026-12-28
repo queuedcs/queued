@@ -13,6 +13,7 @@ import json
 import mimetypes
 import re
 import secrets
+import shutil
 import sqlite3
 import sys
 import threading
@@ -46,6 +47,9 @@ BG_DIR = DATA / "backgrounds"
 BG_DIR.mkdir(parents=True, exist_ok=True)
 STEAM_IMG_DIR = DATA / "steamimg"
 STEAM_IMG_DIR.mkdir(parents=True, exist_ok=True)
+CLIENT_DIR = DATA / "client"
+CLIENT_DIR.mkdir(parents=True, exist_ok=True)
+CLIENT_INSTALLER = CLIENT_DIR / "Queued-Client-win.exe"
 COOKIE_RE = re.compile(r"(?:^|;\s*)q_session=([A-Za-z0-9_\-]+)")
 ACCESS_COOKIE = "q_access"
 MAX_BODY = 12 * 1024 * 1024
@@ -235,6 +239,7 @@ def public_config(conn, private: bool = False) -> dict:
         "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if private else "",
         "plusCheckout": bool(CFG.get("STRIPE_SECRET_KEY") and CFG.get("STRIPE_PRICE_PLUS")),
         "discordConfigured": bool(CFG.get("DISCORD_CLIENT_ID") and CFG.get("DISCORD_CLIENT_SECRET")),
+        "clientRequiredForPlay": CFG.get("CLIENT_REQUIRED_FOR_PLAY", "0") == "1",
         "cosmeticsPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if private else "",
         "csstRipBase": "https://csst.at/profile/",
         "csstApiConfigured": bool(CFG.get("CSST_API_KEY", "")),
@@ -1358,6 +1363,9 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/steamimg/"):
                 self.steam_item_image(path.rsplit("/", 1)[-1])
                 return
+            if path == "/api/client/download":
+                self.client_download(conn, sid)
+                return
             if path.startswith("/api/inventory/"):
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
                 target = resolve_user(conn, ident)
@@ -2019,6 +2027,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- actions ----------
     def lobby_create(self, conn, sid, data):
+        if CFG.get("CLIENT_REQUIRED_FOR_PLAY", "0") == "1" and "q_client=1" not in self.headers.get("Cookie", ""):
+            self.send_json({"error": "Use the Queued client to play", "clientRequired": True}, 403)
+            return
         u = user_public(conn, sid)
         if not u["canMatchmake"]:
             self.send_json({"error": "Enter a referral code to unlock matchmaking", "referralRequired": True}, 403)
@@ -2782,6 +2793,34 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Stripe did not return a checkout URL"}, 502)
             return
         self.send_json({"url": url})
+
+    def client_download(self, conn, sid):
+        if not sid:
+            self.send_redirect("/signin?next=/client")
+            return
+        u = user_public(conn, sid)
+        if not u["canMatchmake"]:
+            self.send_json({"error": "Enter a referral code to download the client", "referralRequired": True}, 403)
+            return
+        if not rate_ok(sid, "client-download", 5, 3600):
+            self.send_json({"error": "Too many downloads. Try again later."}, 429)
+            return
+        if not CLIENT_INSTALLER.is_file():
+            self.send_json({"error": "client is not published yet"}, 404)
+            return
+        size = CLIENT_INSTALLER.stat().st_size
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", 'attachment; filename="Queued-Client-win.exe"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            with open(CLIENT_INSTALLER, "rb") as f:
+                shutil.copyfileobj(f, self.wfile, 64 * 1024)
+        except BrokenPipeError:
+            pass
 
     def upload_background(self, conn, sid, data):
         if not is_founder(sid):
