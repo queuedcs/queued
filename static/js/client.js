@@ -86,7 +86,6 @@
       status.textContent = 'Recording 3 seconds…';
       setTimeout(function () { try { rec.stop(); } catch (_) {} }, 3000);
     });
-    fillDevices();
     const modeBox = document.getElementById('mic-mode');
     const keyBtn = document.getElementById('ptt-key');
     const paintVoice = function () {

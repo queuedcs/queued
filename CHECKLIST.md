@@ -410,6 +410,38 @@ Tests: `SIGN-IN CODE TEST: ALL PASS`, `SIGN-IN UI TEST: ALL PASS`, `smoke.py` AL
 
 The Electron installer cannot be built in this environment (no Node/Rust toolchain), but the scaffold and free Windows build workflow are ready for a GitHub repository.
 
+## Round 35: all 25 audit items
+
+| # | Item | Status | Evidence |
+|---|------|--------|----------|
+| 1 | Match result authority | Mitigated | Team results must agree and opposing teams cannot both win; finalization is audit-logged. A true server result still needs the game server. |
+| 2 | Access key in logs | Fixed | Query strings are stripped from logs; gate form posts. Verified log line contains no key. |
+| 3 | Electron mic permission by origin | Fixed | Media permission only for queuedcs.com; navigation allowlist added. Code review only (no Electron runtime here). |
+| 4 | Stripe renewal metadata | Fixed | Reads line/subscription metadata and history. Test: invoice without top-level metadata still granted and set period end. |
+| 5 | Steam notice bypass | Fixed | Server interstitial unless `ack=1`; verified 200 notice then 303 to Steam. |
+| 6 | Rating UI when not allowed | Fixed | `canRate` in the profile payload; card explains instead of offering stars. Shared-match helper tested. |
+| 7 | Veto race | Fixed | Atomic conditional insert + unique `(match_id, map)`. Veto test passes. |
+| 8 | Voice hidden polling / mic release | Fixed | Polling pauses when hidden; mic stops on leave; connection failure tears down. Voice test still connects on both sides. |
+| 9 | Generic shop link | Fixed | Only per-item links are used. |
+| 10 | Partial refund | Fixed | Test: partial refund keeps Plus and logs; full refund revokes. |
+| 11 | Season ended lock | Fixed | Only an upcoming season blocks readying. |
+| 12 | Electron lockfile | Fixed | `package-lock.json` generated with Node 20; workflow uses `npm ci`. |
+| 13 | Tests in repo / CI | Fixed | `tests/` with separation, founder and Stripe suites, plus `.github/workflows/tests.yml`. All pass. |
+| 14 | Zero-match players ranked | Fixed | Solo ladder requires a confirmed solo match. Test asserts zero-match player excluded. |
+| 15 | Silent ticket email failure | Fixed | Two retries, then a `ticket-email-failed` audit row. Tested. |
+| 16 | Duo region filter | Fixed | Matches either pair member's region. |
+| 17 | Co-founder "Free" label | Fixed | Shows Founder access. |
+| 18 | Stale README | Fixed | Rewritten for the current product. |
+| 19 | Dead sign-in branch | Fixed | Removed. |
+| 20 | Half-star rounding | Fixed | Renders `½` instead of rounding up. |
+| 21 | Session cleanup | Fixed | Housekeeping thread every 6 hours. |
+| 22 | Workflow permissions | Fixed | `contents: read`. |
+| 23 | Mic list before permission | Fixed | Only populated after mic access. |
+| 24 | Alert timeout race | Fixed | Timeout stored and cleared. |
+| 25 | Voice cleanup/comment | Fixed | Comment updated; failed offer tears down cleanly. |
+
+Final suites: `check.py`, `smoke.py`, `tests/test_separation.py`, `tests/test_founders.py`, `tests/test_stripe.py`, gate, sign-in, veto and voice tests all pass.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

@@ -20,7 +20,7 @@
 
   const state = {
     user: null, config: {}, lobby: null, invites: [], friends: [], region: 'NA',
-    audioCtx: null, alertTimer: null, alertAudio: null, acceptFor: null, acceptTimer: null,
+    audioCtx: null, alertTimer: null, alertStopTimer: null, alertAudio: null, acceptFor: null, acceptTimer: null,
   };
 
   function initAudio() {
@@ -65,12 +65,14 @@
     stopAlert();
     playAlert();
     state.alertTimer = setInterval(playAlert, 2500);
-    setTimeout(stopAlert, 30000);
+    state.alertStopTimer = setTimeout(stopAlert, 30000);
   }
 
   function stopAlert() {
     if (state.alertTimer) clearInterval(state.alertTimer);
     state.alertTimer = null;
+    if (state.alertStopTimer) clearTimeout(state.alertStopTimer);
+    state.alertStopTimer = null;
     if (state.alertAudio) { try { state.alertAudio.pause(); } catch (_) {} }
   }
 
@@ -421,8 +423,8 @@
       if (!state.lobby) return;
       const s = state.config.season || {};
       const t = Date.now();
-      const active = !s.startsAt || (t >= new Date(s.startsAt).getTime() && t <= new Date(s.endsAt).getTime());
-      if (!active) {
+      const beforeSeason = s.startsAt && t < new Date(s.startsAt).getTime();
+      if (beforeSeason) {
         const btn = this;
         btn.classList.remove('shake');
         void btn.offsetWidth;

@@ -1,4 +1,4 @@
-/* Microphone permission and level meter. Capture only; peer voice transport is a later step. */
+/* Microphone capture, talk controls, and 1:1 lobby voice over WebRTC. */
 (function () {
   'use strict';
   const Q = window.Q;
@@ -160,22 +160,28 @@
     pc.onconnectionstatechange = function () {
       const el = document.getElementById('voice-status');
       if (el) el.textContent = 'Voice: ' + pc.connectionState;
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') Q.stopVoice();
     };
     Q.voice.pc = pc;
     Q.voice.peer = peerSid;
     Q.voice.since = 0;
     Q.voice.pending = [];
-    if (Q.session.user.steamid64 < peerSid) {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      Q.sendVoiceSignal(peerSid, 'offer', { sdp: pc.localDescription });
+    try {
+      if (Q.session.user.steamid64 < peerSid) {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        Q.sendVoiceSignal(peerSid, 'offer', { sdp: pc.localDescription });
+      }
+    } catch (_) {
+      Q.stopVoice();
+      return false;
     }
     Q.voice.poll = setInterval(Q.pollVoice, 1000);
     return true;
   };
 
   Q.pollVoice = async function () {
-    if (!Q.voice.pc) return;
+    if (!Q.voice.pc || document.visibilityState === 'hidden') return;
     try {
       const d = await Q.get('/api/voice/signals?since=' + Q.voice.since);
       for (const s of (d.signals || [])) {
@@ -215,6 +221,11 @@
     Q.voice.peer = null;
     Q.voice.since = 0;
     Q.voice.pending = [];
+    if (Q.micStream) {
+      Q.micStream.getTracks().forEach(function (t) { t.stop(); });
+      Q.micStream = null;
+    }
+    Q.applyMicMode();
     const au = document.getElementById('remote-audio');
     if (au) au.srcObject = null;
     const st = document.getElementById('voice-status');

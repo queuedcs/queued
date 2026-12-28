@@ -121,12 +121,21 @@ def handle_event(event: dict) -> tuple[str, int]:
             amount = data[field]
             break
 
-    metadata = data.get("metadata") or {}
+    lines_data = (data.get("lines") or {}).get("data") or []
+    sub_details = data.get("subscription_details") or {}
+    metadata = {}
+    if lines_data and isinstance(lines_data[0].get("metadata"), dict):
+        metadata.update(lines_data[0]["metadata"])
+    if isinstance(sub_details.get("metadata"), dict):
+        metadata.update(sub_details["metadata"])
+    if isinstance(data.get("metadata"), dict):
+        metadata.update(data["metadata"])
     custom = metadata.get("steamid64") or ""
     if not str(custom).isdigit() or len(str(custom)) != 17:
         custom = ""
     customer_id = str(data.get("customer", ""))
-    subscription_id = str(data.get("subscription", ""))
+    subscription_id = str(data.get("subscription") or sub_details.get("subscription") or "")
+
 
     with connect() as conn:
         try:
@@ -146,6 +155,13 @@ def handle_event(event: dict) -> tuple[str, int]:
             conn.commit()
             return "test mode ignored", 200
 
+        if not custom and subscription_id:
+            row = conn.execute(
+                "SELECT steamid64 FROM subscription_history WHERE stripe_subscription_id=?",
+                (subscription_id,),
+            ).fetchone()
+            if row:
+                custom = row["steamid64"]
         if custom:
             exists = conn.execute(
                 "SELECT 1 FROM users WHERE steamid64=?", (custom,)
@@ -246,16 +262,17 @@ def handle_event(event: dict) -> tuple[str, int]:
             if target:
                 accrue_tenure(conn, target, status == "active")
                 record_subscription(conn, sub_id, target, status, int(data.get("current_period_end", 0) or 0))
+            period_end = int(data.get("current_period_end", 0) or 0)
             if sub_id:
                 conn.execute(
-                    "UPDATE subscriptions SET status=?, updated_at=? WHERE stripe_subscription_id=?",
-                    (status, now(), sub_id),
+                    "UPDATE subscriptions SET status=?, current_period_end=?, updated_at=? WHERE stripe_subscription_id=?",
+                    (status, period_end, now(), sub_id),
                 )
             if target:
                 member = "duo" if status == "active" else "free"
                 conn.execute(
-                    "UPDATE users SET membership=? WHERE steamid64=?",
-                    (member, target),
+                    "UPDATE users SET membership=?, membership_expires_at=? WHERE steamid64=?",
+                    (member, period_end if status == "active" else 0, target),
                 )
         elif etype == "charge.refunded":
             if customer_id:
@@ -264,16 +281,26 @@ def handle_event(event: dict) -> tuple[str, int]:
                     (customer_id,),
                 ).fetchone()
                 if row:
-                    accrue_tenure(conn, row["steamid64"], False)
-                    conn.execute(
-                        "UPDATE users SET membership='free', membership_expires_at=0 WHERE steamid64=?",
-                        (row["steamid64"],),
+                    amt, refunded = data.get("amount"), data.get("amount_refunded")
+                    full = bool(data.get("refunded")) or (
+                        isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
                     )
-                    # Policy: a refund ends membership; purchased cosmetics stay
-                    # and are logged for the owner to review manually.
-                    conn.execute(
-                        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                        ("stripe", "refund-kept-cosmetics", row["steamid64"], now()),
-                    )
+                    if full:
+                        accrue_tenure(conn, row["steamid64"], False)
+                        conn.execute(
+                            "UPDATE users SET membership='free', membership_expires_at=0 WHERE steamid64=?",
+                            (row["steamid64"],),
+                        )
+                        # Policy: a full refund ends membership; purchased cosmetics stay
+                        # and are logged for the owner to review manually.
+                        conn.execute(
+                            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                            ("stripe", "refund-kept-cosmetics", row["steamid64"], now()),
+                        )
+                    else:
+                        conn.execute(
+                            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                            ("stripe", "partial-refund", row["steamid64"], now()),
+                        )
         conn.commit()
     return "ok", 200

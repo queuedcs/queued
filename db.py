@@ -389,6 +389,7 @@ def migrate(conn) -> None:
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_match_veto_unique ON match_veto(match_id, map)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_voice_signals_to ON voice_signals(to_sid, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_elo_history_mode ON elo_history(steamid64, mode, recorded_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_qid ON users(qid) WHERE qid IS NOT NULL")

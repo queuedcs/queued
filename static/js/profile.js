@@ -36,8 +36,10 @@
   }
 
   function stars(avg) {
-    const n = Math.round(Number(avg) || 0);
-    return '★★★★★'.slice(0, Math.max(0, Math.min(5, n))) + '☆☆☆☆☆'.slice(0, 5 - Math.max(0, Math.min(5, n)));
+    const n = Math.max(0, Math.min(5, Number(avg) || 0));
+    const full = Math.floor(n);
+    const half = n - full >= 0.5;
+    return '★'.repeat(full) + (half ? '½' : '') + '☆'.repeat(5 - full - (half ? 1 : 0));
   }
 
   const REP_TAGS_UI = [
@@ -97,6 +99,10 @@
       return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
         '<a class="btn btn-sm" style="margin-top:10px" href="/signin?next=' +
         encodeURIComponent('/u/' + (p.vanity || p.steamid64)) + '">Sign in with Steam to rate</a></div>';
+    }
+    if (!p.canRate) {
+      return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
+        '<div class="tiny muted" style="margin-top:10px">You can rate players after finishing a match with them.</div></div>';
     }
     const mine = p.myReputation || { stars: 0, tags: [] };
     const chosen = Number(mine.stars) || 0;
@@ -294,7 +300,10 @@
             '<div class="kv"><span>Background</span><span>' + Q.esc(String(p.background).indexOf('map:') === 0 ? 'Map photo' : String(p.background).indexOf('upload:') === 0 ? 'Uploaded photo' : p.background) + '</span></div>' +
             '<div class="kv"><span>Frame</span><span>' + Q.esc(String(p.frame).replace('frame-', '')) + '</span></div>' +
             '<div class="kv"><span>Badge</span><span>' + Q.esc(String(p.badge).replace('badge-', '')) + '</span></div>' +
-            '<div class="kv"><span>Membership</span><span>' + (p.tier ? 'Queued Plus · ' + Q.esc(p.tier.name) + ' (' + Q.esc(p.paidMonths || 0) + ' paid months)' : 'Free') + '</span></div>' +
+            '<div class="kv"><span>Membership</span><span>' +
+              (p.tier ? 'Queued Plus · ' + Q.esc(p.tier.name) + ' (' + Q.esc(p.paidMonths || 0) + ' paid months)'
+                : (p.isCreator || p.isCofounder) ? 'Founder access'
+                  : p.hasPlus ? 'Plus (friend of founder)' : 'Free') + '</span></div>' +
             '<div class="kv"><span>Badges earned</span><span>' + Q.esc((p.badges || []).length) + ' / ' + Q.esc((p.badgeCatalog || []).length) + '</span></div>' +
           '</div>' +
         '</div>' +

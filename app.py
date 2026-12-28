@@ -16,6 +16,7 @@ import secrets
 import sqlite3
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -279,18 +280,27 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
                 "vanity": r["vanity"] or "",
                 "steamid64": r["steamid64"],
             }
-    reward = conn.execute(
-        """SELECT COUNT(*) AS place FROM users u
-           WHERE u.elo > ? OR (u.elo = ? AND u.steamid64 < ?)""",
-        (u["elo"], u["elo"], steamid64),
-    ).fetchone()["place"] + 1
     confirmed = conn.execute(
-        "SELECT COUNT(*) FROM match_players WHERE steamid64=? AND confirmed=1", (steamid64,)
+        """SELECT COUNT(*) FROM match_players mp JOIN matches m ON m.id=mp.match_id
+           WHERE mp.steamid64=? AND mp.confirmed=1 AND m.mode='solo' AND m.state='finished'""",
+        (steamid64,),
     ).fetchone()[0]
-    u["ladderPlace"] = reward
-    eligible = reward <= CFG.get("REWARD_SLOTS", 10) and confirmed > 0
-    reward_skin = next((r["skin"] for r in rank_rewards() if r["place"] == reward), "")
-    u["rankReward"] = {"place": reward, "skin": reward_skin, "qualified": eligible} if eligible else None
+    if confirmed > 0:
+        reward = conn.execute(
+            """SELECT COUNT(*) AS place FROM users u
+               WHERE (u.elo > ? OR (u.elo = ? AND u.steamid64 < ?))
+                 AND EXISTS (SELECT 1 FROM match_players x JOIN matches m ON m.id=x.match_id
+                             WHERE x.steamid64=u.steamid64 AND x.confirmed=1
+                               AND m.mode='solo' AND m.state='finished')""",
+            (u["elo"], u["elo"], steamid64),
+        ).fetchone()["place"] + 1
+        u["ladderPlace"] = reward
+        eligible = reward <= CFG.get("REWARD_SLOTS", 10)
+        reward_skin = next((r["skin"] for r in rank_rewards() if r["place"] == reward), "")
+        u["rankReward"] = {"place": reward, "skin": reward_skin, "qualified": eligible} if eligible else None
+    else:
+        u["ladderPlace"] = None
+        u["rankReward"] = None
     if private:
         u["inviteCode"] = u.get("invite_code") or ""
         u["invitedBy"] = u.get("invited_by") or ""
@@ -472,6 +482,16 @@ def voice_peers(conn, steamid64: str) -> set[str]:
         if other and other != steamid64:
             peers.add(other)
     return peers
+
+
+def has_shared_match(conn, a: str, b: str) -> bool:
+    return bool(conn.execute(
+        """SELECT 1 FROM match_players x
+           JOIN matches m ON m.id=x.match_id
+           JOIN match_players y ON y.match_id=x.match_id
+           WHERE x.steamid64=? AND y.steamid64=? AND m.state='finished' LIMIT 1""",
+        (a, b),
+    ).fetchone())
 
 
 def friends_of(conn, steamid64: str, limit: int = 8) -> list[dict]:
@@ -664,7 +684,10 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def log_message(self, fmt, *args):
-        sys.stderr.write("[queued] " + (fmt % args) + "\n")
+        msg = fmt % args
+        # Never write query strings (access keys, invite codes) to the journal.
+        msg = re.sub(r"\?\S*", "", msg)
+        sys.stderr.write("[queued] " + msg + "\n")
 
     # ---------- helpers ----------
     def send_bytes(self, body: bytes, status: int, ctype: str, extra_headers: dict | None = None):
@@ -790,13 +813,34 @@ class Handler(BaseHTTPRequestHandler):
             '<h1 style="font-size:clamp(28px,5vw,42px)">Private for now</h1>'
             '<p>Queued is not public right now. Use the access link the owner shared with you.</p>' +
             ('<div class="notice warn">That key did not work.</div>' if wrong else '') +
-            '<form method="get" action="/enter" style="margin-top:16px">'
+            '<form method="post" action="/enter" style="margin-top:16px">'
             '<div class="field"><label for="key">Access key</label>'
             '<input id="key" name="key" type="password" autocomplete="off" placeholder="Paste your access key"></div>'
             '<button class="btn btn-primary" type="submit">Enter</button></form>'
             '</div></main></div></body></html>'
         )
         self.send_bytes(html.encode("utf-8"), status, "text/html; charset=utf-8")
+
+    def send_steam_notice(self, next_path: str):
+        cont = "/api/auth/steam/login?" + urllib.parse.urlencode({"next": next_path, "ack": "1"})
+        html = (
+            '<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Before you sign in · Queued</title><link rel="stylesheet" href="/css/theme.css">'
+            '<link rel="stylesheet" href="/css/app.css"></head><body><div class="page">'
+            '<main class="narrow" style="padding:70px 0"><div class="panel" style="max-width:560px;margin:0 auto;padding:34px 28px">'
+            '<div class="eyebrow">Steam sign in</div><h1 style="font-size:clamp(28px,5vw,42px)">Before you sign in</h1>'
+            '<p><strong>Queued never asks for your Steam password.</strong></p>'
+            '<p>You sign in on Steam\'s own page at steamcommunity.com, then come right back here.</p>'
+            '<div class="tiny muted" style="line-height:1.9">We only receive your public SteamID64, name and avatar. '
+            'Never enter your Steam password on any site that is not Steam.</div>'
+            '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">'
+            '<a class="btn btn-steam" href="' + cont + '">'
+            '<img src="/assets/steam.svg" alt="" width="22" height="22"><span>Continue to Steam</span></a>'
+            '<a class="btn btn-ghost" href="/">Cancel</a></div>'
+            '</div></main></div></body></html>'
+        )
+        self.send_bytes(html.encode("utf-8"), 200, "text/html; charset=utf-8")
 
     def enter_site(self, q: dict):
         key = CFG.get("PRIVATE_ACCESS_KEY", "").strip()
@@ -883,6 +927,9 @@ class Handler(BaseHTTPRequestHandler):
                 next_path = (q.get("next") or ["/lobby"])[0]
                 if not next_path.startswith("/") or next_path.startswith("//"):
                     next_path = "/lobby"
+                if (q.get("ack") or [""])[0] != "1":
+                    self.send_steam_notice(next_path)
+                    return
                 self.send_redirect(login_redirect(BASE, next_path))
                 return
 
@@ -1098,9 +1145,9 @@ class Handler(BaseHTTPRequestHandler):
                     pairs = conn.execute(
                         """SELECT dp.a, dp.b, dp.elo, dp.peak_elo FROM duo_pairs dp
                            JOIN users ua ON ua.steamid64=dp.a JOIN users ub ON ub.steamid64=dp.b
-                           WHERE (?='ALL' OR ua.region=?)
+                           WHERE (?='ALL' OR ua.region=? OR ub.region=?)
                            ORDER BY dp.elo DESC, dp.updated_at ASC LIMIT 100""",
-                        (region, region),
+                        (region, region, region),
                     ).fetchall()
                     out = []
                     for i, r in enumerate(pairs):
@@ -1138,6 +1185,7 @@ class Handler(BaseHTTPRequestHandler):
                            LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
                            LEFT JOIN matches m ON m.id=mp.match_id AND m.mode='solo' AND m.state='finished'
                            GROUP BY u.steamid64
+                           HAVING COUNT(m.id) > 0
                            ORDER BY u.elo DESC, matches DESC, u.created_at ASC
                            LIMIT 100"""
                     ).fetchall()
@@ -1152,6 +1200,7 @@ class Handler(BaseHTTPRequestHandler):
                            LEFT JOIN matches m ON m.id=mp.match_id AND m.mode='solo' AND m.state='finished'
                            WHERE u.region=?
                            GROUP BY u.steamid64
+                           HAVING COUNT(m.id) > 0
                            ORDER BY u.elo DESC, matches DESC, u.created_at ASC
                            LIMIT 100""",
                         (region,),
@@ -1208,6 +1257,7 @@ class Handler(BaseHTTPRequestHandler):
                 profile["badges"] = [b for b in all_badges if b["earned"]]
                 profile["badgeCatalog"] = all_badges
                 profile["friendsList"] = friends_of(conn, target)
+                profile["canRate"] = bool(sid and sid != target and has_shared_match(conn, sid, target))
                 profile["reputation"] = reputation_summary(conn, target)
                 mine = conn.execute(
                     "SELECT stars, tags FROM reputation WHERE rater=? AND target=?", (sid, target)
@@ -1538,6 +1588,14 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- POST ----------
     def do_POST(self):
+        if self.path == "/enter":
+            try:
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                body = self.rfile.read(min(length, 4096)).decode("utf-8", "ignore")
+            except Exception:
+                body = ""
+            self.enter_site(urllib.parse.parse_qs(body))
+            return
         if self.path == "/webhook/stripe":
             payload = self.rfile.read(min(int(self.headers.get("Content-Length", "0") or 0), 1024 * 1024))
             sig = self.headers.get("Stripe-Signature", "")
@@ -1989,7 +2047,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "Enter a referral code to unlock matchmaking", "referralRequired": True}, 403)
                 return
             season = season_info()
-            if season and season.get("state") != "active":
+            if season and season.get("state") == "upcoming":
                 self.send_json(
                     {"error": (season.get("name") or "The season") + " has not started yet", "season": True},
                     409,
@@ -2243,14 +2301,7 @@ class Handler(BaseHTTPRequestHandler):
         if target == sid:
             self.send_json({"error": "you cannot rate yourself"}, 400)
             return
-        shared = conn.execute(
-            """SELECT 1 FROM match_players a
-               JOIN matches m ON m.id=a.match_id
-               JOIN match_players b ON b.match_id=a.match_id
-               WHERE a.steamid64=? AND b.steamid64=? AND m.state='finished' LIMIT 1""",
-            (sid, target),
-        ).fetchone()
-        if not shared:
+        if not has_shared_match(conn, sid, target):
             self.send_json({"error": "You can rate players after finishing a match with them"}, 403)
             return
         try:
@@ -2484,7 +2535,7 @@ class Handler(BaseHTTPRequestHandler):
             )
         conn.commit()
         threading.Thread(
-            target=support_ticket_mail, args=(subject, body, sid, tid), daemon=True
+            target=send_ticket_mail, args=(subject, body, sid, tid), daemon=True
         ).start()
         self.send_json({"ok": True, "id": tid})
 
@@ -2562,10 +2613,17 @@ class Handler(BaseHTTPRequestHandler):
         if map_name not in v["remaining"]:
             self.send_json({"error": "map is not available"}, 400)
             return
-        conn.execute(
-            "INSERT INTO match_veto (match_id, steamid64, team, action, map, created_at) VALUES (?,?,?,'ban',?,?)",
-            (mid, sid, mp["team"], map_name, now()),
+        cur = conn.execute(
+            """INSERT INTO match_veto (match_id, steamid64, team, action, map, created_at)
+               SELECT ?,?,?,'ban',?,?
+               WHERE NOT EXISTS (SELECT 1 FROM match_veto WHERE match_id=? AND map=?)
+                 AND (SELECT COUNT(*) FROM match_veto WHERE match_id=?)=?""",
+            (mid, sid, mp["team"], map_name, now(), mid, map_name, mid, len(v["actions"])),
         )
+        if cur.rowcount == 0:
+            conn.rollback()
+            self.send_json({"error": "Veto changed. Refresh and try again."}, 409)
+            return
         left = [m for m in v["remaining"] if m != map_name]
         if len(left) <= 1:
             conn.execute(
@@ -2696,6 +2754,10 @@ class Handler(BaseHTTPRequestHandler):
                     "INSERT INTO elo_history (steamid64, match_id, mode, elo, recorded_at) VALUES (?,?,'solo',?,?)",
                     (r["steamid64"], mid, after, st),
                 )
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+            ("system", "match-finalized", mid + " mode=" + ((match["mode"] if match else "") or ""), st),
+        )
         conn.execute("UPDATE matches SET state='finished', ended_at=? WHERE id=?", (st, mid))
         conn.commit()
 
@@ -2717,6 +2779,35 @@ def cleanup_storage():
         pass
 
 
+def send_ticket_mail(subject: str, body: str, steamid: str, ticket_id: str):
+    ok = support_ticket_mail(subject, body, steamid, ticket_id)
+    if not ok:
+        ok = support_ticket_mail(subject, body, steamid, ticket_id)
+    if not ok:
+        try:
+            with connect() as conn:
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("system", "ticket-email-failed", ticket_id, now()),
+                )
+                conn.commit()
+        except Exception:
+            pass
+
+
+def housekeeping():
+    while True:
+        try:
+            with connect() as conn:
+                conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
+                conn.execute("DELETE FROM voice_signals WHERE created_at < ?", (now() - 120,))
+                conn.execute("DELETE FROM openid_nonces WHERE created_at < ?", (now() - 900,))
+                conn.commit()
+        except Exception:
+            pass
+        time.sleep(6 * 3600)
+
+
 def main():
     host = CFG["HOST"]
     port = int(CFG["PORT"])
@@ -2724,6 +2815,7 @@ def main():
     srv.daemon_threads = True
     cleanup_storage()
     threading.Thread(target=refresh_steam_names, daemon=True).start()
+    threading.Thread(target=housekeeping, daemon=True).start()
     sys.stderr.write(f"[queued] listening on {host}:{port} public={BASE}\n")
     try:
         srv.serve_forever()

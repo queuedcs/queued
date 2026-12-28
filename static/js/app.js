@@ -271,6 +271,7 @@
       if (!a || a.closest('.modal')) return;
       e.preventDefault();
       const href = a.getAttribute('href');
+      const go = href + (href.indexOf('?') >= 0 ? '&' : '?') + 'ack=1';
       const m = Q.openModal('Before you sign in with Steam',
         '<p><strong>Queued never asks for your Steam password.</strong></p>' +
         '<p>You sign in on Steam\'s own page at steamcommunity.com, then come right back here.</p>' +
@@ -280,7 +281,7 @@
           '<li>Nothing happens until you continue.</li>' +
         '</ul>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' +
-          '<a class="btn btn-steam" href="' + Q.esc(href) + '">' +
+          '<a class="btn btn-steam" href="' + Q.esc(go) + '">' +
             '<img src="/assets/steam.svg" alt="" width="22" height="22"><span>Continue to Steam</span></a>' +
           '<button class="btn btn-ghost" id="steam-gate-cancel">Cancel</button>' +
         '</div>');

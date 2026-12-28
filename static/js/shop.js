@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const Q = window.Q;
-  let all = [], owned = [], links = {}, user = null, filter = 'all', paymentLink = '';
+  let all = [], owned = [], links = {}, user = null, filter = 'all';
 
   function preview(c) {
     if (c.kind === 'background') return '<div class="cos-preview ' + Q.esc(c.css_value) + '" style="width:100%"></div>';
@@ -16,7 +16,7 @@
   function card(c) {
     const have = owned.indexOf(c.id) >= 0;
     const equipped = user && user[c.kind] === c.id;
-    const link = links[c.id] || paymentLink || '';
+    const link = links[c.id] || '';
     const price = money(c.price_cents);
     let action;
     if (!user) {
@@ -65,7 +65,6 @@
     all = d.cosmetics || [];
     owned = d.owned || [];
     links = d.links || {};
-    paymentLink = d.paymentLink || '';
     user = Q.session.user;
     document.querySelectorAll('#shop-filter button').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -77,9 +76,9 @@
     if (!user) {
       document.getElementById('shop-notice').innerHTML =
         '<div class="notice">You can browse everything. <a href="/signin?next=%2Fshop">Sign in with Steam</a> to buy or equip.</div>';
-    } else if (!Object.keys(links).length && !paymentLink) {
+    } else if (!Object.keys(links).length) {
       document.getElementById('shop-notice').innerHTML =
-        '<div class="notice">Cosmetics are previews for now. Stripe links are added by the owner before anything can be bought.</div>';
+        '<div class="notice">Cosmetics are previews for now. Per-item Stripe links are added by the owner before anything can be bought.</div>';
     }
     render();
   }
