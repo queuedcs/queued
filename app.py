@@ -500,6 +500,8 @@ def assign_server(conn, region: str) -> dict:
         """SELECT s.*, (SELECT COUNT(*) FROM matches m
                         WHERE m.server_id=s.id AND m.state IN ('scheduled','veto','knife','active')) AS load
            FROM servers s WHERE s.region=? AND s.status='online'
+             AND (SELECT COUNT(*) FROM matches m
+                  WHERE m.server_id=s.id AND m.state IN ('scheduled','veto','knife','active')) < s.max_matches
            ORDER BY load ASC, s.created_at ASC LIMIT 1""",
         (region,),
     ).fetchone()

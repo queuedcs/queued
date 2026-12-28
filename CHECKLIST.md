@@ -571,6 +571,17 @@ Live DB check: Void Glow, Void and Whiteout all exist at 99 cents, and both new 
 
 The 5v5 team rating model is still solo/duo only: team-mode events are stored but do not move ELO yet.
 
+## Round 46: protecting the gaming PC and boxing the server
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Never host other people's games on the gaming PC | Done by design | Documentation and the server plan keep hosting on the OptiPlex only |
+| 2 | Don't let a game server starve the site | Done | `systemd/cs2-server.service` caps the game server at 3.5 CPU cores, 6 GB RAM and lower priority, leaving 16+ cores for the site |
+| 3 | Don't overload one server instance | Done | New `servers.max_matches` cap; assignment skips a full server. Test: assigned when idle, `{}` once at capacity |
+| 4 | Plan for growth | Done | `GAME_SERVER.md`: one capped instance now, more instances or a VPS/DatHost later |
+
+`SERVER TEST: ALL PASS`; `smoke.py` ALL PASS.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

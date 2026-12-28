@@ -27,6 +27,7 @@ def main():
     ap.add_argument("--connect-url", default="")
     ap.add_argument("--provider", default="manual", choices=["manual", "dathost"])
     ap.add_argument("--provider-ref", default="")
+    ap.add_argument("--max-matches", type=int, default=1)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--remove", default="")
     args = ap.parse_args()
@@ -49,10 +50,10 @@ def main():
         sid = secrets.token_hex(6)
         connect_url = args.connect_url or ("steam://connect/" + args.addr)
         conn.execute(
-            """INSERT INTO servers (id,label,region,provider,provider_ref,addr,connect_url,status,last_seen_at,created_at)
-               VALUES (?,?,?,?,?,?,?,'online',?,?)""",
+            """INSERT INTO servers (id,label,region,provider,provider_ref,addr,connect_url,status,max_matches,last_seen_at,created_at)
+               VALUES (?,?,?,?,?,?,?,'online',?,?,?)""",
             (sid, args.label[:60], args.region, args.provider, args.provider_ref[:80],
-             args.addr[:80], connect_url[:200], now(), now()),
+             args.addr[:80], connect_url[:200], max(1, min(20, args.max_matches)), now(), now()),
         )
         conn.commit()
         print("added", sid, args.region, args.addr)

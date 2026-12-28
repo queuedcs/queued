@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS servers (
     addr TEXT NOT NULL DEFAULT '',
     connect_url TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'online',
+    max_matches INTEGER NOT NULL DEFAULT 1,
     last_seen_at INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
 );
@@ -435,6 +436,9 @@ def migrate(conn) -> None:
     uc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(user_cosmetics)")}
     if "source_ref" not in uc_cols:
         conn.execute("ALTER TABLE user_cosmetics ADD COLUMN source_ref TEXT NOT NULL DEFAULT ''")
+    srv_cols = {r["name"] for r in conn.execute("PRAGMA table_info(servers)")}
+    if "max_matches" not in srv_cols:
+        conn.execute("ALTER TABLE servers ADD COLUMN max_matches INTEGER NOT NULL DEFAULT 1")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
