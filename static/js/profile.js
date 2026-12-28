@@ -201,8 +201,7 @@
       (p.isFounderFriend && !p.isCreator ? Q.founderFriendBadge() : '') +
       (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Referred by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
       (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
-      (rep.count ? '<span class="pill" title="Community rating"><span class="stars">' + stars(rep.average) + '</span> ' + Q.esc(rep.average) + ' · ' + rep.count + '</span>' : '') +
-      (p.isOwn ? '' : '<a class="social-link" href="/compare?a=' + encodeURIComponent(Q.session.user ? (Q.session.user.vanity || Q.session.user.steamid64) : '') + '&b=' + encodeURIComponent(p.vanity || p.steamid64) + '">Compare stats</a>');
+      (rep.count ? '<span class="pill" title="Community rating"><span class="stars">' + stars(rep.average) + '</span> ' + Q.esc(rep.average) + ' · ' + rep.count + '</span>' : '');
     root.innerHTML =
       (bgUrl
         ? '<div class="profile-banner"><img class="backdrop-img" src="' + Q.esc(bgUrl) + '" alt=""></div>'
@@ -217,6 +216,7 @@
           '<div class="socials">' + socialHtml(p.socials) +
             (p.steam_profile_url ? '<a class="social-link" href="' + Q.esc(p.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Steam profile ↗</a>' : '') +
             (p.show_rip ? '<a class="social-link" href="' + Q.esc(Q.session.config.csstRipBase + encodeURIComponent(p.steamid64)) + '" target="_blank" rel="noopener noreferrer">.rip stats ↗</a>' : '') +
+            (p.isOwn ? '' : '<a class="social-link" href="/compare?a=' + encodeURIComponent(Q.session.user ? (Q.session.user.vanity || Q.session.user.steamid64) : '') + '&b=' + encodeURIComponent(p.vanity || p.steamid64) + '">Compare stats</a>') +
           '</div>' +
           '<div class="profile-badges" aria-label="Player badges">' + chipsHtml + Q.badgesHtml(earnedBadges) + '</div>' +
           (p.rankReward ? '<div class="reward-row" style="margin-top:12px;max-width:520px"><span class="reward-place">#' +

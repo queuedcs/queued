@@ -28,7 +28,7 @@
       const online = f.state !== 'Offline';
       return '<div class="friend-row">' + Q.avatarOf(f, 36) +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong> ' +
-        (f.staffTitle ? '<span class="pill cofounder-chip">' + Q.esc(f.staffTitle) + '</span> ' : '') +
+        (f.staffTitle ? Q.staffBadge(f.staffTitle) + ' ' : '') +
         (f.isFounderFriend && !f.isCreator ? '<span class="pill ff-chip">Founder\'s Friend</span> ' : '') +
         '<span class="tiny ' + (online ? 'state-online' : 'muted') + '"><span class="live-dot' + (online ? ' on' : '') + '"></span>' + Q.esc(f.state) + '</span>' +
         '<div class="tiny muted">' + Q.esc(f.rank) + ' · ' + Q.fmt(f.elo) + ' ELO · ' + Q.esc(f.region) + '</div></div>' +

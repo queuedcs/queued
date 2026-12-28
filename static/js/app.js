@@ -43,7 +43,10 @@
   };
 
   Q.staffBadge = function (title) {
-    return '<span class="pill cofounder-chip" title="Queued staff">' + Q.esc(title || 'Staff') + '</span>';
+    const full = title || 'Staff';
+    const short = full.split(/\s+/).map(function (w) { return w[0] || ''; }).join('').toUpperCase().slice(0, 4) || 'Staff';
+    return '<span class="pill cofounder-chip" title="' + Q.esc(full) + '" aria-label="' + Q.esc(full) + '">' +
+      Q.esc(short) + '</span>';
   };
 
   Q.founderFriendBadge = function () {
