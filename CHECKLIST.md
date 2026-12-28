@@ -646,6 +646,15 @@ Also fixed a startup-order schema bug where an index referenced a migrated colum
 | 4 | Buddy was not asked for the code before running the client | Clarified | The code gates the download and matchmaking, not launching an already-shared EXE. A first-run client prompt is possible but bypassable; the account gate is the real one. |
 | 5 | Verify | Done | `CLIENT DOWNLOAD TEST: ALL PASS`; `smoke.py` ALL PASS |
 
+## Round 53: matchmaking region switching (NA / EU / Asia)
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | NA, EU and Asia queues | Done | Playable regions are `NA`, `EU`, `ASIA`; lobby selector shows NA / EU / Asia and leaderboard keeps All |
+| 2 | Region matters; switching is required to play together | Done | Selecting a region saves to your account immediately, shows your current region in Live state, and matches form only from same-region lobbies |
+| 3 | Clear region guidance at accept and connect | Done | Accept overlay names the match region and reminds you to switch; match connect banner shows the match region with a one-click "Set my queue region" button |
+| 4 | Verify | Done | `REGION UI TEST: ALL PASS`, `MATCHMAKING TEST: ALL PASS` (NA/EU/Asia isolated), `smoke.py` ALL PASS |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

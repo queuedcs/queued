@@ -19,8 +19,12 @@
         <h1 style="font-size:clamp(36px,6vw,60px)">Queue up</h1>
         <p class="tiny muted" style="margin:4px 0 0">Solo or one friend. Veto and knife round start when the match is found.</p>
       </div>
-      <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button></div>
+      <div class="region-pick">
+        <span class="tiny muted">Queue region</span>
+        <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button></div>
+      </div>
     </div>
+    <div class="notice" style="margin-top:14px">Pick the region where you are playing. Everyone in a match must queue in the same region — switch regions before you queue up.</div>
     <div id="season-play"></div>
     <div class="panel" id="referral-box" hidden style="margin-bottom:20px">
       <div class="panel-head"><h3>Enter a referral code</h3><span class="pill pill-muted">Needed to play</span></div>
@@ -73,6 +77,7 @@
       </div>
       <div class="card">
         <div class="num">SERVER &amp; QUEUE</div><h3>Live state</h3>
+        <div class="kv"><span>Your queue region</span><span id="my-region">NA</span></div>
         <div class="kv"><span>Game server</span><span id="server-addr">Not configured</span></div>
         <div class="kv"><span>Matchmaking</span><span id="mm-open">Closed</span></div>
         <div class="kv"><span>Search timer</span><span id="search-timer">Not searching</span></div>

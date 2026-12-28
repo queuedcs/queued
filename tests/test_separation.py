@@ -35,6 +35,7 @@ def match(conn, mid, mode, pair, players):
 
 with db.connect() as conn:
     conn.executescript(db.SCHEMA)
+    db.migrate(conn)
     for i, (sid, name) in enumerate([(A, "Alpha"), (B, "Bravo"), (C, "Charlie"), (D, "Opponent")], 1):
         conn.execute(
             "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) VALUES (?,?,?,?,?,?, 'NA')",

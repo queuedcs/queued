@@ -76,6 +76,11 @@
     if (state.alertAudio) { try { state.alertAudio.pause(); } catch (_) {} }
   }
 
+  function regionLabel(code) {
+    const names = (state.config && state.config.regionNames) || {};
+    return names[code] || code || 'NA';
+  }
+
   function showAccept(l) {
     if (state.acceptFor === l.match_id) return;
     state.acceptFor = l.match_id;
@@ -86,18 +91,25 @@
     box.id = 'accept-overlay';
     box.innerHTML = '<div class="accept-panel">' +
       '<div class="eyebrow">Match found</div><h2>Accept match</h2>' +
-      '<p class="tiny muted">' + Q.esc(l.region) + ' · ' + Q.esc(String(l.mode || '').toUpperCase()) + '</p>' +
+      '<p class="tiny muted"><strong>' + Q.esc(l.region) + ' · ' + Q.esc(regionLabel(l.region)) + '</strong> · ' +
+        Q.esc(String(l.mode || '').toUpperCase()) + '</p>' +
+      '<p class="tiny muted">Make sure your queue region is set to ' + Q.esc(l.region) + ' before you connect.</p>' +
       '<div class="accept-clock" id="accept-clock">30</div>' +
       '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
         '<button class="btn btn-primary accept-btn" id="accept-btn">Accept match</button>' +
         '<button class="btn btn-ghost" id="decline-btn">Decline</button></div></div>';
     document.body.appendChild(box);
-    document.getElementById('accept-btn').addEventListener('click', function () {
+    document.getElementById('accept-btn').addEventListener('click', async function () {
       stopAlert();
+      try { await Q.post('/api/matches/' + encodeURIComponent(l.match_id) + '/accept', {}); } catch (_) {}
       location.href = '/match/' + encodeURIComponent(l.match_id);
     });
-    document.getElementById('decline-btn').addEventListener('click', function () {
-      stopAlert(); box.remove(); state.acceptFor = null; act('leave');
+    document.getElementById('decline-btn').addEventListener('click', async function () {
+      stopAlert();
+      box.remove();
+      state.acceptFor = null;
+      try { await Q.post('/api/matches/' + encodeURIComponent(l.match_id) + '/decline', {}); } catch (_) {}
+      await loadLobby(true);
     });
     initAudio();
     startAlert();
@@ -276,9 +288,20 @@
     b.textContent = Q.voice && Q.voice.pc ? 'Leave voice' : 'Join voice';
   }
 
+  function renderRegion() {
+    const el = $('my-region');
+    if (!el) return;
+    const code = (state.lobby && state.lobby.region) || state.region || 'NA';
+    el.textContent = code + ' · ' + regionLabel(code);
+    document.querySelectorAll('#region-seg button').forEach(function (x) {
+      x.classList.toggle('active', x.dataset.v === state.region);
+    });
+  }
+
   function renderLobby() {
     const l = state.lobby;
     const isHost = l && l.host === hostId();
+    renderRegion();
     $('queue-btn').hidden = !!l;
     ['ready-btn', 'invite-btn', 'leave-btn'].forEach(function (id) { $(id).hidden = !l; });
 
@@ -368,19 +391,19 @@
       b.addEventListener('click', async function () {
         if (state.lobby && state.lobby.state === 'finding') {
           Q.toast('Leave the search to change region', true);
-          document.querySelectorAll('#region-seg button').forEach(function (x) {
-            x.classList.toggle('active', x.dataset.v === state.region);
-          });
+          renderRegion();
           return;
         }
         state.region = b.dataset.v;
-        document.querySelectorAll('#region-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
-        if (state.lobby) {
+        renderRegion();
+        if (state.user) {
           try {
             await Q.post('/api/profile', { region: state.region });
-            await loadLobby(true);
-          } catch (e) { notice(e.message, true); }
+            state.user.region = state.region;
+            if (Q.session.user) Q.session.user.region = state.region;
+          } catch (e) { notice(e.message, true); return; }
         }
+        if (state.lobby) await loadLobby(true);
       });
     });
     $('queue-btn').addEventListener('click', function () { initAudio(); ensureLobby(); });
@@ -470,9 +493,7 @@
     state.user = Q.session.user;
     state.config = Q.session.config || {};
     state.region = (state.user && state.user.region) || 'NA';
-    document.querySelectorAll('#region-seg button').forEach(function (x) {
-      x.classList.toggle('active', x.dataset.v === state.region);
-    });
+    renderRegion();
     Q.seasonBanner($('season-play'), { hype: 'Warm up in the lobby' });
     $('mic-banner').hidden = !!Q.micStream;
     $('mic-enable-banner').addEventListener('click', async function () {

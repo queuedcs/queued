@@ -221,6 +221,7 @@ def public_config(conn, private: bool = False) -> dict:
         "brand": "Queued",
         "regions": REGIONS,
         "playRegions": PLAY_REGIONS,
+        "regionNames": {"NA": "North America", "EU": "Europe", "ASIA": "Asia", "ALL": "All regions"},
         "modes": MODES,
         "mapPool": MAP_POOL,
         "announcement": s.get("announcement", ""),
@@ -1797,6 +1798,24 @@ class Handler(BaseHTTPRequestHandler):
                 conn.commit()
                 self.send_json({"ok": True, "equipped": cid})
                 return
+            if path.startswith("/api/matches/") and path.endswith("/accept"):
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                mid = path.split("/")[3]
+                import matchmaker
+                msg, status = matchmaker.accept_match(conn, mid, sid)
+                self.send_json({"result": msg}, status)
+                return
+            if path.startswith("/api/matches/") and path.endswith("/decline"):
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                mid = path.split("/")[3]
+                import matchmaker
+                msg, status = matchmaker.decline_match(conn, mid, sid)
+                self.send_json({"result": msg}, status)
+                return
             if path.startswith("/api/matches/") and path.endswith("/veto"):
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -3284,6 +3303,8 @@ def main():
     cleanup_storage()
     threading.Thread(target=refresh_steam_names, daemon=True).start()
     threading.Thread(target=housekeeping, daemon=True).start()
+    import matchmaker
+    threading.Thread(target=matchmaker.loop, daemon=True).start()
     sys.stderr.write(f"[queued] listening on {host}:{port} public={BASE}\n")
     try:
         srv.serve_forever()

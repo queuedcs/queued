@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS matches (
     winner TEXT NOT NULL DEFAULT '',
     lobby_id TEXT,
     server_id TEXT NOT NULL DEFAULT '',
+    accept_deadline INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     ended_at INTEGER
 );
@@ -183,6 +184,7 @@ CREATE TABLE IF NOT EXISTS match_players (
     kast REAL NOT NULL DEFAULT 0,
     rating REAL NOT NULL DEFAULT 0,
     confirmed INTEGER NOT NULL DEFAULT 0,
+    accepted INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (match_id, steamid64)
 );
 
@@ -427,6 +429,11 @@ def migrate(conn) -> None:
         conn.execute("ALTER TABLE matches ADD COLUMN pair_key TEXT NOT NULL DEFAULT ''")
     if "server_id" not in match_cols:
         conn.execute("ALTER TABLE matches ADD COLUMN server_id TEXT NOT NULL DEFAULT ''")
+    if "accept_deadline" not in match_cols:
+        conn.execute("ALTER TABLE matches ADD COLUMN accept_deadline INTEGER NOT NULL DEFAULT 0")
+    mp_cols = {r["name"] for r in conn.execute("PRAGMA table_info(match_players)")}
+    if "accepted" not in mp_cols:
+        conn.execute("ALTER TABLE match_players ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0")
     elo_cols = {r["name"] for r in conn.execute("PRAGMA table_info(elo_history)")}
     for col, decl in {"mode": "TEXT NOT NULL DEFAULT 'solo'", "pair_key": "TEXT NOT NULL DEFAULT ''"}.items():
         if col not in elo_cols:

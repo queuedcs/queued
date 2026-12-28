@@ -83,12 +83,22 @@
       '</div>';
   }
 
+  function regionName(code) {
+    const names = (Q.session && Q.session.config && Q.session.config.regionNames) || {};
+    return names[code] || code || 'NA';
+  }
+
   function connectPanel(m) {
     if (!m.server_addr) return '';
     const steam = m.connect_url && String(m.connect_url).indexOf('steam://') === 0
       ? m.connect_url : 'steam://connect/' + m.server_addr;
+    const setRegion = Q.session && Q.session.user && Q.session.user.region === m.region;
     return '<div class="connect-hero">' +
-      '<div class="eyebrow">Match ready</div><h3 style="margin-bottom:4px">Connect to your server</h3>' +
+      '<div class="eyebrow">' + Q.esc(m.region) + ' · ' + Q.esc(regionName(m.region)) + ' · Match ready</div>' +
+      '<h3 style="margin-bottom:4px">Connect to your server</h3>' +
+      '<div class="notice" style="margin:0 0 14px;text-align:left">This match is in <strong>' + Q.esc(m.region) +
+      ' (' + Q.esc(regionName(m.region)) + ')</strong>. Switch to the ' + Q.esc(m.region) +
+      ' region before you connect, then queue in ' + Q.esc(m.region) + ' for your next match.</div>' +
       '<div class="connect-addr mono">' + Q.esc(m.server_addr) + '</div>' +
       '<div class="connect-cmd mono" id="connect-cmd">connect ' + Q.esc(m.server_addr) + '</div>' +
       '<div class="connect-actions">' +
@@ -96,6 +106,9 @@
         '<button class="btn" id="copy-connect">Copy console command</button>' +
         '<button class="btn btn-ghost" id="copy-link">Copy Steam link</button>' +
       '</div>' +
+      '<div style="margin-top:10px"><button class="btn btn-sm" id="set-match-region"' + (setRegion ? ' disabled' : '') + '>' +
+        (setRegion ? 'Your queue region is ' + Q.esc(m.region) : 'Set my queue region to ' + Q.esc(m.region)) +
+      '</button></div>' +
       '<label class="check-row" style="margin-top:12px"><input type="checkbox" id="auto-connect"> Auto-connect when a match is ready (client only)</label>' +
       '<div class="tiny muted" style="margin-top:4px">If your browser asks to open Steam links, choose Allow.</div>' +
       '</div>';
@@ -133,11 +146,18 @@
           ' · ' + Q.esc(m.map || 'Map TBD') + '</div>' +
           '<h1 style="font-size:clamp(30px,5vw,48px)">Match room</h1></div>' +
           '<span class="pill">' + Q.esc(m.state) + '</span></div>' +
+        (m.state === 'accepting'
+          ? '<div class="panel" style="margin-bottom:20px"><div class="panel-head"><h3>Waiting for players</h3>' +
+            '<span class="pill">' + players.filter(function (p) { return p.accepted === 1; }).length +
+            ' / ' + players.length + ' accepted</span></div>' +
+            '<p class="tiny muted">Everyone must accept in the client before the veto starts.</p></div>'
+          : '') +
         scene(m, v, players) +
         connectPanel(m) +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Server</h3>' +
           (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
+          '<div class="kv"><span>Region</span><span>' + Q.esc(m.region) + ' · ' + Q.esc(regionName(m.region)) + '</span></div>' +
           '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr) : 'Not assigned') + '</span></div>' +
           '<div class="kv"><span>Created</span><span>' + Q.timeAgo(m.created_at) + '</span></div>' +
         '</div>' +
@@ -179,6 +199,18 @@
           } catch (e) { Q.toast(e.message, true); }
         });
       });
+      const setRegionBtn = document.getElementById('set-match-region');
+      if (setRegionBtn) {
+        setRegionBtn.addEventListener('click', async function () {
+          try {
+            await Q.post('/api/profile', { region: m.region });
+            if (Q.session && Q.session.user) Q.session.user.region = m.region;
+            setRegionBtn.textContent = 'Your queue region is ' + m.region;
+            setRegionBtn.disabled = true;
+            Q.toast('Queue region set to ' + m.region);
+          } catch (e) { Q.toast(e.message, true); }
+        });
+      }
       const connectBtn = document.getElementById('connect-match');
       if (connectBtn) {
         const steam = m.connect_url && String(m.connect_url).indexOf('steam://') === 0
