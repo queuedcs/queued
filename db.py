@@ -280,6 +280,7 @@ CREATE TABLE IF NOT EXISTS messages (
     from_sid TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
     to_sid TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
     body TEXT NOT NULL,
+    read_at INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
 );
 
@@ -440,6 +441,10 @@ def migrate(conn) -> None:
     srv_cols = {r["name"] for r in conn.execute("PRAGMA table_info(servers)")}
     if "max_matches" not in srv_cols:
         conn.execute("ALTER TABLE servers ADD COLUMN max_matches INTEGER NOT NULL DEFAULT 1")
+    msg_cols = {r["name"] for r in conn.execute("PRAGMA table_info(messages)")}
+    if "read_at" not in msg_cols:
+        conn.execute("ALTER TABLE messages ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(to_sid, read_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")

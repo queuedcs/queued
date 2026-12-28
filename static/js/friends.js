@@ -9,6 +9,7 @@
 
   function renderFriends() {
     $('friend-count').textContent = data.accepted.length + (data.accepted.length === 1 ? ' friend' : ' friends');
+    if ($('friend-panel-count')) $('friend-panel-count').textContent = data.accepted.length;
     $('my-code').textContent = data.inviteCode || 'None';
 
     const list = $('friend-list');
@@ -28,6 +29,7 @@
       const online = f.state !== 'Offline';
       return '<div class="friend-row">' + Q.avatarOf(f, 36) +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong> ' +
+        (f.unread ? '<span class="badge-dot" title="Unread messages">!</span> ' : '') +
         (f.staffTitle ? Q.staffBadge(f.staffTitle) + ' ' : '') +
         (f.isFounderFriend && !f.isCreator ? '<span class="pill ff-chip">Founder\'s Friend</span> ' : '') +
         '<span class="tiny ' + (online ? 'state-online' : 'muted') + '"><span class="live-dot' + (online ? ' on' : '') + '"></span>' + Q.esc(f.state) + '</span>' +
@@ -122,6 +124,15 @@
         '</form>';
       const log = $('chat-log');
       log.scrollTop = atBottom ? log.scrollHeight : prevScroll;
+      Q.post('/api/messages/read', { with: chatWith }).catch(function () {});
+      const fr = data.accepted.find(function (x) { return x.steamid64 === chatWith; });
+      if (fr && fr.unread) { fr.unread = 0; renderFriends(); }
+      const badge = document.getElementById('q-friends-badge');
+      if (badge && Q.session && Q.session.pending) {
+        Q.session.pending.unreadMessages = 0;
+        const pd = Q.session.pending;
+        if (!pd.friendRequests && !pd.lobbyInvites) badge.remove();
+      }
       const inp = $('chat-input');
       if (inp && draft) inp.value = draft;
       if (inp && wasFocused) inp.focus();

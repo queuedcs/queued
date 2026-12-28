@@ -622,6 +622,20 @@ The 5v5 team rating model is still solo/duo only: team-mode events are stored bu
 | 4 | Integrate with veto and matchmaking | Done | The panel renders from the match server assigned when veto completes |
 | 5 | Verify | Done | Veto UI test: connect panel present, `connect 1.2.3.4:27015`, auto checkbox present, no overflow |
 
+## Round 51: friends attention UI and unread messages
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Remove the number from the Friends & messages dropdown | Done | It now shows only a `!` when there is a request, lobby invite or unread message |
+| 2 | Show the friend count next to the Friends panel title | Done | Panel title has a count pill, kept in sync with the header count |
+| 3 | Track unread messages | Done | `messages.read_at`, unread count per friend, and a read endpoint when the chat opens |
+| 4 | Large-list UI | Done | Search, online-first/ELO sort, scrollable panels, sticky chat on desktop |
+| 5 | Verify | Done | 30-friend browser test: unread `!` in the row and dropdown, both clear after opening the chat, pending unread 0, no overflow |
+
+Also fixed a startup-order schema bug where an index referenced a migrated column.
+
+`FRIENDS UI TEST: ALL PASS`; `smoke.py` ALL PASS.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

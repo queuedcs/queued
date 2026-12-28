@@ -167,7 +167,7 @@
 
     const path = location.pathname;
     const pending = Q.session.pending || {};
-    const pendingTotal = (pending.friendRequests || 0) + (pending.lobbyInvites || 0);
+    const attention = (pending.friendRequests || 0) + (pending.lobbyInvites || 0) + (pending.unreadMessages || 0);
     const items = [
       ['/', 'Home'],
       ['/lobby', 'Play'],
@@ -206,7 +206,7 @@
           '<div class="account-dropdown" id="q-account-dropdown" hidden>' +
             '<a href="/u/' + encodeURIComponent(user.vanity || user.steamid64) + '">Your profile</a>' +
             '<a href="/account">Account &amp; invite code</a>' +
-            '<a href="/friends">Friends &amp; messages' + (pendingTotal ? ' <span class="badge-dot">' + pendingTotal + '</span>' : '') + '</a>' +
+            '<a href="/friends">Friends &amp; messages' + (attention ? ' <span class="badge-dot" id="q-friends-badge" title="New request or message">!</span>' : '') + '</a>' +
             '<a href="/shop">Profile cosmetics</a>' +
             '<button type="button" id="q-logout">Sign out</button>' +
           '</div>' +

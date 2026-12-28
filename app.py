@@ -704,7 +704,10 @@ def pending_counts(conn, sid: str) -> dict:
     lobby_invites = conn.execute(
         "SELECT COUNT(*) FROM lobby_invites WHERE to_sid=? AND status='pending'", (sid,)
     ).fetchone()[0]
-    return {"friendRequests": friend_reqs, "lobbyInvites": lobby_invites}
+    unread = conn.execute(
+        "SELECT COUNT(*) FROM messages WHERE to_sid=? AND read_at=0", (sid,)
+    ).fetchone()[0]
+    return {"friendRequests": friend_reqs, "lobbyInvites": lobby_invites, "unreadMessages": unread}
 
 
 def refresh_steam_names():
@@ -1076,6 +1079,10 @@ class Handler(BaseHTTPRequestHandler):
                     ag["requestedAt"] = r["created_at"]
                     if r["status"] == "accepted":
                         ag.update(presence_of(conn, other))
+                        ag["unread"] = conn.execute(
+                            "SELECT COUNT(*) FROM messages WHERE from_sid=? AND to_sid=? AND read_at=0",
+                            (other, sid),
+                        ).fetchone()[0]
                         accepted.append(ag)
                     elif r["status"] == "pending":
                         (incoming if r["requested_by"] != sid else outgoing).append(ag)
@@ -1761,6 +1768,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.send_message(conn, sid, data)
                 return
+            if path == "/api/messages/read":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.mark_messages_read(conn, sid, data)
+                return
             if path == "/api/cosmetics/equip":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -2287,6 +2300,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         conn.commit()
         self.send_json({"ok": True, "status": action})
+
+    def mark_messages_read(self, conn, sid, data):
+        other = resolve_user(conn, str(data.get("with", "")))
+        if not other:
+            self.send_json({"error": "friend not found"}, 404)
+            return
+        conn.execute(
+            "UPDATE messages SET read_at=? WHERE from_sid=? AND to_sid=? AND read_at=0",
+            (now(), other, sid),
+        )
+        conn.commit()
+        self.send_json({"ok": True})
 
     def send_message(self, conn, sid, data):
         if not rate_ok(sid, "message", 20, 60):
