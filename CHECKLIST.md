@@ -1,0 +1,416 @@
+# Checklist — latest feedback round
+
+All items verified on the live preview and/or an isolated copy (live data untouched).
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Remove home text about backdrops cycling | Done | Removed from `index.html`; 390px screenshot shows no note |
+| 2 | Remove captions inside slideshow photos | Done | `home.js` renders images only; screenshot confirms |
+| 3 | Remove the Cache B-site photo | Done | `/api/config` returns 9 backdrops, `has cache: False` |
+| 4 | Less meta/developer text across the site | Done | Copy pass on home rewards, rankings footnote, profile rewards, shop, upgrade; honest empty states kept |
+| 5 | Upload your own profile background | Done | Isolated end-to-end: file input → upload → option selected → Save → banner `/api/backgrounds/<id>`; backend rejects bad MIME/magic |
+| 6 | Looks good on mobile / iPad / half tab, no overlap | Done | Real-viewport checks 390, 500, 768, 820, 1024, 1280, 1440: `overflow=False` everywhere; nav collision fixed; 390/768/820/1280/1440 screenshots reviewed |
+| 7 | Season One Jan 1 – Mar 30 | Done | `/api/config` season `2027-01-01` → `2027-03-30`; home "starts soon"; rankings panel shows UTC dates + live countdown |
+| 8 | Play: duo circle, friend popup, duo shows in lobby | Done | Isolated end-to-end: Duo → "Invite your duo · 1 friend online" → picker lists online friend → invite → guest slot "Invite sent · waiting for accept" |
+| 9 | Make a checklist and double-check everything | Done | This file; `check.py` + `smoke.py` ALL PASS; service active, 0 restarts |
+
+## Bugs found while verifying (and fixed)
+- Friends list API queried a bogus pair (`pair("0", sid)`), so accepted friends never appeared. Now queries all friendships for the signed-in account.
+- Nav links overlapped the Steam button at 768–1440px. Inline links now only at ≥1280px; hamburger below, with outside-click close.
+- Mobile menu rules were declared before base rules and were being overridden; moved after.
+- Shop/profile/rankings could run before `/api/me` resolved; they now await `Q.ready`.
+- Season dates shifted a day in local time; all season dates render in UTC.
+
+## Round 2
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | ELO/Peak/SteamID line bigger with more spacing | Done | `profile-subline` 15px, 10/14px margins, `line-height 1.9`; 390px screenshot reviewed |
+| 2 | Move it away from the badge clutter | Done | Order is now name → ELO line → links → badges |
+| 3 | Badges aligned; only one Creator | Done | All badge elements forced to 30px height; 7 badges, heights `[30]`, single Creator chip |
+| 4 | Steam/.rip links directly under the ELO line, badges under those | Done | DOM order confirmed in browser |
+| 5 | Right-side rating with stars + role/behavior tags | Done | Inline rate card: 14 tags (IGL, Entry, AWPer, Support, Lurker, Friendly, Toxic, AFK, Leaves matches…); isolated test saved 4★ + IGL + Friendly |
+| 6 | Auto-ban for 4–5 one-star ratings in 10 minutes | Deliberately not auto-ban | Ratings are easy to brigade. 4+ one-star ratings in 10 min now write a `reputation-review` audit entry for owner review; a human decides with match history |
+| 7 | Remove "You" / "Invite friend" labels on Play slots | Done | Slot tags removed from `lobby.html`; duo screenshot confirms |
+| 8 | CS-native copy instead of weird terms | Done | "Agent" → "Player" across UI, staging-bay wording removed, server/veto/knife-round language tightened, meta notes trimmed |
+
+## Round 3
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Remove Q1/QID next to names everywhere | Done | Header, profile, ladder, friends, forum, compare, account, sign-in cleaned; browser shows `qidChips: 0`; QID stays in the DB for the first-100 badge and still resolves in URLs |
+| 2 | Bigger profile photo in the Play slots, same size for your duo | Done | `.queue-avatar` 92px (78px on phones) for host, guest and pending invite |
+| 3 | Move the home hero section up | Done | Hero top padding reduced (36–84px, 26px on phones) |
+| 4 | Four centered stat cards with the #1 ranked player's profile | Done | Verified/Matches/Lobbies/#1 player with avatar and rank; 2×2 at 390px, one centered row at 1440px |
+| 5 | Rename "Top 10 skins" and use skins that match the values | Done | Now "Top 10 player rewards"; 10 Field-Tested skins with Steam Market prices checked Dec 2026 (~$21 down to ~$2) |
+| 6 | Verify before calling it done | Done | 390/820/1440 screenshots reviewed; no overflow; `check.py` + `smoke.py` ALL PASS |
+
+Extra bug found in this round: the new 4-card stat grid forced the hero wider than a phone screen (clipped text at 390px). Fixed with `min-width: 0` and `minmax(min(150px,100%), 1fr)`; re-shot and confirmed.
+
+## Round 4
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Skins & cosmetics tab should be only skins | Done | Right column (.rip, player info, ELO) now hides on the skins tab; isolated test reports `sideHidden: True`, no .rip inside the tab |
+| 2 | Show the player's public CS2 Steam inventory | Done | Live `/api/inventory/<SteamID64>` reads appid 730 context 2, cached 10 min, item icons via Steam CDN. Q1's inventory is private/empty, so the tab honestly links to Steam |
+| 3 | Uploading a profile background did not save | Fixed | Root causes: 3 MB limit and CSP blocking `blob:`. Photos are now resized in the browser (max 1920px JPEG), and a 6 MB JPEG uploaded and displayed successfully in the isolated test |
+| 4 | Four luminescent frame colors | Done | Lumen Blue/Ice/Gold/Steel with pulsing glow; shown in the shop catalog and profile customization |
+| 5 | Creator-only special smoky frame | Done | `Creator Smoke` appears only for the creator (`frame options` test) and is rejected for other accounts (`afterPaid` stayed `frame-ice`) |
+| 6 | Shop after Support, cheap profile customization ($0.99–$4.99) | Done | Shop added to nav/footer; 17 sellable cards; prices $1.99–$4.99; per-item Stripe link file `owner/cosmetic_links.json`; "not on sale yet" until links exist |
+| 7 | Verify everything | Done | `check.py` + `smoke.py` ALL PASS; isolated signed-in UI test for inventory tab, upload, frames and shop |
+
+Notes from this round:
+- Your Steam inventory has to be public in Steam privacy settings before your CS2 skins can show on the tab.
+- Re-upload your background now: large photos are resized automatically and save correctly.
+- Creator Smoke is available in Customize; I did not overwrite your currently equipped frame.
+- No cosmetic can be bought until you create Stripe Payment Links and put them in `owner/cosmetic_links.json`.
+
+## Round 5
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Creator Smoke not showing on the PFP | Fixed | It was equipped; the effect was too faint. Added a pulsing gold/blue ring plus brighter animated smoke, and a creator ring on the header avatar. Verified on the live profile at 1440px |
+| 2 | Drop the corny corner-bracket frame | Done | "Corner Brackets" is now **Holo Edge** with a shifting holographic gradient border; bracket pseudo-elements removed |
+| 3 | More colors, 7–8 not 1000 | Done | 8 Lumen colors: Blue, Ice, Gold, Steel, Red, Violet, Green, Amber |
+| 4 | More cool/inventory-vibe shop designs | Done | Added **Monochrome** (black/white/red-inspired original) plus the 8 Lumen frames; all $1.99–$4.99 |
+| 5 | Four home stat containers spanning full width under invite + slideshow | Done | Stat row moved below the hero grid; 4 equal columns at desktop, 2×2 on phones; 1440px and 390px screenshots reviewed |
+| 6 | Verify | Done | `check.py` + `smoke.py` ALL PASS; shop test 22 sellable cards with Holo Edge, Monochrome and Lumen Violet present |
+
+## Round 6
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Skins & Cosmetics tab must only show inventory | Done | Exactly **1 panel** (Steam inventory); no season rewards, no Queued cosmetics, no .rip, no ELO/match history; side column hidden. `panels: 1`, all `has*: False` |
+| 2 | Owner gets everything in the shop free | Done | Creator now owns all **23/23** cosmetics; equipping a paid frame succeeded (`frame-lumen-gold`), then Creator Smoke |
+| 3 | Remove the extra Steam profile URL from Customize | Done | Field deleted; server now merges socials so the existing Steam link is never erased (`steamSocial` persisted after save) |
+| 4 | Profile photo outlines/frames not working | Fixed | Root cause: base `.avatar-box` border was declared after the frame styles. Re-asserted late. Verified each frame: red/violet/green/amber/gold/white all distinct, Holo Edge animates |
+| 5 | Ranking info belongs under Stats & matches | Done | Added a `Ladder #N` pill in the stats header |
+| 6 | Optimize the shop | Done | Kind filters (All / Frames / Backgrounds / Badges), prices, owned/equipped states; 22 sellable cards, 13 frames |
+
+## Round 7
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Reputation and .rip stats have no spacing | Fixed | Root cause: a missing wrapper meant the right column was outside the profile layout. It is now inside, with 20px between every panel (`gaps: 20px, 20px, 20px`) |
+| 2 | ELO empty text is cut off and has a dash | Fixed | Now reads "No ELO history", centered inside a 209px canvas, fully visible in the screenshot |
+| 3 | Remove ELO/radar and Match history from the Skins tab | Fixed | Same nesting bug put those panels outside `#tab-stats`. After the fix, the skins tab's only visible heading is "Steam inventory" |
+| 4 | No dashes anywhere on the website | Done | Em/en dashes are 0 in the visible text of all 11 pages checked. Placeholders are now "n/a"/"None", page titles use "·", and the external .rip title is sanitized |
+| 5 | Verify everything | Done | `check.py` + `smoke.py` ALL PASS; no overflow on any page. The sweep also caught a Compare-page overflow at 305px, now fixed |
+
+## Round 8
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Avatar frames not working in Customize | Fixed | Two causes: the renderer only whitelisted the first four frame IDs, and Customize had no visual preview. Now every frame renders and a clickable frame picker shows each one on your avatar. Test saved `frame-lumen-red` and the profile rendered it |
+| 2 | Badges should shine/glow like 7TV | Done | Badge shine sweep for every badge, plus gold/silver/blue/platinum glow by tier. Verified computed animations `badgeShine` + `badgeGlowGold` |
+| 3 | Steam inventory should be full width | Done | Skins view now forces a single-column layout. At 1440px: layout and panel both **1220px**, `gridTemplateColumns: 1220px` |
+| 4 | Inventory images broken | Fixed | Steam redirected icons to `community.steamstatic.com`; now icons are proxied same-origin at `/api/steamimg/…` and disk-cached. Verified `naturalWidth: 128` for every item |
+| 5 | Verify everything | Done | `check.py` + `smoke.py` ALL PASS; isolated signed-in UI test and a 1440px WebDriver test |
+
+Extra bug found: the "first 100" badge required QID **≥** 100 instead of ≤ 100, so early players never earned it. Fixed.
+
+## Round 9
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Make the season countdown prominent on Rankings, Home and Play | Done | Shared season banner with large live countdown, dates and hype line. Rankings: above the ladder. Play: above the queue slots. Home: above the hero, signed in or out |
+| 2 | Emphasize Season One starting soon / get ready to play | Done | "Get ready to play" on Home, "Get ready for the first climb" on Rankings, "Warm up in the lobby" on Play |
+| 3 | Mandatory popup before any Steam sign-in | Done | Every link to `/api/auth/steam/login` is intercepted: popup explains we never ask for a Steam password, sign-in happens on steamcommunity.com, and only public SteamID64/name/avatar are received. Continue goes to Steam; Cancel closes |
+| 4 | Remove the arrow next to "Your profile" in the account dropdown | Done | Now reads "Your profile" |
+
+Verified in the browser: all three banners render with a ticking countdown, no overflow, no console errors; the Steam popup opens, shows the warning, exposes the correct Steam URL, and closes on Cancel.
+
+## Round 10
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Use the second Play screen as the only screen | Done | Setup screen removed. Play opens straight into the queue stage |
+| 2 | Region NA/EU at the top right, no Solo/Duo selector | Done | Region segment moved into the page header; mode selector removed |
+| 3 | Friend invite is just the button/slot | Done | One "Invite friend" button plus the clickable friend slot; the separate invite list is gone |
+| 4 | Who's around under the slots, server/queue to the side | Done | Friends panel sits under the stage; server, matchmaking and search timer are in a sticky side card on desktop |
+| 5 | Keep the season countdown | Done | Season banner still renders above the queue |
+| 6 | Verify | Done | Isolated signed-in test: no setup screen, NA/EU buttons, who's-around and server panels, season banner, queue creates a SOLO lobby, switching to EU updates the lobby, invite picker and pending invite both work |
+
+Duo mode is now automatic: the lobby is SOLO when created, switches to DUO when a friend accepts, and back to SOLO if they leave.
+
+## Round 11
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | One big queue container spanning left to right | Done | Stage is full width; the lower cards sit under it |
+| 2 | Friends online and Server & queue side by side underneath | Done | `.play-lower` is two equal columns on desktop and stacks below 900px |
+| 3 | Drop the pointed slot edges, make rectangular containers | Done | Clip-paths removed; rounded rectangular slots with a soft gradient surface |
+| 4 | 4 to 5 selectable scene backgrounds | Done | Five swatches (Tactical + four map photos). Choice is saved in the browser and applied as a subtle stage backdrop |
+| 5 | Show the real framed PFP instead of plain circles | Done | Queue slots render the avatar inside `.avatar-box.queue-pfp` with the equipped frame. Creator Smoke verified with `creatorRing`, `smokeA` and `smokeB` animations active |
+
+Verified with the isolated signed-in test: full queue flow still works (queue, region switch, friend picker, pending invite), no overflow, no errors.
+
+## Round 12
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Add every background photo to the scene picker | Done | 10 swatches: "No scene" + all 9 map photos |
+| 2 | Make the scene background more visible | Done | Overlay opacity raised to **0.42**; Mirage scene clearly visible behind the slots |
+| 3 | Make the PFP/name/status container smaller, not the PFP | Done | Slot height 290 → **208px** (190px on phones) with tighter padding; PFP stays 92px |
+| 4 | Queue PFP should look like the profile PFP, not a circle | Done | Same framed avatar element with 12px corners; Creator Smoke ring and both smoke layers verified active |
+
+## Round 13
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Make the PFP/name container bigger up and down again | Done | Slot height back to **272px** on desktop |
+| 2 | Bring the left and right of each slot in so the background shows | Done | Stage slots inset 32px each side; slot width **539px** at 1280 |
+| 3 | Keep text to two lines max | Done | Name clamps to two lines; status has a bounded line height |
+| 4 | Ready up / Invite friend / Leave queue should not be transparent | Done | All three use the solid container blue `rgb(32, 46, 64)`; Find match stays primary blue |
+
+## Round 14
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Keep the outer background container the same size | Done | Stage untouched; only the inner slots changed |
+| 2 | Make the two inner slot containers narrower left/right | Done | Slot width 539 → **485px** at 1280 (72px inset each side) |
+| 3 | Space the two slots apart nicely | Done | Gap increased to **48px** |
+| 4 | Pull the wording up closer to the PFP | Done | Slot content is centered with a 16px gap instead of pushed to the bottom |
+| 5 | Keep the buttons solid | Done | Ready up / Invite friend / Leave queue remain `rgb(32, 46, 64)` |
+
+## Round 15
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Shrink the two inner blue containers, not the photo container | Done | Slot height 272 → **200px** (180 on phones); stage background untouched |
+| 2 | Keep the PFP and text the same size | Done | PFP stays 92px, all text sizes unchanged |
+| 3 | Show more of the background photo | Done | Shorter slots reveal more scene above and below |
+| 4 | Don't clip the content | Done | Both host and pending-friend slots report `clipped: False` |
+
+## Round 16
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Do not shrink the photo background container | Fixed | The stage is now height-independent: `min-height: 440px` regardless of slot size (`stageH: 440`) |
+| 2 | Make the left/right of the two inner containers smaller | Done | Slot width 485 → **437px** (120px inset each side) |
+| 3 | Keep PFP and text the same size | Done | PFP stays 92px; text sizes unchanged |
+| 4 | Do not clip content | Done | Host and pending-friend slots both `clipped: False` |
+
+Root cause: the stage height was being driven by the slot height, so shrinking the slots shrank the background too. The stage height is now set independently.
+
+## Round 17
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Even smaller left/right on the two inner containers | Done | Inset 120 → **180px** each side; slot width 437 → **377px** at 1280 |
+| 2 | Keep the photo stage and content sizes | Done | Stage still **440px** tall, PFP 92px, text unchanged, no clipping |
+
+## Round 18
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Make the background a bit more visible, about 5% less fade | Done | Scene overlay opacity 0.42 → **0.47**; computed style confirms 0.47 |
+
+## Round 19: Solo and duo stats are strictly separate
+
+| # | Rule | Status | How it was verified |
+|---|------|--------|---------------------|
+| 1 | Solo stats only from matches queued alone | Done | `player_stats(..., 'solo')` filters `matches.mode='solo'`; with 5 match rows for one player it returned exactly 2 solo matches |
+| 2 | Duo stats keyed to the specific pair | Done | `duo_partnerships()` groups by `matches.pair_key`. One player showed Bravo (2 matches, 1 win) and Charlie (1 match, 1 win) as separate entries |
+| 3 | Never blend duo into solo | Done | Solo ladder counted 2 matches, not 5. Finalizing a solo match moved the user to 1018; finalizing a duo match moved the pair to 1018 and left the user's solo ELO at 1018 |
+| 4 | Profile has separate solo and duo sections | Done | Profile shows "Solo queue", "Solo match history" and "Duo partnerships" with per-partner combined W/L, win %, K/D, ADR, HS%, KAST, rating and duo ELO |
+| 5 | Separate duo leaderboard | Done | Rankings has Solo/Duo toggles. Duo ranks `duo_pairs` by pair ELO with pair W/L; season rewards stay on the solo ladder |
+| 6 | Migrations and regressions | Done | New `pair_key`, `mode`, `duo_pairs` schema migrated safely; `check.py` + `smoke.py` ALL PASS |
+
+## Round 20: invite gate and founders
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Steam sign-in must not create an account without an invite code | Done | New accounts need a valid code from an existing player. Isolated test: no code → `/signin?error=invite` and zero user rows; with the owner's code → account created with `invited_by` set; existing users still sign in normally |
+| 2 | Never bypass the gate through payments | Done | Stripe events no longer create users; an unknown SteamID is logged and ignored |
+| 3 | Co-founder badge for your boy | Done | `COFOUNDER_STEAMID64` set in owner env; profile shows one Co-founder chip, no Creator chip |
+| 4 | Give him all shop items to customize | Done | Founder access returns the whole cosmetic catalog; his profile reports `hasPlus: true` and every catalog item owned |
+| 5 | Only founders can upload backgrounds | Done | Server returns 403 for a regular account, 200 for the co-founder; the upload field is hidden for everyone else |
+| 6 | Show "referred by" user on the profile | Done | His profile shows "Referred by 𝙯𝙤𝙪". The owner's incorrect `invited_by` row was cleared and the co-founder's set to the owner |
+| 7 | Why his profile and skins were missing | Explained | His Steam profile was private, so no name/avatar could be read; it now resolves as "Milky". Skins still depend on his Steam inventory privacy |
+
+## Round 21: free-plan duo invites
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Leave the real buddy on the free plan | Done | No membership or subscription row was changed |
+| 2 | Make a mock free profile to test | Done in isolation only | A free test account was created in a temporary copy of the app, never in the live database (real-data rule) |
+| 3 | Free accounts must not invite each other | Confirmed | UI shows "Inviting a friend needs Queued Plus. See Plus"; server returns `403 {"upgrade": true}` |
+| 4 | Explain the invite your buddy sent | Explained | If that buddy is the co-founder, he has founder access without a paid subscription. A regular free account is blocked, as tested |
+
+## Round 22
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Remove the little status bubble next to NA/EU | Done | `#lobby-status` removed from the page and JS |
+| 2 | Remove the Find match button | Done | `#start-btn` removed; test confirms `findMatchGone: True` |
+| 3 | Readying up should put players in queue ("Queued up") | Done | Ready toggles the slot to "Queued up"; when everyone is ready and a server is live, the lobby switches to `finding` automatically |
+| 4 | Before Season One, Ready up should shake and say it can't | Done | UI: shake animation + "Can't ready up right now. Season One hasn't started." Server: `409 Season One has not started yet` |
+| 5 | Light mode should be cream, not harsh white | Done | Light palette is now warm cream surfaces with the existing blue accents; checked in a light-mode screenshot |
+| 6 | Co-founder emblems | Already done | He has the Co-founder chip and the full cosmetic catalog from Round 20 |
+
+## Round 23: all 29 audit items
+
+| # | Item | Status | Proof / note |
+|---|------|--------|--------------|
+| 1 | Self-reported match results | Fixed | Team reports must agree and opposing teams cannot both win; pair ELO uses the stored team result. Server-authoritative results still needed when the game server integration lands |
+| 2 | Webhook loses paid entitlement | Fixed | Event insert and grant are one transaction. Test: forced grant failure left 0 events; retry granted Plus |
+| 3 | Stripe amount/price/livemode | Fixed | Test-mode and zero-amount events are ignored; configured price ID is enforced |
+| 4 | Public match server leak | Fixed | Match list is minimal; server address and connect URL are redacted for non-participants |
+| 5 | SteamID not linked to Payment Link | Fixed | Authenticated `/api/checkout/plus` creates a Stripe Checkout Session with SteamID metadata. Verified the form and response with a stub |
+| 6 | Duo stats can disagree | Fixed | Partner reports must agree; pair stats and pair ladder use the same stored team result |
+| 7 | Static path prefix check | Fixed | `Path.is_relative_to` |
+| 8 | Blocked user can re-add | Fixed | Blocked rows now return 403 |
+| 9 | Creator cosmetic equip bypass | Fixed | Equip endpoint enforces the creator tier |
+| 10 | Unbounded image cache | Fixed | LRU prune to 250 files / 120 MB |
+| 11 | No rate limits | Fixed | Per-account limits on messages, threads, replies, tickets, ratings and uploads |
+| 12 | Reputation without a shared match | Fixed | Rating requires a finished match together; test inserted a shared match |
+| 13 | Chat polling wipes input | Fixed | Draft, focus and scroll are preserved |
+| 14 | Ready locked without a season | Fixed | Ready allowed when no season is configured; Season One still gates |
+| 15 | Smoke hardcodes zero matches | Fixed | Asserts a non-negative integer |
+| 16 | Purchase link while subscribed | Fixed | Active members see status/details, not another purchase link |
+| 17 | OpenID nonce replay | Fixed | Nonces stored for 15 minutes; replay test redirects to error |
+| 18 | One subscription per user | Fixed | `subscription_history` records every Stripe subscription ID |
+| 19 | Refund keeps cosmetics | Documented | Membership is revoked; cosmetics are kept and logged for owner review by policy |
+| 20 | Friend add rewrites referral | Fixed | Referral is only set at account creation |
+| 21 | Home Plus CTA ignores founders | Fixed | Uses `hasPlus` |
+| 22 | Duo ladder place after filter | Fixed | Both ladders reindex |
+| 23 | Match page shows SteamID64 | Fixed | Shows name and avatar |
+| 24 | Compare ELO label | Fixed | "Solo ELO" |
+| 25 | Duplicate Plus badge | Fixed | `plus-active` filtered from the shelf |
+| 26 | Dead code | Fixed | Removed `gift_catalog` and QID CSS |
+| 27 | No cleanup | Fixed | Expired sessions, orphan uploads (30+ days) and image cache pruned |
+| 28 | CSRF gaps | Fixed | `Sec-Fetch-Site` enforced; logout is POST with updated UI |
+| 29 | Owner writer missing keys | Fixed | Stripe secret and price ID allowed |
+
+**Final review:** every item was re-read against the changed code, and all suites pass:
+`check.py`, `smoke.py`, separation test, founder/invite test, Stripe transaction test, and the signed-in browser flow.
+Residual notes are recorded in items 1, 3 and 19; none of them hides a broken user-facing feature.
+
+## Round 24
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Friends of the creator get the subscription free | Done | Accepted friends get `hasPlus`; it is recomputed live. Test: friend `hasPlus: True`, after unfriend `False` |
+| 2 | Founders Friend badge shown | Done | New "Founder's Friend" chip on profile, header and friends list |
+| 3 | Milky in the subscription for free | Already covered | Milky is co-founder, so he has full access without paying. No Stripe subscription was changed |
+| 4 | New monthly Stripe link / wrong company | Needs owner action | The link cannot attach a SteamID, and the Stripe account is ClearDesk Automation. Use the price ID + restricted key with `/api/checkout/plus`, or add a SteamID custom field |
+| 5 | queuedcs.com setup | Needs owner action | Domain is registered at Squarespace. Move nameservers to Cloudflare for the tunnel. Do not build a Squarespace site or use Paylinks |
+
+## Round 25
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Private site with an access link | Done and enabled live | `PRIVATE_ACCESS_KEY` gate: no link gives a 403 "Private for now" page, `/enter?key=...` sets a 30-day cookie, assets still load, APIs are gated, Stripe webhook stays exempt. Verified live: 403 without cookie, 303 on `/enter`, 200 with cookie. |
+| 2 | Match room and map veto optimized | Done | Full veto UI: team rosters, photo map tiles, turn enforcement, ban log, selected map, then knife state. Verified by API (7 bans, out-of-turn 403) and in a 1440px browser render. |
+| 3 | Small friends list on profiles, ranked by ELO | Done | Profile right column lists accepted friends with avatar, rank and ELO. Live check showed Milky (Recruit, 1,000). |
+| 4 | Checklist and one-by-one verification | Done | This table plus `check.py`/`smoke.py`, gate test, veto test and browser checks. |
+
+Private mode is on now. Share `https://www.queuedcs.com/enter?key=<your key>` with people you trust. To change or disable it, edit or remove `PRIVATE_ACCESS_KEY` in `owner/queued.env` and restart `queued.service`.
+
+## Round 26: access code before Steam sign-in
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Every Steam sign-in must require an active player's access code | Done | Server rejects `/api/auth/steam/login` without a valid `inv` (303 to `/signin?error=code`). Valid code → Steam redirect. Empty first install is bootstrapped. |
+| 2 | The button must not proceed without a code | Done | Browser test: button starts `is-disabled`, `aria-disabled=true`. After a valid code it shows "Valid code from Owner", the href includes `inv=OWNER123`, and clicking opens the Steam safety notice. |
+| 3 | Route general Steam buttons through the code page | Done | `Q.steamButton` now points at `/signin?next=...` except on the sign-in page itself. |
+
+Tests: `SIGN-IN CODE TEST: ALL PASS`, `SIGN-IN UI TEST: ALL PASS`, `smoke.py` ALL PASS in private mode.
+
+## Round 27: browse freely, act after sign-in
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Signed-out visitors can see rankings, shop and profiles | Done | Rankings renders with the ladder and season banner while signed out |
+| 2 | Buying or equipping needs sign-in | Done | Shop shows all 22 cards with a "Sign in to unlock/equip" button and zero Stripe links; purchase links are withheld from the API for signed-out users |
+| 3 | Looking things up needs sign-in | Done | The Compare player-lookup tool redirects to `/signin?next=%2Fcompare` |
+| 4 | Verify | Done | `PUBLIC UI TEST: ALL PASS`, `smoke.py` ALL PASS |
+
+## Round 28: match found and match room
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Accept Match screen with a cool glowing button | Done | 30-second overlay with a pulsing Accept button and countdown. Browser test: overlay present, clock 29, `acceptGlow`, click goes to `/match/mtest` |
+| 2 | Player alert sound for up to 30 seconds | Done | Synthesized alert repeats for 30s, stops on accept/decline/expiry. Mute toggle included |
+| 3 | Any player can use their own sound | Done | Local audio upload (under 1.5 MB) saved in the browser, with a Test button. Not uploaded to the server |
+| 4 | Match room scene with teams stacked left/right | Done | Two team columns with avatar, name and ELO, captain (highest ELO) pinned at the top with a Captain tag |
+| 5 | Big map photo, full list, bans fade away, final Match Ready | Done | Featured photo of the banned map, full pool grid with banned maps greyed/struck, turn text "Captain X bans next", final selected map with MATCH READY stamp |
+| 6 | Verify | Done | `veto ui` browser test: scene true, 2 teams, 2 captains, 8 maps, ban updates the turn. Accept UI test passed. `smoke.py` passed |
+
+## Round 29: sign-in open, referral unlocks matchmaking
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Existing users must be able to sign in without a code | Done | The Steam gate was removed. Test: sign in without a code → `/lobby` |
+| 2 | Referral code required to play / matchmake | Done | Queue without referral → `403 referralRequired`; after redeeming → `200` and lobby created |
+| 3 | Code can be entered any time | Done | Play page panel posts to `/api/referral`, then hides and enables the queue button |
+| 4 | Keep sign-in secure | Done | Steam OpenID + the mandatory safety notice are unchanged; the private site access key still applies |
+| 5 | Verify | Done | Founder test, sign-in HTTP test, sign-in UI test, referral UI test all pass |
+
+## Round 30: client groundwork, mic settings
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Client entry next to Upgrade | Done | "Client" button in the header on every page, plus footer link, opening `/client` |
+| 2 | Installable client | Done | Web app manifest, service worker and 192/512 icons. Manifest served as `application/manifest+json`; installs as an app window where the browser supports it |
+| 3 | Microphone access, asked on the site and again at queue | Done | Mic banner on Play, plus a prompt when readying up. Browser permission is required |
+| 4 | Open mic or push-to-talk with a keybind | Done | Client settings persist in the browser; PTT key is captured and shown. Verified: push mode saved, key `B` saved and displayed |
+| 5 | Black client theme and color customization | Done | Dark / Light / Black theme picker. Black verified as `data-theme="black"` |
+| 6 | Payments in the client | Partial | Links to Upgrade and Account; checkout itself still needs the Stripe secret key |
+| 7 | Real voice communication between players | Not yet | Mic capture and talk controls are ready; peer voice needs WebRTC signaling and a TURN server |
+| 8 | Native `.exe` | Not built | No Tauri/Electron/Rust/Node build toolchain exists in this environment, so no installer is fabricated |
+
+`CLIENT UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
+
+## Round 31: client launch, mouse PTT, tenure tiers
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Header Steam button smaller and says "Steam sign in" | Done | Header button is 36px tall, text "Steam sign in" |
+| 2 | Mouse 5 for push-to-talk | Done with caveat | Mouse buttons 4/5 are captured as `Mouse5`; the UI warns that the browser may still use it for Back. If it navigates, map the mouse button to a keyboard key in the mouse software and set that key. |
+| 3 | Client download did nothing | Fixed | "Open client window" launches `/client?app=1` in a standalone popup; a Desktop shortcut `Queued Client.lnk` opens queuedcs.com in Edge app mode with the Queued icon. PWA install still works where the browser supports it. |
+| 4 | Cooler paid-tenure tiers | Done | Six-tone ladder with a rail, per-tier colors (silver → gold → platinum → diamond → onyx → legacy), shine on every emblem, glow animations for diamond/onyx/legacy, and progress pills. Verified 6 cards, 6 colors, animations active, no overflow. |
+
+`CLIENT UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
+
+## Round 32: ticket email and lightweight client
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Don't show the email on the site; send tickets to it | Code done | Email removed from Support. `mailer.py` emails `[Queued ticket] ...` to `queuedcs@gmail.com` when SMTP is configured. Verified with a fake SMTP server; nothing was actually sent |
+| 2 | Actually deliver that email | Needs owner action | Requires a Gmail App Password saved through the owner helper, never in chat. Without it no email can be sent |
+| 3 | Client should open with no web tabs | Done | Desktop shortcut uses Edge `--app=...`, which opens a single app window with no tab strip |
+| 4 | Don't hurt game performance | Done as far as possible | Shortcut disables extensions; lobby, friends, season and slideshow polling pause while the window is hidden |
+| 5 | Never start when the computer boots | Done | No Queued entry in the Startup folder or `HKCU\...\Run`. Note: an existing Microsoft Edge auto-launch entry is there, unrelated to Queued; disable Edge's startup setting if you want it gone |
+
+`check.py` + `smoke.py` ALL PASS; mail test ALL PASS.
+
+## Round 33: real lobby voice chat
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Players can talk in the lobby without in-game comms | Done | WebRTC audio between lobby partners, with signals relayed by the server. Two headless Firefox sessions with fake mics reached `ice: connected` on both sides and each received the other's audio track |
+| 2 | Mic access and talk controls | Done | Mic permission prompt, level meter, open mic, push-to-talk and keybind (keyboard or mouse) |
+| 3 | Only lobby partners can connect | Done | A third account's signal attempt returned `403 that player is not in your lobby` |
+| 4 | Don't hurt performance | Done | Signaling is 1-second polling only while voice is active; game-window pauses still apply; no signals older than 120 seconds are kept |
+| 5 | Remaining limit | Noted | 1:1 duo voice works. Some networks need a TURN relay; team-wide mesh voice is a later step |
+
+`VOICE TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
+
+## Round 34: real client path
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Is there an Electron/Tauri EXE website to make a free account? | Answered | There is no such builder site. Electron and Tauri are frameworks. The free builder is GitHub Actions on a Windows runner (free for public repos). |
+| 2 | Prepare the actual client build | Done | `desktop/electron` has the single-window Electron shell (no tabs, tray or auto-start) and `.github/workflows/build-client.yml` builds a Windows installer on GitHub. |
+| 3 | A download that works today | Done | `/assets/Queued-Client.bat` is served and linked from `/client`; it opens the site in an Edge/Chrome app window. |
+| 4 | Rename themes: black → Dark, dark → Main | Done | Client page reads Main / Light / Dark; profile theme picker matches. |
+| 5 | Verify | Done | `CLIENT UI TEST: ALL PASS`; `smoke.py` ALL PASS with 33 pages/assets including the launcher download. |
+
+The Electron installer cannot be built in this environment (no Node/Rust toolchain), but the scaffold and free Windows build workflow are ready for a GitHub repository.
+
+## Notes
+- The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
+- `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
+- Real data only: 1 real Steam user, 0 matches, verified revenue $0.00.

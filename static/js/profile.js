@@ -1,0 +1,559 @@
+/* Queued profile: every real platform match stat + .rip (csst.at) intel + customization. */
+(function () {
+  'use strict';
+  const Q = window.Q;
+  const root = document.getElementById('profile-root');
+
+  function identFromLocation() {
+    const p = new URLSearchParams(location.search).get('id');
+    if (p) return p;
+    const m = location.pathname.match(/^\/u\/([^/]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function compressImage(file, maxW, quality) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const max = maxW || 1920;
+          const scale = Math.min(1, max / img.width);
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#101722';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality || 0.85).split(',')[1] || '');
+        } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read that image')); };
+      img.src = url;
+    });
+  }
+
+  function stars(avg) {
+    const n = Math.round(Number(avg) || 0);
+    return '★★★★★'.slice(0, Math.max(0, Math.min(5, n))) + '☆☆☆☆☆'.slice(0, 5 - Math.max(0, Math.min(5, n)));
+  }
+
+  const REP_TAGS_UI = [
+    ['igl', 'IGL'], ['entry', 'Entry'], ['awper', 'AWPer'], ['support', 'Support'], ['lurker', 'Lurker'],
+    ['friendly', 'Friendly'], ['good-comms', 'Good comms'], ['team-player', 'Team player'], ['clutch', 'Clutch'],
+    ['toxic', 'Toxic'], ['rage-quit', 'Rages'], ['afk', 'AFK'], ['leaves-matches', 'Leaves matches'],
+    ['suspected-cheat', 'Suspect'],
+  ];
+
+  function repSummary(rep) {
+    if (!rep || !rep.count) return '<p class="tiny muted">No ratings yet.</p>';
+    return '<div class="stars" style="font-size:24px;color:var(--accent)">' + stars(rep.average) + '</div>' +
+      '<div class="tiny muted" style="margin-bottom:8px">' + Q.esc(rep.average) + ' / 5</div>' +
+      (Object.keys(rep.tags || {}).length
+        ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' +
+          Object.keys(rep.tags).map(function (t) {
+            return '<span class="pill pill-muted">' + Q.esc(t.replace(/-/g, ' ')) + ' · ' + rep.tags[t] + '</span>';
+          }).join('') + '</div>'
+        : '');
+  }
+
+  function duoSection(p) {
+    const list = p.duoPartners || [];
+    const card = function (d) {
+      const pt = d.partner || {};
+      const url = '/u/' + encodeURIComponent(pt.vanity || pt.steamid64 || '');
+      const kv = function (k, v) {
+        return '<div class="duo-stat"><div class="k">' + Q.esc(k) + '</div><div class="v">' + Q.esc(v) + '</div></div>';
+      };
+      return '<div class="duo-card">' +
+        '<div class="duo-head">' + Q.avatarOf(pt, 40) +
+          '<div style="flex:1;min-width:0"><a href="' + Q.esc(url) + '"><strong>' + Q.esc(Q.nameOf(pt)) + '</strong></a>' +
+          '<div class="tiny muted">' + Q.esc(d.rank) + ' · ' + Q.fmt(d.elo) + ' duo ELO · ' + d.matches + ' matches together</div></div>' +
+          '<span class="pill">' + Q.esc(d.winrate) + '% win</span>' +
+        '</div>' +
+        '<div class="duo-grid">' +
+          kv('Record', d.wins + 'W ' + d.losses + 'L') +
+          kv('Combined K/D', d.kd) +
+          kv('ADR', d.adr) +
+          kv('HS %', d.hs_pct) +
+          kv('KAST', d.kast) +
+          kv('Rating', d.rating) +
+        '</div></div>';
+    };
+    return '<div class="panel" style="margin-top:20px">' +
+      '<div class="panel-head"><h3>Duo partnerships</h3>' +
+      '<span class="pill pill-muted">' + list.length + ' partner' + (list.length === 1 ? '' : 's') + '</span></div>' +
+      (list.length ? list.map(card).join('')
+        : '<div class="empty"><strong>No duo matches yet</strong>Duo stats are tracked separately for each partner and never mixed into your solo stats.</div>') +
+      '</div>';
+  }
+
+  function rateCard(p, rep, name) {
+    const head = '<div class="panel-head"><h3>Rate ' + Q.esc(name) + '</h3>' +
+      '<span class="pill pill-muted">' + rep.count + ' rating' + (rep.count === 1 ? '' : 's') + '</span></div>';
+    if (!Q.session.user) {
+      return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
+        '<a class="btn btn-sm" style="margin-top:10px" href="/signin?next=' +
+        encodeURIComponent('/u/' + (p.vanity || p.steamid64)) + '">Sign in with Steam to rate</a></div>';
+    }
+    const mine = p.myReputation || { stars: 0, tags: [] };
+    const chosen = Number(mine.stars) || 0;
+    return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
+      '<div class="star-pick" id="star-pick" role="group" aria-label="Star rating">' +
+        [1, 2, 3, 4, 5].map(function (n) {
+          return '<button type="button" data-star="' + n + '" aria-label="' + n + ' stars" class="' + (n <= chosen ? 'on' : '') + '">★</button>';
+        }).join('') + '</div>' +
+      '<div class="tag-pick" id="tag-pick">' +
+        REP_TAGS_UI.map(function (t) {
+          return '<button type="button" class="tag-pill' + ((mine.tags || []).indexOf(t[0]) >= 0 ? ' on' : '') + '" data-tag="' + t[0] + '">' + t[1] + '</button>';
+        }).join('') + '</div>' +
+      '<button class="btn btn-sm btn-primary" id="rate-save" style="margin-top:12px">Save rating</button>' +
+      '<p class="tiny muted" style="margin:8px 0 0">Ratings are logged. Reports are reviewed; ratings alone do not ban.</p></div>';
+  }
+
+  function statCard(k, v, sub) {
+    return '<div class="stat"><div class="k">' + Q.esc(k) + '</div><div class="v">' + Q.esc(v) +
+      '</div>' + (sub ? '<div class="sub">' + Q.esc(sub) + '</div>' : '') + '</div>';
+  }
+
+  function socialHtml(socials) {
+    const s = socials || {};
+    const out = [];
+    if (s.steam) out.push('<a class="social-link" href="' + Q.esc(s.steam) + '" target="_blank" rel="noopener noreferrer">Steam ↗</a>');
+    if (s.twitch) out.push('<a class="social-link" href="' + Q.esc(s.twitch) + '" target="_blank" rel="noopener noreferrer">Twitch ↗</a>');
+    if (s.youtube) out.push('<a class="social-link" href="' + Q.esc(s.youtube) + '" target="_blank" rel="noopener noreferrer">YouTube ↗</a>');
+    if (s.discord) out.push('<span class="social-link" title="Discord">Discord: ' + Q.esc(s.discord) + '</span>');
+    return out.join('');
+  }
+
+  function renderRip(p) {
+    const link = Q.session.config.csstRipBase + encodeURIComponent(p.steamid64);
+    let html = '<div class="panel"><div class="panel-head"><h3>.rip stats</h3><span class="pill pill-muted">csst.at</span></div>' +
+      '<p class="tiny muted">Public CS2 stats aggregated by csst.at. Swap <span class="mono">steamcommunity.com</span> for <span class="mono">steamcommunity.rip</span> to open it yourself.</p>' +
+      '<a class="btn btn-sm btn-ghost" href="' + Q.esc(link) + '" target="_blank" rel="noopener noreferrer">Open .rip profile ↗</a>' +
+      '<div style="margin-top:14px" id="rip-live"></div></div>';
+    return html;
+  }
+
+  async function loadRip(steamid64) {
+    const el = document.getElementById('rip-live');
+    if (!el) return;
+    try {
+      const d = await Q.get('/api/rip/' + encodeURIComponent(steamid64));
+      if (!d.sources || !Object.keys(d.sources).length) {
+        el.innerHTML = '<div class="tiny muted">' + Q.esc(d.note || 'No public .rip stats right now. The direct link above works.') + '</div>';
+        return;
+      }
+      const clean = function (s) { return String(s == null ? '' : s).replace(/\s*[—–]\s*/g, ' · '); };
+      let html = '';
+      Object.keys(d.sources || {}).forEach(function (src) {
+        const obj = d.sources[src];
+        if (!obj || obj.unavailable) return;
+        html += '<div class="rip-source"><h4>' + Q.esc(src) + '</h4>';
+        if (obj.title) html += '<div style="font-weight:600;margin-bottom:4px">' + Q.esc(clean(obj.title)) + '</div>';
+        if (obj.summary) html += '<div class="tiny muted" style="margin-bottom:8px">' + Q.esc(clean(obj.summary)) + '</div>';
+        if (obj.image) html += '<img src="' + Q.esc(obj.image) + '" alt="" style="width:100%;border-radius:6px;margin-bottom:8px">';
+        const metrics = obj.metrics || {};
+        Object.keys(metrics).forEach(function (k) {
+          html += '<div class="kv"><span>' + Q.esc(k) + '</span><span>' + Q.esc(metrics[k]) + '</span></div>';
+        });
+        Object.keys(obj).forEach(function (k) {
+          if (['title', 'summary', 'image', 'metrics'].indexOf(k) >= 0) return;
+          const v = obj[k];
+          if (v && typeof v === 'object') return;
+          html += '<div class="kv"><span>' + Q.esc(k.replace(/_/g, ' ')) + '</span><span>' + Q.esc(v) + '</span></div>';
+        });
+        html += '</div>';
+      });
+      el.innerHTML = html || '<div class="tiny muted">No public stats returned for this SteamID64.</div>';
+    } catch (e) {
+      el.innerHTML = '<div class="tiny muted">Could not fetch .rip intel right now.</div>';
+    }
+  }
+
+  function render(p) {
+    const st = p.stats || {};
+    const name = Q.nameOf(p);
+    const initials = name.slice(0, 2).toUpperCase();
+    const bgUrl = p.backgroundUrl || '';
+    const bg = ['bg-grid', 'bg-vector', 'bg-deep', 'bg-pulse'].indexOf(p.background) >= 0 ? p.background : 'bg-grid';
+    const rep = p.reputation || { count: 0, average: 0, tags: {} };
+    const frame = /^frame-[a-z0-9-]{1,40}$/.test(String(p.frame || '')) ? p.frame : 'frame-none';
+    if (/^#[0-9a-fA-F]{6}$/.test(p.accent || '')) root.style.setProperty('--accent', p.accent);
+    else root.style.removeProperty('--accent');
+    const showStats = !!p.show_stats || !!p.isOwn;
+    document.title = name + ' · Queued';
+    const earnedBadges = (p.badges || []).filter(function (b) { return b.id !== 'creator' && b.id !== 'plus-active'; });
+    const chipsHtml =
+      '<span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span>' +
+      '<span class="pill pill-muted">' + Q.esc(p.region) + '</span>' +
+      Q.tierChip(p) +
+      (p.isCreator ? Q.creatorBadge() : '') +
+      (p.isCofounder ? Q.cofounderBadge() : '') +
+      (p.isFounderFriend && !p.isCreator ? Q.founderFriendBadge() : '') +
+      (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Referred by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
+      (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
+      (rep.count ? '<span class="pill" title="Community rating"><span class="stars">' + stars(rep.average) + '</span> ' + Q.esc(rep.average) + ' · ' + rep.count + '</span>' : '') +
+      (p.isOwn ? '' : '<a class="social-link" href="/compare?a=' + encodeURIComponent(Q.session.user ? (Q.session.user.vanity || Q.session.user.steamid64) : '') + '&b=' + encodeURIComponent(p.vanity || p.steamid64) + '">Compare stats</a>');
+    root.innerHTML =
+      (bgUrl
+        ? '<div class="profile-banner"><img class="backdrop-img" src="' + Q.esc(bgUrl) + '" alt=""></div>'
+        : '<div class="profile-banner ' + bg + '"></div>') +
+      '<div class="profile-head' + (p.isCreator ? ' creator' : '') + '">' +
+        '<div class="avatar-box ' + frame + '">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : Q.esc(initials)) + '</div>' +
+        '<div class="profile-meta">' +
+          '<h1>' + Q.esc(name) +
+            (p.title ? ' <span class="eyebrow" style="font-size:14px">· ' + Q.esc(p.title) + '</span>' : '') + '</h1>' +
+          '<div class="profile-subline">Solo ELO <strong>' + Q.fmt(p.elo) + '</strong> · Peak ' + Q.fmt(p.peak_elo) +
+            ' · SteamID <span class="mono">' + Q.esc(p.steamid64) + '</span> · Joined ' + Q.timeAgo(p.created_at) + '</div>' +
+          '<div class="socials">' + socialHtml(p.socials) +
+            (p.steam_profile_url ? '<a class="social-link" href="' + Q.esc(p.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Steam profile ↗</a>' : '') +
+            (p.show_rip ? '<a class="social-link" href="' + Q.esc(Q.session.config.csstRipBase + encodeURIComponent(p.steamid64)) + '" target="_blank" rel="noopener noreferrer">.rip stats ↗</a>' : '') +
+          '</div>' +
+          '<div class="profile-badges" aria-label="Player badges">' + chipsHtml + Q.badgesHtml(earnedBadges) + '</div>' +
+          (p.rankReward ? '<div class="reward-row" style="margin-top:12px;max-width:520px"><span class="reward-place">#' +
+            p.rankReward.place + '</span><div><strong>Season reward: ' + Q.esc(p.rankReward.skin) + '</strong>' +
+            '<div class="tiny muted">Qualified by confirmed matches &amp; ladder position</div></div></div>' : '') +
+          (p.bio ? '<p style="margin:10px 0 0;max-width:680px">' + Q.esc(p.bio) + '</p>' : '') +
+        '</div>' +
+        (p.isOwn ? '<button class="btn btn-sm" id="customize-btn">Customize profile</button>' : '') +
+      '</div>' +
+
+      '<div class="tabs" id="profile-tabs"' + (showStats ? '' : ' hidden') + '>' +
+        '<button class="active" data-tab="stats">Stats &amp; matches</button>' +
+        '<button data-tab="skins">Skins &amp; cosmetics</button>' +
+      '</div>' +
+      '<div class="profile-layout">' +
+        '<div id="tab-stats">' +
+          '<div class="panel" style="margin-bottom:20px">' +
+            '<div class="panel-head"><h3>Solo queue</h3><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<span class="pill">Solo #' + Q.esc(p.ladderPlace || 'n/a') + '</span>' +
+              '<span class="pill pill-muted">Solo matches only</span></div></div>' +
+            '<div class="stat-grid">' +
+              statCard('Matches', Q.fmt(st.matches)) +
+              statCard('Wins', Q.fmt(st.wins), st.matches ? st.winrate + '% win rate' : 'n/a') +
+              statCard('K/D', st.matches ? st.kd : 'n/a', st.kills + ' / ' + st.deaths) +
+              statCard('ADR', st.matches ? st.adr : 'n/a') +
+              statCard('HS %', st.matches ? st.hs_pct + '%' : 'n/a') +
+              statCard('KAST', st.matches ? st.kast + '%' : 'n/a') +
+              statCard('Rating', st.matches ? st.rating : 'n/a') +
+              statCard('Streak', st.matches ? (st.streak > 0 ? 'W' + st.streak : st.streak < 0 ? 'L' + Math.abs(st.streak) : '0') : 'n/a') +
+            '</div>' +
+          '</div>' +
+          '<div class="panel" style="margin-bottom:20px"' + (showStats ? '' : ' hidden') + '>' +
+            '<div class="panel-head"><h3>ELO &amp; radar</h3><span class="tiny muted">Ranked matches</span></div>' +
+            '<div class="two-charts">' +
+              '<div class="chart-box"><canvas id="elo-canvas"></canvas></div>' +
+              '<div class="chart-box"><canvas id="radar-canvas"></canvas></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="panel"' + (showStats ? '' : ' hidden') + '>' +
+            '<div class="panel-head"><h3>Solo match history</h3><span class="pill pill-muted">' + Q.fmt(st.matches) + ' total</span></div>' +
+            (st.recent && st.recent.length
+              ? '<div class="table-wrap"><table><thead><tr><th>Result</th><th>Map</th><th>Mode</th><th>Region</th><th>K / D / A</th><th>ADR</th><th>HS%</th><th>Rating</th><th>ELO</th><th>When</th></tr></thead><tbody>' +
+                st.recent.map(function (m) {
+                  const delta = (m.elo_after || 0) - (m.elo_before || 0);
+                  return '<tr><td><span class="' + (m.result === 'W' ? 'win' : m.result === 'L' ? 'loss' : 'draw') + '">' + Q.esc(m.result) + '</span></td>' +
+                    '<td>' + Q.esc(m.map || 'n/a') + '</td><td>' + Q.esc(m.mode || 'n/a') + '</td><td>' + Q.esc(m.region || 'n/a') + '</td>' +
+                    '<td>' + m.kills + ' / ' + m.deaths + ' / ' + m.assists + '</td><td>' + m.adr + '</td><td>' + m.hs_pct + '%</td>' +
+                    '<td>' + m.rating + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td><td>' + Q.timeAgo(m.ended_at) + '</td></tr>';
+                }).join('') + '</tbody></table></div>'
+              : '<div class="empty"><strong>No completed matches yet</strong>Zero solo matches recorded on Queued for this player. Match stats appear here after real matches are confirmed.</div>') +
+          '</div>' +
+          duoSection(p) +
+        '</div>' +
+        '<div id="tab-skins" hidden>' +
+          '<div class="panel" style="margin-bottom:20px">' +
+            '<div class="panel-head"><h3>Steam inventory</h3><span class="pill pill-muted">CS2 items</span></div>' +
+            '<div id="steam-inv"><div class="tiny muted">Open this tab to load the public inventory…</div></div>' +
+          '</div>' +
+
+        '</div>' +
+        '<div id="profile-side">' +
+          (p.isOwn
+            ? '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Reputation</h3>' +
+              '<span class="pill pill-muted">' + rep.count + ' rating' + (rep.count === 1 ? '' : 's') + '</span></div>' +
+              repSummary(rep) + '</div>'
+            : rateCard(p, rep, name)) +
+          (p.show_rip ? renderRip(p) : '') +
+          '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Friends</h3>' +
+            '<span class="pill pill-muted">' + (p.friendsList || []).length + '</span></div>' +
+            ((p.friendsList || []).length
+              ? p.friendsList.map(function (f) {
+                  return '<div class="friend-mini">' + Q.avatarOf(f, 28) +
+                    '<a href="/u/' + encodeURIComponent(f.vanity || f.steamid64) + '">' + Q.esc(Q.nameOf(f)) + '</a>' +
+                    '<span class="tiny muted">' + Q.esc(f.rank || '') + ' · ' + Q.fmt(f.elo) + '</span></div>';
+                }).join('')
+              : '<div class="tiny muted">No friends yet.</div>') +
+          '</div>' +
+          '<div class="panel" style="margin-top:20px">' +
+            '<div class="panel-head"><h3>Player info</h3></div>' +
+            (p.vanity ? '<div class="kv"><span>Custom URL</span><span class="mono">/u/' + Q.esc(p.vanity) + '</span></div>' : '') +
+            '<div class="kv"><span>Background</span><span>' + Q.esc(String(p.background).indexOf('map:') === 0 ? 'Map photo' : String(p.background).indexOf('upload:') === 0 ? 'Uploaded photo' : p.background) + '</span></div>' +
+            '<div class="kv"><span>Frame</span><span>' + Q.esc(String(p.frame).replace('frame-', '')) + '</span></div>' +
+            '<div class="kv"><span>Badge</span><span>' + Q.esc(String(p.badge).replace('badge-', '')) + '</span></div>' +
+            '<div class="kv"><span>Membership</span><span>' + (p.tier ? 'Queued Plus · ' + Q.esc(p.tier.name) + ' (' + Q.esc(p.paidMonths || 0) + ' paid months)' : 'Free') + '</span></div>' +
+            '<div class="kv"><span>Badges earned</span><span>' + Q.esc((p.badges || []).length) + ' / ' + Q.esc((p.badgeCatalog || []).length) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.querySelectorAll('#profile-tabs button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('#profile-tabs button').forEach(function (x) { x.classList.toggle('active', x === b); });
+        const onSkins = b.dataset.tab === 'skins';
+        document.getElementById('tab-stats').hidden = onSkins;
+        document.getElementById('tab-skins').hidden = !onSkins;
+        const side = document.getElementById('profile-side');
+        if (side) side.hidden = onSkins;
+        const layout = document.querySelector('.profile-layout');
+        if (layout) layout.classList.toggle('skins-active', onSkins);
+        if (onSkins) loadInventory(p);
+      });
+    });
+    Q.drawEloChart(document.getElementById('elo-canvas'), p.eloHistory || [], p.elo);
+    Q.drawRadar(document.getElementById('radar-canvas'), st);
+    if (p.show_rip) loadRip(p.steamid64);
+    const cb = document.getElementById('customize-btn');
+    if (cb) cb.addEventListener('click', function () { openCustomize(p); });
+    const starPick = document.getElementById('star-pick');
+    if (starPick) {
+      starPick.querySelectorAll('[data-star]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          starPick.querySelectorAll('[data-star]').forEach(function (x) {
+            x.classList.toggle('on', Number(x.dataset.star) <= Number(b.dataset.star));
+          });
+        });
+      });
+      const tagPick = document.getElementById('tag-pick');
+      tagPick.querySelectorAll('[data-tag]').forEach(function (b) {
+        b.addEventListener('click', function () { b.classList.toggle('on'); });
+      });
+      document.getElementById('rate-save').addEventListener('click', async function () {
+        const on = starPick.querySelectorAll('[data-star].on');
+        const chosen = on.length ? Number(on[on.length - 1].dataset.star) : 0;
+        if (!chosen) { Q.toast('Pick 1 to 5 stars', true); return; }
+        const tags = Array.prototype.slice.call(tagPick.querySelectorAll('.on')).map(function (x) { return x.dataset.tag; }).slice(0, 4);
+        try {
+          await Q.post('/api/reputation', { to: p.steamid64, stars: chosen, tags: tags });
+          Q.toast('Rating saved');
+          await load();
+        } catch (err) { Q.toast(err.message, true); }
+      });
+    }
+  }
+
+  async function loadInventory(p) {
+    const el = document.getElementById('steam-inv');
+    if (!el || el.dataset.loaded === '1') return;
+    el.dataset.loaded = '1';
+    el.innerHTML = '<div class="tiny muted">Loading Steam inventory…</div>';
+    try {
+      const d = await Q.get('/api/inventory/' + encodeURIComponent(p.vanity || p.steamid64));
+      const link = '<a href="' + Q.esc(d.link) + '" target="_blank" rel="noopener noreferrer">Steam inventory ↗</a>';
+      if (!d.items || !d.items.length) {
+        el.innerHTML = '<div class="empty"><strong>No public CS2 items</strong>' +
+          Q.esc(d.note || 'Steam returned no items.') +
+          '<div style="margin-top:12px">' + link + '</div></div>';
+        return;
+      }
+      el.innerHTML =
+        '<div class="inv-grid">' + d.items.map(function (it) {
+          return '<div class="inv-item" title="' + Q.esc(it.name) + '">' +
+            (it.icon ? '<img loading="lazy" src="/api/steamimg/' + encodeURIComponent(it.icon) + '" alt="">' : '') +
+            '<div class="inv-name">' + Q.esc(it.name) + '</div>' +
+            (it.count > 1 ? '<span class="inv-count">x' + it.count + '</span>' : '') +
+            '</div>';
+        }).join('') + '</div>' +
+        '<div class="tiny muted" style="margin-top:10px">' + Q.fmt(d.count) + ' CS2 item(s) · ' + link + '</div>';
+    } catch (e) {
+      el.dataset.loaded = '';
+      el.innerHTML = '<div class="tiny muted">' + Q.esc(e.message) + '</div>';
+    }
+  }
+
+  async function openCustomize(p) {
+    const s = p.socials || {};
+    let cos = { cosmetics: [], owned: [] };
+    try { cos = await Q.get('/api/cosmetics'); } catch (_) {}
+    const founder = !!(p.isCreator || p.isCofounder);
+    let bgs = [];
+    if (founder) {
+      try { bgs = (await Q.get('/api/backgrounds')).backgrounds || []; } catch (_) {}
+    }
+    const ownedIds = cos.owned || [];
+    const options = function (kind, current) {
+      const list = (cos.cosmetics || []).filter(function (c) {
+        return c.kind === kind && (c.tier === 'free' || ownedIds.indexOf(c.id) >= 0 ||
+          (c.tier === 'creator' && p.isCreator));
+      });
+      return list.map(function (c) {
+        return '<option value="' + Q.esc(c.id) + '"' + (current === c.id ? ' selected' : '') + '>' +
+          Q.esc(c.name) + (c.tier === 'paid' ? ' ★' : '') + '</option>';
+      }).join('');
+    };
+    const frameList = (cos.cosmetics || []).filter(function (c) {
+      return c.kind === 'frame' && (c.tier === 'free' || ownedIds.indexOf(c.id) >= 0 ||
+        (c.tier === 'creator' && p.isCreator));
+    });
+    const avatarInner = p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : 'Q';
+    const framePicker = frameList.map(function (c) {
+      return '<button type="button" class="frame-opt' + (c.id === p.frame ? ' active' : '') + '" data-frame="' + Q.esc(c.id) + '" title="' + Q.esc(c.name) + '">' +
+        '<span class="avatar-box ' + Q.esc(c.css_value) + '">' + avatarInner + '</span>' +
+        '<span class="frame-opt-name">' + Q.esc(c.name) + '</span></button>';
+    }).join('');
+    const html =
+      '<form id="custom-form">' +
+      '<div class="form-row">' +
+      '<div class="field"><label>Display name (leave blank to sync with Steam)</label><input name="display_name" maxlength="48" value="' + Q.esc(p.customName ? p.display_name : '') + '" placeholder="' + Q.esc(p.display_name) + '"></div>' +
+      '<div class="field"><label>Vanity URL (/u/...)</label><input name="vanity" maxlength="24" placeholder="your-tag" value="' + Q.esc(p.vanity || '') + '"></div>' +
+      '</div>' +
+      '<div class="field"><label>Profile title</label><input name="title" maxlength="48" placeholder="Entry Fragger / IGL / Lurker" value="' + Q.esc(p.title || '') + '"></div>' +
+      '<div class="field"><label>Bio</label><textarea name="bio" maxlength="600" placeholder="Tell players how you play…">' + Q.esc(p.bio || '') + '</textarea></div>' +
+      '<div class="form-row">' +
+      '<div class="field"><label>Accent color</label>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px" id="accent-presets">' +
+        ['#7fb6f0', '#5c95d0', '#9bc7ef', '#8bbde9', '#c8a55e', '#e6edf7'].map(function (c) {
+          return '<button type="button" data-accent="' + c + '" aria-label="' + c + '" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:' + c + '"></button>';
+        }).join('') + '</div>' +
+        '<input name="accent" type="text" maxlength="7" value="' + Q.esc(p.accent || '#7fb6f0') + '"></div>' +
+      '<div class="field"><label>Region</label><select name="region"><option value="NA"' + (p.region === 'NA' ? ' selected' : '') + '>NA</option><option value="EU"' + (p.region === 'EU' ? ' selected' : '') + '>EU</option></select></div>' +
+      '<div class="field"><label>Theme</label><select name="theme">' +
+        '<option value="dark"' + (p.theme !== 'light' && p.theme !== 'black' ? ' selected' : '') + '>Main</option>' +
+        '<option value="light"' + (p.theme === 'light' ? ' selected' : '') + '>Light</option>' +
+        '<option value="black"' + (p.theme === 'black' ? ' selected' : '') + '>Dark</option>' +
+      '</select></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<div class="field"><label>Background</label><select name="background" id="bg-select">' +
+        options('background', (String(p.background || '').indexOf('map:') === 0 || String(p.background || '').indexOf('upload:') === 0) ? null : p.background) +
+        ((Q.session.config.backdrops || []).length
+          ? '<optgroup label="Map photos">' + Q.session.config.backdrops.map(function (b) {
+              const val = 'map:' + b.image;
+              return '<option value="' + Q.esc(val) + '"' + (p.background === val ? ' selected' : '') + '>' +
+                Q.esc(b.city + (b.site ? ' · ' + b.site : '')) + '</option>';
+            }).join('') + '</optgroup>'
+          : '') +
+        (bgs.length
+          ? '<optgroup label="Your uploads" data-uploads="1">' + bgs.map(function (b) {
+              const val = 'upload:' + b.id;
+              return '<option value="' + Q.esc(val) + '"' + (p.background === val ? ' selected' : '') + '>Uploaded ' + Q.timeAgo(b.createdAt) + '</option>';
+            }).join('') + '</optgroup>'
+          : '') +
+        '</select></div>' +
+      '<div class="field"><label>Badge</label><select name="badge">' + options('badge', p.badge) + '</select></div>' +
+      '<div class="field" style="grid-column:1/-1"><label>Avatar frame</label>' +
+        '<div class="frame-pick" id="frame-pick">' + framePicker + '</div>' +
+        '<input type="hidden" name="frame" value="' + Q.esc(p.frame) + '"></div>' +
+      '</div>' +
+      (founder
+        ? '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
+          '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
+          '<div class="tiny muted" id="bg-upload-msg">Founders only. Up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
+          '</div>'
+        : '') +
+      '<div class="form-row">' +
+      '<div class="field"><label>Twitch URL</label><input name="twitch" type="url" value="' + Q.esc(s.twitch || '') + '"></div>' +
+      '<div class="field"><label>YouTube URL</label><input name="youtube" type="url" value="' + Q.esc(s.youtube || '') + '"></div>' +
+      '</div>' +
+      '<div class="field"><label>Discord handle</label><input name="discord" value="' + Q.esc(s.discord || '') + '"></div>' +
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px">' +
+      '<label class="check-row"><input type="checkbox" name="show_rip"' + (p.show_rip ? ' checked' : '') + '> Show .rip intel panel</label>' +
+      '<label class="check-row"><input type="checkbox" name="show_stats"' + (p.show_stats ? ' checked' : '') + '> Show stats publicly</label>' +
+      '</div>' +
+      '<button class="btn btn-primary" type="submit">Save profile</button>' +
+      '</form>';
+    const modal = Q.openModal('Customize profile', html);
+    modal.el.querySelectorAll('#frame-pick [data-frame]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        modal.el.querySelectorAll('#frame-pick [data-frame]').forEach(function (x) {
+          x.classList.toggle('active', x === b);
+        });
+        modal.el.querySelector('input[name="frame"]').value = b.dataset.frame;
+      });
+    });
+    modal.el.querySelectorAll('#accent-presets [data-accent]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        modal.el.querySelector('input[name="accent"]').value = b.dataset.accent;
+      });
+    });
+    const fileInput = modal.el.querySelector('#bg-file');
+    if (fileInput) fileInput.addEventListener('change', async function () {
+      const f = fileInput.files && fileInput.files[0];
+      const msg = modal.el.querySelector('#bg-upload-msg');
+      const submit = modal.el.querySelector('button[type=submit]');
+      if (!f) return;
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) < 0) { msg.textContent = 'Use a PNG, JPEG or WebP image.'; return; }
+      if (submit) submit.disabled = true;
+      try {
+        msg.textContent = 'Resizing…';
+        const data = await compressImage(f);
+        msg.textContent = 'Uploading…';
+        const d = await Q.post('/api/backgrounds', { mime: 'image/jpeg', data: data });
+        const sel = modal.el.querySelector('#bg-select');
+        let og = sel.querySelector('optgroup[data-uploads]');
+        if (!og) {
+          og = document.createElement('optgroup');
+          og.label = 'Your uploads';
+          og.setAttribute('data-uploads', '1');
+          sel.appendChild(og);
+        }
+        const opt = document.createElement('option');
+        opt.value = 'upload:' + d.id;
+        opt.textContent = 'Uploaded just now';
+        opt.selected = true;
+        og.appendChild(opt);
+        msg.textContent = 'Uploaded. Click "Save profile" to use it.';
+      } catch (e) {
+        msg.textContent = e.message || 'Upload failed';
+      } finally {
+        if (submit) submit.disabled = false;
+      }
+    });
+    modal.el.querySelector('#custom-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const payload = {};
+      for (const k of ['display_name', 'vanity', 'title', 'bio', 'accent', 'region', 'theme', 'background', 'frame', 'badge']) {
+        payload[k] = String(f.get(k) || '').trim();
+      }
+      payload.socials = {
+        twitch: String(f.get('twitch') || '').trim(),
+        youtube: String(f.get('youtube') || '').trim(),
+        discord: String(f.get('discord') || '').trim(),
+      };
+      payload.show_rip = !!f.get('show_rip');
+      payload.show_stats = !!f.get('show_stats');
+      try {
+        const d = await Q.post('/api/profile', payload);
+        if (d.user && d.user.theme) Q.applyTheme(d.user.theme);
+        modal.close();
+        Q.toast('Profile saved');
+        if (payload.vanity) history.replaceState(null, '', '/u/' + encodeURIComponent(payload.vanity));
+        await load();
+      } catch (err) { Q.toast(err.message, true); }
+    });
+  }
+
+  async function load() {
+    await Q.ready;
+    const ident = identFromLocation();
+    if (!ident) {
+      if (!Q.requireSignIn('/account')) return;
+      const u = Q.session.user;
+      location.replace('/u/' + encodeURIComponent(u.vanity || u.steamid64));
+      return;
+    }
+    try {
+      const d = await Q.get('/api/profile/' + encodeURIComponent(ident));
+      render(d.profile);
+    } catch (e) {
+      root.innerHTML = '<div class="empty"><strong>Profile not found</strong>' +
+        'No Queued account matches that SteamID64 or vanity URL.' +
+        '<div style="margin-top:16px"><a class="btn btn-sm" href="/lobby">Go to lobby</a></div></div>';
+    }
+  }
+  load();
+})();

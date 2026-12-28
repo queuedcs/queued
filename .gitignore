@@ -1,0 +1,8 @@
+data/
+owner/secrets.json
+owner/queued.env
+owner/cosmetic_links.json
+__pycache__/
+*.pyc
+desktop/electron/node_modules/
+desktop/electron/dist/

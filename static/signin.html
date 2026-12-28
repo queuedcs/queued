@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Queued</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="page">
+  <main class="narrow" style="padding:70px 0 40px">
+    <div class="panel" style="text-align:center;max-width:560px;margin:0 auto;padding:44px 34px">
+      <div class="eyebrow">Identity</div>
+      <h1 style="font-size:clamp(34px,5vw,52px)">Sign in with Steam</h1>
+      <p>Queued uses Steam OpenID. Your real SteamID64 is your account. No passwords, no email, no second login to remember.</p>
+      <div id="steam-cta" style="margin:28px 0 18px"></div>
+      <div class="panel-plain" style="text-align:left;font-size:13px;color:var(--text-2)">
+        <div class="kv"><span>What we receive</span><span>SteamID64, public name, avatar</span></div>
+        <div class="kv"><span>What we never ask for</span><span>Password, card, or Steam login credentials</span></div>
+        <div class="kv"><span>Profile details</span><span id="steam-key-note">Public Steam name &amp; avatar loaded automatically</span></div>
+      </div>
+      <p class="tiny muted" style="margin-top:20px;margin-bottom:0">By signing in you agree to play fair. Queued does not sell your data.</p>
+    </div>
+  </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/signin.js"></script>
+</body>
+</html>

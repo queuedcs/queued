@@ -1,0 +1,11 @@
+[
+  {"city": "Mirage", "site": "Mid street", "image": "/assets/backdrops/mirage-street.jpg", "credit": ""},
+  {"city": "Inferno", "site": "Fountain", "image": "/assets/backdrops/inferno-fountain.jpg", "credit": ""},
+  {"city": "Nuke", "site": "Reactor", "image": "/assets/backdrops/nuke-reactor.jpg", "credit": ""},
+  {"city": "Anubis", "site": "Temple", "image": "/assets/backdrops/anubis-temple.jpg", "credit": ""},
+  {"city": "Ancient", "site": "Ruins", "image": "/assets/backdrops/ancient-ruins.jpg", "credit": ""},
+  {"city": "Train", "site": "Yard", "image": "/assets/backdrops/train-yard.jpg", "credit": ""},
+  {"city": "Dust II", "site": "Street", "image": "/assets/backdrops/dust2-street.jpg", "credit": ""},
+  {"city": "Vertigo", "site": "Hoist", "image": "/assets/backdrops/vertigo-yard.webp", "credit": ""},
+  {"city": "Inferno", "site": "Cellar", "image": "/assets/backdrops/inferno-cellar.jpg", "credit": ""}
+]

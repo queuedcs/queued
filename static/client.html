@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Client · Queued</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="page">
+  <main class="wrap" style="padding:36px 0 20px">
+    <div class="section-head">
+      <div><div class="eyebrow">Desktop experience</div><h1 style="font-size:clamp(36px,6vw,60px)">Queued Client</h1>
+      <p class="tiny muted" style="margin:4px 0 0">Install the web client, check your mic, and pick your look.</p></div>
+      <a class="btn btn-sm btn-primary" href="/lobby">Open Play</a>
+    </div>
+
+    <div class="cards-2">
+      <div class="card">
+        <div class="num">CLIENT STATUS</div>
+        <h3>Installable web app</h3>
+        <p>The full Queued experience runs in the browser today. Install it as an app window from this page; a signed desktop installer is not published yet.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" id="install-btn">Install app</button>
+          <button class="btn" id="open-window">Open client window</button>
+          <a class="btn btn-sm btn-ghost" href="/assets/Queued-Client.bat" download>⤓ Download launcher (.bat)</a>
+          <span class="tiny muted" id="install-msg"></span>
+        </div>
+        <div class="tiny muted" style="margin-top:8px">The launcher opens Queued in its own app window with no tabs. Windows may warn about downloaded scripts.</div>
+      </div>
+      <div class="card">
+        <div class="num">PLUS &amp; PAYMENTS</div>
+        <h3>Membership</h3>
+        <p>Checkout is Stripe-hosted. Queued never sees your card details.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn btn-sm" href="/upgrade">Upgrade</a>
+          <a class="btn btn-sm btn-ghost" href="/account">Account</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="cards-2" style="margin-top:20px">
+      <div class="card">
+        <div class="num">VOICE</div>
+        <h3>Microphone check</h3>
+        <p>Grant mic access here or when you ready up. You can queue without it.</p>
+        <div class="mic-bar"><div class="mic-level" id="mic-level"></div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btn-sm btn-primary" id="mic-enable">Enable microphone</button>
+          <button class="btn btn-sm btn-ghost" id="mic-stop">Stop</button>
+        </div>
+        <div class="tiny muted" id="mic-status" style="margin-top:10px">Microphone off.</div>
+        <div class="seg" id="mic-mode" style="margin-top:14px">
+          <button data-mode="open">Open mic</button><button data-mode="push">Push to talk</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+          <span class="tiny muted">PTT key</span>
+          <button class="btn btn-sm" id="ptt-key">V</button>
+          <span class="ptt-indicator pill pill-muted">Open mic</span>
+        </div>
+        <div class="tiny muted" id="ptt-note" style="margin-top:6px"></div>
+        <div class="tiny muted" style="margin-top:10px">Lobby voice connects you with your duo. Use open mic or push-to-talk; the same settings apply on the Play page.</div>
+      </div>
+      <div class="card">
+        <div class="num">APPEARANCE</div>
+        <h3>Theme</h3>
+        <p>Main is the Queued blue. Dark is the black client look. Light is for daytime.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" data-theme-pick="dark">Main</button>
+          <button class="btn btn-sm" data-theme-pick="light">Light</button>
+          <button class="btn btn-sm" data-theme-pick="black">Dark</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/voice.js"></script>
+<script src="/js/client.js"></script>
+</body>
+</html>

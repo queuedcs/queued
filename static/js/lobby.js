@@ -1,0 +1,498 @@
+/* Queued play: one queue screen, NA/EU, one friend slot, friends around, server state. */
+(function () {
+  'use strict';
+  const Q = window.Q;
+
+  function agentSvg(variant) {
+    return '<svg class="agent-figure" viewBox="0 0 140 175" fill="none" aria-hidden="true">' +
+      '<defs><linearGradient id="ag' + variant + '" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop stop-color="#7fb6f0"/><stop offset="1" stop-color="#2d547e"/></linearGradient></defs>' +
+      '<ellipse cx="70" cy="166" rx="42" ry="7" fill="#7fb6f0" opacity=".14"/>' +
+      '<path d="M50 38 L70 20 L90 38 L95 62 L84 76 L56 76 L45 62 Z" fill="url(#ag' + variant + ')" stroke="#a9ceee" stroke-width="1.5"/>' +
+      '<path d="M55 46 L70 58 L85 46" stroke="#101722" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M56 78 L84 78 L96 120 L88 124 L82 104 L80 158 L60 158 L58 104 L52 124 L44 120 Z" fill="url(#ag' + variant + ')" stroke="#a9ceee" stroke-width="1.5"/>' +
+      '<path d="M56 82 L36 96 L30 132 L42 134 L48 108 L55 100" fill="#3f6b9d" stroke="#a9ceee" stroke-width="1.5"/>' +
+      '<path d="M84 82 L104 96 L110 132 L98 134 L92 108 L85 100" fill="#3f6b9d" stroke="#a9ceee" stroke-width="1.5"/>' +
+      '<path d="M60 158 L58 170 L68 170 L70 158 M80 158 L82 170 L72 170 L70 158" fill="#2c4b6d" stroke="#a9ceee" stroke-width="1.2"/>' +
+      '<path d="M70 88 L70 100 M64 94 L76 94" stroke="#d3e5f6" stroke-width="2"/>' +
+      '</svg>';
+  }
+
+  const state = {
+    user: null, config: {}, lobby: null, invites: [], friends: [], region: 'NA',
+    audioCtx: null, alertTimer: null, alertAudio: null, acceptFor: null, acceptTimer: null,
+  };
+
+  function initAudio() {
+    try {
+      if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+    } catch (_) {}
+  }
+
+  function beep() {
+    const ctx = state.audioCtx;
+    if (!ctx) return;
+    [0, 0.22].forEach(function (offset, i) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = i ? 1180 : 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.18);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + offset); osc.stop(ctx.currentTime + offset + 0.2);
+    });
+  }
+
+  function playAlert() {
+    try { if (localStorage.getItem('q-alert-muted') === '1') return; } catch (_) {}
+    const custom = (function () { try { return localStorage.getItem('q-alert-sound') || ''; } catch (_) { return ''; } })();
+    if (custom) {
+      try {
+        if (!state.alertAudio) state.alertAudio = new Audio();
+        state.alertAudio.src = custom;
+        state.alertAudio.currentTime = 0;
+        state.alertAudio.play().catch(function () {});
+        return;
+      } catch (_) {}
+    }
+    beep();
+  }
+
+  function startAlert() {
+    stopAlert();
+    playAlert();
+    state.alertTimer = setInterval(playAlert, 2500);
+    setTimeout(stopAlert, 30000);
+  }
+
+  function stopAlert() {
+    if (state.alertTimer) clearInterval(state.alertTimer);
+    state.alertTimer = null;
+    if (state.alertAudio) { try { state.alertAudio.pause(); } catch (_) {} }
+  }
+
+  function showAccept(l) {
+    if (state.acceptFor === l.match_id) return;
+    state.acceptFor = l.match_id;
+    const old = document.getElementById('accept-overlay');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.className = 'accept-overlay';
+    box.id = 'accept-overlay';
+    box.innerHTML = '<div class="accept-panel">' +
+      '<div class="eyebrow">Match found</div><h2>Accept match</h2>' +
+      '<p class="tiny muted">' + Q.esc(l.region) + ' · ' + Q.esc(String(l.mode || '').toUpperCase()) + '</p>' +
+      '<div class="accept-clock" id="accept-clock">30</div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+        '<button class="btn btn-primary accept-btn" id="accept-btn">Accept match</button>' +
+        '<button class="btn btn-ghost" id="decline-btn">Decline</button></div></div>';
+    document.body.appendChild(box);
+    document.getElementById('accept-btn').addEventListener('click', function () {
+      stopAlert();
+      location.href = '/match/' + encodeURIComponent(l.match_id);
+    });
+    document.getElementById('decline-btn').addEventListener('click', function () {
+      stopAlert(); box.remove(); state.acceptFor = null; act('leave');
+    });
+    initAudio();
+    startAlert();
+    let left = 30;
+    state.acceptTimer = setInterval(function () {
+      left -= 1;
+      const c = document.getElementById('accept-clock');
+      if (c) c.textContent = left > 0 ? String(left) : 'Expired';
+      if (left <= 0) {
+        clearInterval(state.acceptTimer);
+        state.acceptTimer = null;
+        stopAlert();
+      }
+    }, 1000);
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  let scene = (function () { try { return localStorage.getItem('q-play-scene') || 'tactical'; } catch (_) { return 'tactical'; } })();
+
+  function scenePresets() {
+    const shots = state.config.backdrops || [];
+    return [{ id: 'tactical', label: 'No scene' }].concat(shots.map(function (b) {
+      return { id: b.image, label: b.city + (b.site ? ' · ' + b.site : ''), image: b.image };
+    }));
+  }
+
+  function applyScene() {
+    const stage = $('stage');
+    if (!stage) return;
+    if (scene === 'tactical') {
+      stage.classList.remove('has-scene');
+      stage.style.removeProperty('--scene-img');
+    } else {
+      stage.classList.add('has-scene');
+      stage.style.setProperty('--scene-img', 'url(' + scene + ')');
+    }
+    document.querySelectorAll('#scene-picks [data-scene]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.scene === scene);
+    });
+  }
+
+  function renderScenes() {
+    const box = $('scene-picks');
+    if (!box) return;
+    box.innerHTML = scenePresets().map(function (p) {
+      return '<button type="button" class="scene-dot' + (p.image ? '' : ' tactical') + '" data-scene="' + Q.esc(p.id) + '" title="' + Q.esc(p.label) + '" aria-label="' + Q.esc(p.label) + '"' +
+        (p.image ? ' style="background-image:url(' + Q.esc(p.image) + ')"' : '') + '></button>';
+    }).join('');
+    box.querySelectorAll('[data-scene]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        scene = b.dataset.scene;
+        try { localStorage.setItem('q-play-scene', scene); } catch (_) {}
+        applyScene();
+      });
+    });
+    applyScene();
+  }
+
+  function notice(msg, warn) {
+    $('notice').innerHTML = msg ? '<div class="notice' + (warn ? ' warn' : '') + '">' + Q.esc(msg) + '</div>' : '';
+  }
+
+  function hostId() { return state.user && state.user.steamid64; }
+
+  function renderAgent(slotId, figId, nameId, statusId, agent, ready) {
+    const slot = $(slotId);
+    if (agent) {
+      slot.className = 'agent-slot filled';
+      $(figId).innerHTML = agent.avatar
+        ? '<span class="avatar-box queue-pfp ' + Q.esc(agent.frame || 'frame-none') + '"><img src="' + Q.esc(agent.avatar) + '" alt=""></span>'
+        : agentSvg(slotId === 'slot-host' ? 'h' : 'g');
+      $(nameId).textContent = agent.display_name;
+      $(statusId).innerHTML = '<span class="ready-dot' + (ready ? ' on' : '') + '"></span>' +
+        (ready ? 'Queued up · ' : 'Waiting · ') + Q.esc(agent.rank || 'Unranked');
+    }
+  }
+
+  function renderGuestEmpty() {
+    const can = !!(state.user && state.user.hasPlus);
+    $('slot-guest').className = 'agent-slot empty waiting clickable';
+    $('figure-guest').innerHTML = can
+      ? '<span class="queue-avatar" style="display:grid;place-items:center;border-style:dashed;color:var(--accent);font-size:30px;background:var(--panel-2)">+</span>'
+      : agentSvg('x');
+    $('name-guest').textContent = can ? 'Invite friend' : 'Open slot';
+    $('status-guest').textContent = can ? 'Click to pick an online friend' : 'Plus unlocks the friend slot';
+  }
+
+  function renderPlayFriends() {
+    const box = $('play-friends');
+    if (!box) return;
+    if (!state.friends.length) {
+      box.innerHTML = '<div class="empty"><strong>No friends yet</strong>Use your private invite code on the Friends page.</div>';
+      return;
+    }
+    box.innerHTML = state.friends.map(function (f) {
+      return '<div class="friend-row">' + Q.avatarOf(f, 32) +
+        '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
+        '<span class="tiny muted"><span class="' + (f.online ? 'state-online' : '') + '">' + Q.esc(f.state || 'Offline') + '</span></span></div></div>';
+    }).join('');
+  }
+
+  function renderInviteList() {
+    const card = $('invites-card');
+    const box = $('lobby-invite-list');
+    if (!card || !box) return;
+    card.hidden = !state.invites.length;
+    if (!state.invites.length) { box.innerHTML = ''; return; }
+    box.innerHTML = state.invites.map(function (v) {
+      return '<div class="friend-row">' + Q.avatarOf(v.host, 36) +
+        '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(v.host)) + '</strong>' +
+        '<span class="tiny muted">' + Q.esc(v.region) + ' · ' + Q.esc(v.mode.toUpperCase()) + ' · ' + Q.timeAgo(v.createdAt) + '</span></div>' +
+        '<div class="friend-actions">' +
+          '<button class="btn btn-sm btn-primary" data-accept="' + Q.esc(v.id) + '">Join</button>' +
+          '<button class="btn btn-sm btn-ghost" data-decline="' + Q.esc(v.id) + '">Decline</button>' +
+        '</div></div>';
+    }).join('');
+    box.querySelectorAll('[data-accept]').forEach(function (b) {
+      b.addEventListener('click', function () { act('accept-invite', { inviteId: b.dataset.accept }); });
+    });
+    box.querySelectorAll('[data-decline]').forEach(function (b) {
+      b.addEventListener('click', function () { act('decline-invite', { inviteId: b.dataset.decline }); });
+    });
+  }
+
+  function openFriendPicker() {
+    if (!state.lobby || state.lobby.host !== hostId()) return;
+    if (state.lobby.guest) { Q.toast('Your friend slot is filled'); return; }
+    if (state.lobby.pendingInvite) { Q.toast('An invite is already pending'); return; }
+    if (!state.user.hasPlus) {
+      Q.openModal('Invite a friend', '<p>Inviting a friend needs Queued Plus.</p><a class="btn btn-primary" href="/upgrade">See Plus</a>');
+      return;
+    }
+    const list = state.friends.filter(function (f) { return f.online; });
+    const html = list.length
+      ? list.map(function (f) {
+          return '<div class="friend-row">' + Q.avatarOf(f, 36) +
+            '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
+            '<span class="tiny muted">' + Q.esc(f.state || 'Online') + '</span></div>' +
+            '<button class="btn btn-sm btn-primary" data-pick="' + Q.esc(f.steamid64) + '">Invite</button></div>';
+        }).join('')
+      : '<div class="empty"><strong>No friends online right now</strong>Only online accepted friends can be invited. Add or find friends on the Friends page.<div style="margin-top:12px"><a class="btn btn-sm" href="/friends">Open friends</a></div></div>';
+    const modal = Q.openModal('Invite a friend', html);
+    modal.el.querySelectorAll('[data-pick]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        try {
+          await Q.post('/api/lobby/' + encodeURIComponent(state.lobby.id), { action: 'invite', to: b.dataset.pick });
+          modal.close();
+          Q.toast('Invite sent');
+          await loadLobby(true);
+        } catch (e) { Q.toast(e.message, true); }
+      });
+    });
+  }
+
+  async function ensureLobby() {
+    if (state.lobby) return true;
+    try {
+      await Q.post('/api/lobby', { region: state.region, mode: 'solo', mapPrefs: [] });
+      await loadLobby(true);
+      return !!state.lobby;
+    } catch (e) { notice(e.message, true); return false; }
+  }
+
+  function renderVoice(l) {
+    const b = $('voice-btn');
+    if (!b) return;
+    if (!l || !l.guest) {
+      b.hidden = true;
+      if (Q.voice && Q.voice.pc) Q.stopVoice();
+      return;
+    }
+    b.hidden = false;
+    b.textContent = Q.voice && Q.voice.pc ? 'Leave voice' : 'Join voice';
+  }
+
+  function renderLobby() {
+    const l = state.lobby;
+    const isHost = l && l.host === hostId();
+    $('queue-btn').hidden = !!l;
+    ['ready-btn', 'invite-btn', 'leave-btn'].forEach(function (id) { $(id).hidden = !l; });
+
+    if (!l) {
+      renderAgent('slot-host', 'figure-host', 'name-host', 'status-host', state.user, false);
+      renderGuestEmpty();
+      $('search-timer').textContent = 'Not searching';
+      renderPlayFriends();
+      renderInviteList();
+      renderVoice(null);
+      return;
+    }
+
+    renderAgent('slot-host', 'figure-host', 'name-host', 'status-host', l.hostAgent, !!l.host_ready);
+    if (l.guestAgent) {
+      renderAgent('slot-guest', 'figure-guest', 'name-guest', 'status-guest', l.guestAgent, !!l.guest_ready);
+    } else if (l.pendingInvite) {
+      $('slot-guest').className = 'agent-slot filled waiting clickable';
+      $('figure-guest').innerHTML = l.pendingInvite.avatar
+        ? '<span class="avatar-box queue-pfp ' + Q.esc(l.pendingInvite.frame || 'frame-none') + '"><img src="' + Q.esc(l.pendingInvite.avatar) + '" alt=""></span>'
+        : agentSvg('x');
+      $('name-guest').textContent = l.pendingInvite.display_name;
+      $('status-guest').textContent = 'Invite sent · waiting for accept';
+    } else {
+      renderGuestEmpty();
+    }
+
+    const ready = isHost ? l.host_ready : l.guest_ready;
+    $('ready-btn').textContent = l.state === 'finding' ? 'Queued up' : (ready ? 'Not ready' : 'Ready up');
+    $('ready-btn').disabled = l.state === 'finding' || (!isHost && !l.guest);
+    $('invite-btn').disabled = !isHost || !!l.guest || !!l.pendingInvite;
+    if (l.state === 'finding' && l.search_started_at) {
+      $('search-timer').textContent = Math.max(0, Math.floor(Date.now() / 1000) - l.search_started_at) + 's searching';
+    } else {
+      $('search-timer').textContent = 'Not searching';
+    }
+    if (l.state === 'found' && l.match_id) {
+      notice('Match found. Accept within 30 seconds.');
+      showAccept(l);
+    } else if (document.getElementById('accept-overlay')) {
+      document.getElementById('accept-overlay').remove();
+      state.acceptFor = null;
+      if (state.acceptTimer) { clearInterval(state.acceptTimer); state.acceptTimer = null; }
+      stopAlert();
+    }
+    renderPlayFriends();
+    renderInviteList();
+    renderVoice(l);
+  }
+
+  async function loadLobby(silent) {
+    try {
+      const d = await Q.get('/api/lobby');
+      state.lobby = d.lobby || null;
+      state.invites = d.invites || [];
+      renderLobby();
+    } catch (e) {
+      if (!silent) notice(e.message, true);
+    }
+  }
+
+  async function loadFriends() {
+    try {
+      const d = await Q.get('/api/friends');
+      state.friends = d.accepted || [];
+      renderPlayFriends();
+    } catch (_) {}
+  }
+
+  async function act(action, extra, id) {
+    const target = id || (state.lobby && state.lobby.id);
+    if (!target) return;
+    try {
+      const d = await Q.post('/api/lobby/' + encodeURIComponent(target), Object.assign({ action: action }, extra || {}));
+      if (d.lobby) state.lobby = d.lobby;
+      if (action === 'leave' || action === 'cancel') state.lobby = null;
+      notice('');
+      renderLobby();
+      loadLobby(true);
+    } catch (e) {
+      notice(e.message, true);
+    }
+  }
+
+  function initControls() {
+    document.querySelectorAll('#region-seg button').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        state.region = b.dataset.v;
+        document.querySelectorAll('#region-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
+        if (state.lobby) {
+          try {
+            await Q.post('/api/profile', { region: state.region });
+            await loadLobby(true);
+          } catch (e) { notice(e.message, true); }
+        }
+      });
+    });
+    $('queue-btn').addEventListener('click', function () { initAudio(); ensureLobby(); });
+    $('referral-save').addEventListener('click', async function () {
+      const code = $('referral-code').value.trim();
+      const msg = $('referral-msg');
+      if (!code) { msg.textContent = 'Enter an invite code first.'; return; }
+      try {
+        const d = await Q.post('/api/referral', { code: code });
+        state.user = d.user;
+        Q.session.user = d.user;
+        state.locked = false;
+        $('referral-box').hidden = true;
+        $('queue-btn').disabled = false;
+        Q.toast('Matchmaking unlocked');
+      } catch (e) {
+        msg.textContent = e.message;
+        Q.toast(e.message, true);
+      }
+    });
+    $('alert-test').addEventListener('click', function () {
+      initAudio(); playAlert(); setTimeout(stopAlert, 1200);
+    });
+    $('open-client-window').addEventListener('click', function () {
+      window.open('/client?app=1', 'queued-client', 'width=1280,height=820');
+    });
+    const mute = $('alert-mute');
+    if (mute) {
+      try { mute.checked = localStorage.getItem('q-alert-muted') === '1'; } catch (_) {}
+      mute.addEventListener('change', function () {
+        try { localStorage.setItem('q-alert-muted', mute.checked ? '1' : '0'); } catch (_) {}
+        if (mute.checked) stopAlert();
+      });
+    }
+    $('alert-file').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (f.size > 1500000) { Q.toast('Sound must be under 1.5 MB', true); e.target.value = ''; return; }
+      const rd = new FileReader();
+      rd.onload = function () {
+        try { localStorage.setItem('q-alert-sound', rd.result); Q.toast('Alert sound saved in this browser'); }
+        catch (_) { Q.toast('Could not save that sound', true); }
+      };
+      rd.readAsDataURL(f);
+      e.target.value = '';
+    });
+    $('ready-btn').addEventListener('click', function () {
+      initAudio();
+      if (!state.lobby) return;
+      const s = state.config.season || {};
+      const t = Date.now();
+      const active = !s.startsAt || (t >= new Date(s.startsAt).getTime() && t <= new Date(s.endsAt).getTime());
+      if (!active) {
+        const btn = this;
+        btn.classList.remove('shake');
+        void btn.offsetWidth;
+        btn.classList.add('shake');
+        setTimeout(function () { btn.classList.remove('shake'); }, 700);
+        notice('Can\'t ready up right now. ' + (s.name || 'The season') + ' hasn\'t started.');
+        return;
+      }
+      const doReady = function () {
+        const isHost = state.lobby.host === hostId();
+        act('ready', { ready: !(isHost ? state.lobby.host_ready : state.lobby.guest_ready) });
+      };
+      if (!Q.micStream) { Q.micPrompt(doReady); return; }
+      doReady();
+    });
+    $('leave-btn').addEventListener('click', function () { act('leave'); });
+    $('voice-btn').addEventListener('click', async function () {
+      if (Q.voice.pc) { Q.stopVoice(); this.textContent = 'Join voice'; return; }
+      if (!state.lobby || !state.lobby.guestAgent) return;
+      const ok = await Q.startVoice(state.lobby.guestAgent.steamid64);
+      this.textContent = ok ? 'Leave voice' : 'Join voice';
+      if (ok) $('voice-status').textContent = 'Voice: connecting';
+    });
+    $('invite-btn').addEventListener('click', async function () {
+      if (await ensureLobby()) openFriendPicker();
+    });
+    $('slot-guest').addEventListener('click', async function () {
+      if (await ensureLobby()) openFriendPicker();
+    });
+  }
+
+  async function init() {
+    await Q.ready;
+    state.user = Q.session.user;
+    state.config = Q.session.config || {};
+    state.region = (state.user && state.user.region) || 'NA';
+    document.querySelectorAll('#region-seg button').forEach(function (x) {
+      x.classList.toggle('active', x.dataset.v === state.region);
+    });
+    Q.seasonBanner($('season-play'), { hype: 'Warm up in the lobby' });
+    $('mic-banner').hidden = !!Q.micStream;
+    $('mic-enable-banner').addEventListener('click', async function () {
+      const ok = await Q.ensureMic();
+      $('mic-banner').hidden = !!Q.micStream;
+      Q.toast(ok ? 'Microphone connected' : 'Microphone permission was not granted', !ok);
+    });
+    const locked = !state.user.canMatchmake;
+    state.locked = locked;
+    $('referral-box').hidden = !locked;
+    $('queue-btn').disabled = locked;
+    $('server-addr').textContent = state.config.serverAddr || 'Not configured';
+    $('mm-open').textContent = state.config.matchmakingOpen ? 'Open' : 'Closed. Waiting for a live server';
+    renderScenes();
+    if (!state.user) {
+      $('stage').hidden = true;
+      $('play-lower').hidden = true;
+      $('invites-card').hidden = true;
+      const auth = $('play-auth');
+      auth.hidden = false;
+      auth.innerHTML = '<div class="empty"><strong>Sign in with Steam to queue up</strong>' +
+        'Your real Steam identity creates your queue and saves your stats.' +
+        '<div style="margin-top:18px">' + Q.steamButton('Sign in through Steam', '/lobby') + '</div></div>';
+      return;
+    }
+    initControls();
+    if (!state.config.matchmakingOpen) {
+      notice('Matchmaking opens when the Queued game server is live.');
+    }
+    await Promise.all([loadFriends(), loadLobby(true)]);
+    setInterval(function () { if (document.visibilityState === 'visible') loadLobby(true); }, 5000);
+  }
+  init();
+})();

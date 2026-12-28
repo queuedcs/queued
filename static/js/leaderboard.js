@@ -1,0 +1,105 @@
+(function () {
+  'use strict';
+  const Q = window.Q;
+  let region = 'NA', mode = 'solo', rows = [], pairs = [], rewards = [];
+
+  function empty(title, body) {
+    return '<div class="empty"><strong>' + Q.esc(title) + '</strong>' + Q.esc(body) + '</div>';
+  }
+
+  function render() {
+    const q = document.getElementById('filter').value.trim().toLowerCase();
+    const box = document.getElementById('ladder');
+    if (mode === 'duo') {
+      const list = pairs.filter(function (p) {
+        const an = ((p.a && p.a.display_name) || '').toLowerCase();
+        const bn = ((p.b && p.b.display_name) || '').toLowerCase();
+        return !q || an.indexOf(q) >= 0 || bn.indexOf(q) >= 0;
+      });
+      if (!list.length) {
+        box.innerHTML = empty(q ? 'No matching pairs' : 'No duo pairs in ' + region,
+          q ? 'Try a different player name.' : 'A pair appears here after a confirmed duo match.');
+        return;
+      }
+      box.innerHTML = '<table><thead><tr><th>#</th><th>Pair</th><th>Rank</th><th>Duo ELO</th><th>Peak</th><th>Matches</th><th>Wins</th><th>Win %</th></tr></thead><tbody>' +
+        list.map(function (p, i) {
+          const a = p.a || {}, b = p.b || {};
+          return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
+            '<td><span class="lb-agent">' + Q.avatarOf(a, 24) + '<a href="/u/' + encodeURIComponent(a.vanity || a.steamid64) + '">' + Q.esc(Q.nameOf(a)) + '</a>' +
+            '<span class="tiny muted">+</span>' + Q.avatarOf(b, 24) + '<a href="/u/' + encodeURIComponent(b.vanity || b.steamid64) + '">' + Q.esc(Q.nameOf(b)) + '</a></span></td>' +
+            '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
+            '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td><td>' + p.winrate + '%</td></tr>';
+        }).join('') + '</tbody></table>';
+      return;
+    }
+    const list = rows.filter(function (p) {
+      return !q || (p.display_name || '').toLowerCase().indexOf(q) >= 0 ||
+        (p.qidLabel || '').toLowerCase().indexOf(q) >= 0 ||
+        (p.vanity || '').toLowerCase().indexOf(q) >= 0 ||
+        p.steamid64.indexOf(q) >= 0;
+    });
+    if (!list.length) {
+      box.innerHTML = empty(q ? 'No matching players' : 'No ranked players in ' + region,
+        q ? 'Try a different name or SteamID64.' : 'There are zero ranked players in this view right now. Play a real match to appear here.');
+      return;
+    }
+    box.innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th>Rank</th><th>ELO</th><th>Peak</th><th>Matches</th><th>Wins</th><th>Win %</th><th>Membership</th><th>Reward</th></tr></thead><tbody>' +
+      list.map(function (p, i) {
+        return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
+          '<td><span class="lb-agent">' + Q.avatarOf(p, 26) + '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
+          (p.isCreator ? '<span class="pill creator-chip">Creator</span>' : '') + '</span></td>' +
+          '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
+          '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td>' +
+          '<td>' + p.winrate + '%</td><td>' + (p.tier ? Q.tierChip(p) : 'Free') + '</td>' +
+          '<td>' + (p.reward ? Q.esc(p.reward) : 'None') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function renderRewards() {
+    const el = document.getElementById('reward-strip');
+    if (mode !== 'solo' || !rewards.length) { el.innerHTML = ''; return; }
+    const seasonName = (((Q.session && Q.session.config) || {}).season || {}).name || '';
+    el.innerHTML = '<div class="panel"><div class="panel-head"><h3>Season rank rewards</h3><span class="pill">' + Q.esc(seasonName || 'Season') + ' · Top 10</span></div>' +
+      rewards.map(function (r) {
+        return '<div class="reward-row"><span class="reward-place">#' + r.place + '</span>' +
+          (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="">' : '') +
+          '<strong>' + Q.esc(r.skin) + '</strong>' +
+          (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') + '</div>';
+      }).join('') +
+      '<p class="tiny muted" style="margin:10px 0 0">Solo ladder rewards. Duo pairs have their own ladder and are not mixed in.</p></div>';
+  }
+
+  async function load() {
+    const d = await Q.get('/api/leaderboard?region=' + region + '&mode=' + mode);
+    rows = d.players || [];
+    pairs = d.pairs || [];
+    rewards = d.rewards || [];
+    renderRewards();
+    render();
+  }
+
+  document.querySelectorAll('#region-seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      region = b.dataset.v;
+      document.querySelectorAll('#region-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
+      load();
+    });
+  });
+  document.querySelectorAll('#mode-seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      mode = b.dataset.m;
+      document.querySelectorAll('#mode-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
+      load();
+    });
+  });
+  document.getElementById('filter').addEventListener('input', render);
+  (async function () {
+    await Q.ready;
+    renderSeason();
+    load();
+  })();
+
+  function renderSeason() {
+    Q.seasonBanner(document.getElementById('season-panel'), { hype: 'Get ready for the first climb' });
+  }
+})();

@@ -1,0 +1,35 @@
+# Queued desktop client (Electron)
+
+This is the real client shell: one window, no tabs, no address bar, no tray, no
+auto-start and no background process. It loads the live site, so the web app stays
+the single source of truth. Closing the window quits it.
+
+## There is no "EXE website"
+Electron and Tauri are frameworks, not hosted builders. The free way to produce a
+Windows installer is **GitHub Actions** on a Windows runner (free for public repos,
+2000 minutes/month for private repos).
+
+## Build it (free)
+1. Create a GitHub account and a repository.
+2. Push this project to it.
+3. Open **Actions → Build Queued client → Run workflow**.
+4. Download the `queued-client-windows` artifact when it finishes; it contains
+   `Queued Setup ...exe` and a portable exe.
+5. Upload that exe to the site or share it directly.
+
+The workflow lives at `.github/workflows/build-client.yml`.
+
+## Local build (if Node is installed)
+```bash
+cd desktop/electron
+npm install
+npm start        # run
+npm run dist     # build Windows installer + portable exe
+```
+
+## Notes
+- Windows SmartScreen will warn because the exe is unsigned. Code signing needs a
+  paid certificate; that is an owner decision.
+- Tauri is an alternative with a much smaller binary, but it needs Rust plus
+  Windows cross-build tools. Electron is the fastest reliable path today.
+- The client does not auto-update and does not run at login. That is intentional.

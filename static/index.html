@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Queued · Invite-Only Solo Queue Rankings</title>
+  <meta name="description" content="Queued is an invite-only solo queue ranking platform for verified Steam players. Real matches, real stats, real ELO.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="page">
+  <div class="wrap" style="padding-top:16px">
+    <div id="announcement"></div>
+    <div id="season-strip"></div>
+    <div class="live-strip" id="live-strip">
+      <span><span class="live-dot"></span>Server state: <b id="srv-state">Loading…</b></span>
+      <span>Online now: <b data-count="online">0</b></span>
+      <span>Active lobbies: <b data-count="lobbies">0</b></span>
+      <span>Matches played: <b data-count="matches">0</b></span>
+    </div>
+  </div>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow">Invite-only · Verified Steam · Solo queue</div>
+          <h1>Queue up.<br>Earn your rank.</h1>
+          <p class="hero-lead">An invite-only solo queue ranking platform. Sign in with Steam, get your private invite code, and climb the ladder on Queued matches. Invite one friend when you have Plus.</p>
+          <div class="hero-actions" id="hero-actions">
+            <a class="btn btn-lg btn-primary" href="/signin?next=/lobby">Queue up</a>
+            <a class="btn btn-lg btn-ghost" href="/leaderboard">View rankings</a>
+          </div>
+          <div id="home-invite" style="margin-top:22px"></div>
+        </div>
+        <div>
+          <div class="hero-slides" id="hero-slides" aria-label="Map site backdrops">
+            <div class="hero-slide active" style="display:grid;place-items:center"><div class="q-emblem"><span>Q</span></div></div>
+          </div>
+          <div class="hero-dots" id="hero-dots"></div>
+        </div>
+      </div>
+      <div class="stat-grid" id="live-counts">
+        <div class="stat"><div class="k">Verified players</div><div class="v" data-count="players">0</div></div>
+        <div class="stat"><div class="k">Matches played</div><div class="v" data-count="matches">0</div></div>
+        <div class="stat"><div class="k">Active lobbies</div><div class="v" data-count="lobbies">0</div></div>
+        <div class="stat top-stat" id="top-stat"><div class="k">Ranked #1</div><div class="v" id="top-player">Open</div><div class="sub" id="top-sub">No ranked players yet</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="eyebrow">How it works</div><h2>Solo first. Community always.</h2></div>
+        <span class="pill pill-muted">No 5-stacks required</span>
+      </div>
+      <div class="cards-3">
+        <div class="card"><div class="num">01 / SOLO</div><h3>Run it alone</h3><p>One player, one queue. Your own ELO, your own match history, your own climb across the NA and EU pools.</p></div>
+        <div class="card"><div class="num">02 / INVITES</div><h3>Your code, your friends</h3><p>Every account gets a private invite code only you can see. Use it to add friends, see when they're in a queue, and invite one friend with Plus.</p></div>
+        <div class="card"><div class="num">03 / PROFILE</div><h3>Stats &amp; rewards</h3><p>Full match stats, ELO chart, stat radar, inline .rip intel, community reputation, customizable profile, and seasonal skin rewards for the top of the ladder.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="eyebrow">Live ladder</div><h2>Top players</h2></div>
+        <a class="btn btn-sm btn-ghost" href="/leaderboard">Full rankings →</a>
+      </div>
+      <div class="table-wrap" id="home-ladder"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="eyebrow">Season rewards</div><h2>Top 10 player rewards</h2></div>
+        <span class="pill">Awarded by real ladder position</span>
+      </div>
+      <div id="home-rewards"></div>
+      <p class="tiny muted" style="margin-top:12px">Season One · awarded at season end by ladder position. No skin is shown as owned until it is awarded.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="eyebrow">Membership</div><h2>Free &amp; Queued Plus</h2></div>
+        <a class="btn btn-sm btn-ghost" href="/forum">Community forum →</a>
+      </div>
+      <div class="cards-2">
+        <div class="card">
+          <div class="num">FREE</div><h3>Solo queue</h3>
+          <p>Steam sign-in, private invite code, friends &amp; messages, ranked ladder, full match stats, customizable profile, seasonal rewards, and .rip stat links.</p>
+          <div id="free-cta"><a class="btn btn-ghost" href="/signin?next=/lobby">Sign in with Steam</a></div>
+        </div>
+        <div class="card" style="border-color:var(--line-bright)">
+          <div class="num">PLUS</div><h3>Duo queue</h3>
+          <p>Everything in Free plus one friend in your lobby for duo queue. Paid through Stripe; we never see or store your card details.</p>
+          <div id="plus-cta"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/home.js"></script>
+</body>
+</html>

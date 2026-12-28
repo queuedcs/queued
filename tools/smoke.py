@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Live smoke test for Queued — checks pages, assets, APIs, empty states, and real-only DB."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = "http://127.0.0.1:8798"
+
+
+def _access_cookie() -> str:
+    key = os.environ.get("PRIVATE_ACCESS_KEY", "")
+    if not key:
+        env = ROOT / "owner" / "queued.env"
+        if env.exists():
+            for line in env.read_text(encoding="utf-8").splitlines():
+                if line.startswith("PRIVATE_ACCESS_KEY="):
+                    key = line.split("=", 1)[1].strip()
+    return "q_access=" + hashlib.sha256(key.encode()).hexdigest() if key else ""
+
+
+ACCESS = _access_cookie()
+
+PAGES = [
+    "/", "/signin", "/lobby", "/leaderboard", "/compare", "/friends", "/forum",
+    "/shop", "/upgrade", "/account", "/support", "/client", "/favicon.svg", "/assets/steam.svg",
+    "/assets/Queued-Client.bat",
+    "/css/theme.css", "/css/app.css",
+    "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js",
+    "/js/profile.js", "/js/match.js", "/js/compare.js", "/js/charts.js", "/js/signin.js",
+    "/js/leaderboard.js", "/js/shop.js", "/js/upgrade.js", "/js/account.js", "/js/support.js",
+    "/js/friends.js", "/js/forum.js",
+]
+APIS = [
+    "/api/me", "/api/config", "/api/leaderboard?region=NA",
+    "/api/leaderboard?region=EU", "/api/leaderboard?region=ALL",
+    "/api/leaderboard?region=ALL&mode=duo", "/api/cosmetics",
+    "/api/forum", "/api/rip/Q1",
+]
+
+failures = []
+
+def req(path: str) -> tuple[int, bytes]:
+    headers = {"Cookie": ACCESS} if ACCESS else {}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(BASE + path, headers=headers), timeout=5) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+for p in PAGES + APIS:
+    status, body = req(p)
+    if status != 200:
+        failures.append(f"{p}: HTTP {status}")
+    elif p.startswith("/api/"):
+        try:
+            json.loads(body.decode("utf-8"))
+        except Exception:
+            failures.append(f"{p}: invalid JSON")
+
+status, body = req("/api/me")
+me = json.loads(body.decode("utf-8"))
+if me.get("user") is not None:
+    failures.append("/api/me: unexpected user without session")
+_m = me.get("config", {}).get("counts", {}).get("matches")
+if not isinstance(_m, int) or _m < 0:
+    failures.append("/api/config: matches count must be a non-negative integer")
+
+# Unauthenticated protected actions must be rejected
+for path, payload in (
+    ("/api/lobby", {"region": "NA", "mode": "solo"}),
+    ("/api/profile", {"bio": "x"}),
+    ("/api/tickets", {"subject": "x", "body": "yyyyy"}),
+    ("/api/friends", {"action": "add", "ident": "Q1"}),
+    ("/api/forum", {"title": "hello there", "body": "a real post body"}),
+    ("/api/messages", {"to": "Q1", "body": "hi"}),
+    ("/api/reputation", {"to": "Q1", "stars": 5, "tags": ["friendly"]}),
+    ("/api/backgrounds", {"mime": "image/png", "data": "AAAA"}),
+):
+    data = json.dumps(payload).encode("utf-8")
+    hdrs = {"Content-Type": "application/json"}
+    if ACCESS:
+        hdrs["Cookie"] = ACCESS
+    r = urllib.request.Request(BASE + path, data=data, headers=hdrs, method="POST")
+    try:
+        with urllib.request.urlopen(r, timeout=5) as resp:
+            failures.append(f"POST {path}: expected 401, got {resp.status}")
+    except urllib.error.HTTPError as e:
+        if e.code != 401:
+            failures.append(f"POST {path}: expected 401, got {e.code}")
+
+# Stripe webhook without valid signature must be rejected
+r = urllib.request.Request(
+    BASE + "/webhook/stripe",
+    data=b'{"id":"evt_fake","type":"invoice.paid","data":{"object":{}}}',
+    headers={"Content-Type": "application/json", **({"Cookie": ACCESS} if ACCESS else {})},
+    method="POST",
+)
+try:
+    with urllib.request.urlopen(r, timeout=5) as resp:
+        failures.append(f"webhook: expected 400, got {resp.status}")
+except urllib.error.HTTPError as e:
+    if e.code != 400:
+        failures.append(f"webhook: expected 400, got {e.code}")
+
+db = ROOT / "data" / "queued.db"
+with sqlite3.connect(str(db)) as conn:
+    for table in ("users", "matches", "lobbies", "stripe_events", "subscriptions", "tickets",
+                  "elo_history", "friends", "messages", "lobby_invites", "forum_threads",
+                  "forum_posts", "ticket_attachments"):
+        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        print(f"db {table}: {count} (real rows only)")
+    cosmetics = conn.execute("SELECT COUNT(*) FROM cosmetics").fetchone()[0]
+    print(f"db cosmetics: {cosmetics} (catalog)")
+
+if failures:
+    print("RESULT: FAIL")
+    for f in failures:
+        print(" -", f)
+    sys.exit(1)
+print(f"RESULT: ALL PASS ({len(PAGES)} pages/assets, {len(APIS)} APIs, auth + webhook guards)")

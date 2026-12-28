@@ -1,0 +1,93 @@
+# Queued launch setup (owner actions + what I can do)
+
+Real costs only. Nothing is purchased or signed into by an agent.
+
+## Decision summary
+- **Brand stays "Queued"** with the Q mark. Do not brand it "Queued CS2".
+  Counter-Strike 2 belongs in the descriptor, e.g. "Queued · CS2 invite-only solo queue".
+  It keeps the brand ownable and avoids looking like an official Valve product.
+- **Domain:** `queuedcs.com` is the best pick (shorter than queuedcs2.com, covers CS2 and future CS titles).
+  Both .com names are unregistered in the Verisign registry as of this check. Confirm at checkout.
+- **Web hosting:** you do not need GoDaddy hosting or any new web host. The site already runs on the
+  Linux box (`queued.service` on 127.0.0.1:8798) and is exposed through a Cloudflare tunnel.
+- **Game servers** are separate from the website and come later.
+
+## What things cost
+| Item | Cost | Needed now |
+|---|---|---|
+| `.com` domain | ~$10-13/year | Yes (Cloudflare Registrar, Porkbun or Namecheap) |
+| Cloudflare DNS + named tunnel | $0 (free plan) | Yes |
+| Web hosting | $0 (existing Linux box) | No |
+| Stripe | Per-transaction fees only | When you sell Plus |
+| CS2 game server | ~$10-30/month or your own hardware | Later, when real players exist |
+
+Avoid GoDaddy for hosting/upsells. Their domain fee is fine but renewals and add-ons are usually higher.
+
+Registrar checkout warning: decline the "$19/month website plan", the "free domain for a year" bundle and Google Workspace.
+We already host Queued. Buy the domain by itself (about $10-13/year). If the cart forces a plan, leave it and buy at
+Cloudflare Registrar or Porkbun instead. Also prefer `queuedcs.com`: a three-letter `.com` like `qcs.com` is usually
+taken or sold at a premium, and the brand is Queued, not QCS.
+
+## Step by step
+
+### 1. Domain (owner) - queuedcs.com is bought at Squarespace
+1. In Squarespace Domains, do **not** create a Squarespace website and do not use Squarespace Paylinks.
+2. Add `queuedcs.com` to Cloudflare (free plan). Cloudflare gives you two nameservers.
+3. In Squarespace Domains -> DNS / Nameservers, replace the four `squarespacedns.com` servers with Cloudflare's.
+4. Wait for Cloudflare to show the zone as active, then we create the tunnel CNAME.
+5. Professional email is optional and can wait. Set it up only when you actually need it.
+
+### 1b. Private site mode (optional)
+Run `python3 owner/set_access_key.py` on the server. It saves a random key and prints
+`/enter?key=...` in your terminal. With that key set, visitors without the link see a
+"Private for now" page; the link sets a 30-day cookie. Delete the `PRIVATE_ACCESS_KEY`
+line from `owner/queued.env` and restart to make the site public again.
+
+### 2. Stable public URL (owner login, then I can configure)
+1. On the Linux box, run `cloudflared tunnel login` once and pick the domain in the browser.
+2. Create a named tunnel for Queued and route `queuedcs.com` plus `www` to `http://127.0.0.1:8798`.
+3. Set `PUBLIC_BASE=https://queuedcs.com` in `~/queued/owner/queued.env` and restart `queued.service`.
+4. Result: Steam OpenID stops breaking on reboot, and the site has a permanent URL and HTTPS.
+
+I can write the tunnel config and systemd unit, and run the commands after the owner login exists.
+The owner must do the login and the registrar/Cloudflare dashboard clicks.
+
+### 3. Stripe Plus (owner dashboard, then I can wire it)
+The current Stripe account is **ClearDesk Automation**. Checkout and receipts will show that name.
+Either create a separate Stripe account for Queued or accept the shared business name. Do not delete
+the existing account: ClearDesk has payment history and webhook setup there.
+The new monthly Payment Link cannot attach a SteamID by itself, so it cannot credit the buyer's
+Queued account. Either add a SteamID64 custom field to the link, or give me a restricted Stripe key
+and the price ID so `/api/checkout/plus` can attach it automatically.
+Do **not** reuse the ClearDesk `$149 every 6 months` Payment Link or product.
+1. In the existing Stripe account, create a product **Queued Plus** with a **$5/month recurring** price.
+2. Recommended: server-side Checkout (I build it) so the buyer's `steamid64` is attached automatically.
+   That needs a restricted Stripe secret key and the price ID saved through the owner helper (never in chat).
+   Alternatively a Payment Link can collect SteamID64 in a custom field, but the webhook then needs to read it.
+3. Add a webhook destination: `https://queuedcs.com/webhook/stripe` with events
+   `checkout.session.completed`, `payment_intent.succeeded`, `invoice.paid`,
+   `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`.
+4. Save the signing secret with the owner helper.
+5. The app already records signed events, membership, and cumulative paid months for tenure tiers.
+
+### 3b. Ticket email (optional)
+Save these with the owner key helper: `SMTP_USER=queuedcs@gmail.com`,
+`SMTP_APP_PASSWORD=<Gmail app password>`, `SUPPORT_EMAIL=queuedcs@gmail.com`.
+Gmail needs 2-Step Verification and an App Password. Never paste the app password in chat.
+Without it, tickets are still stored in the app but no email is sent.
+
+### 4. Game servers (later)
+- The site is the queue and lobby front end. A CS2 dedicated server (rented or self-hosted) runs the
+  actual matches, veto and knife round.
+- Once a server exists, configure it with `python3 ~/queued/owner/set_server.py --addr IP:PORT --open`.
+- Do this only when there are real players and the owner has chosen a server.
+
+### 5. Invite-only launch
+1. Test Steam sign-in and a real match on the configured server.
+2. Share your private invite code with trusted players.
+3. Keep spending at $0 until the domain and Stripe steps are actually needed.
+
+## Division of work
+- **Owner:** all sign-ins, 2FA, domain purchase, Cloudflare/Stripe dashboard clicks, payments.
+- **Me:** code, deployment on the Linux box over SSH, tunnel/systemd config files, Stripe integration
+  code, documentation, and verification. I never take your passwords or payment details.

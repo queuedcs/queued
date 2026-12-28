@@ -1,0 +1,12 @@
+[Unit]
+Description=Cloudflare quick tunnel - Queued CS2 platform
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8798
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

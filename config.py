@@ -1,0 +1,234 @@
+"""Queued configuration. Secrets are read from owner/queued.env (never from source)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OWNER = ROOT / "owner"
+DATA = ROOT / "data"
+STATIC = ROOT / "static"
+ENV_FILE = OWNER / "queued.env"
+DB_FILE = DATA / "queued.db"
+SECRETS_FILE = OWNER / "secrets.json"
+
+DEFAULTS = {
+    "HOST": "127.0.0.1",
+    "PORT": "8798",
+    "PUBLIC_BASE": "http://127.0.0.1:8798",
+    "STEAM_API_KEY": "",
+    "CSST_API_KEY": "",
+    "STRIPE_WEBHOOK_SECRET": "",
+    "STRIPE_SECRET_KEY": "",
+    "STRIPE_PRICE_PLUS": "",
+    "DISCORD_CLIENT_ID": "",
+    "DISCORD_CLIENT_SECRET": "",
+    "DISCORD_REDIRECT_URI": "",
+    "SMTP_HOST": "smtp.gmail.com",
+    "SMTP_PORT": "587",
+    "SMTP_USER": "",
+    "SMTP_APP_PASSWORD": "",
+    "SUPPORT_EMAIL": "queuedcs@gmail.com",
+    "STRIPE_PAYMENT_LINK_DUO": "",
+    "STRIPE_PAYMENT_LINK_PLUS": "",
+    "STRIPE_PAYMENT_LINK_COSMETICS": "",
+    "SEARCH_INTERVAL_SECONDS": "4",
+    "SESSION_DAYS": "14",
+    "PRIVATE_ACCESS_KEY": "",
+    "CREATOR_STEAMID64": "",
+    "COFOUNDER_STEAMID64": "",
+}
+
+
+def load_env() -> dict[str, str]:
+    """Parse owner/queued.env (KEY=VALUE lines). No secrets are ever logged."""
+    cfg = {k: v for k, v in DEFAULTS.items() if " " not in k}
+    if ENV_FILE.exists():
+        for raw in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            cfg[key.strip()] = val.strip().strip('"').strip("'")
+    # Also accept secrets.json written by the owner helper script.
+    if SECRETS_FILE.exists():
+        try:
+            import json
+            data = json.loads(SECRETS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                for key in (
+                    "STEAM_API_KEY",
+                    "CSST_API_KEY",
+                    "STRIPE_WEBHOOK_SECRET",
+                    "STRIPE_SECRET_KEY",
+                    "STRIPE_PRICE_PLUS",
+                    "DISCORD_CLIENT_ID",
+                    "DISCORD_CLIENT_SECRET",
+                    "DISCORD_REDIRECT_URI",
+                    "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "SUPPORT_EMAIL",
+                    "STRIPE_PAYMENT_LINK_DUO",
+                    "STRIPE_PAYMENT_LINK_PLUS",
+                    "STRIPE_PAYMENT_LINK_COSMETICS",
+                ):
+                    if data.get(key):
+                        cfg[key] = str(data[key]).strip()
+        except Exception:
+            pass
+    for key in ("HOST", "PORT", "PUBLIC_BASE", "PRIVATE_ACCESS_KEY"):
+        if key in os.environ:
+            cfg[key] = os.environ[key]
+    return cfg
+
+
+CFG = load_env()
+
+SEASONS = [
+    {"id": 1, "name": "Season One", "start": "2027-01-01T00:00:00+00:00", "end": "2027-03-30T23:59:59+00:00"},
+]
+
+
+def season_info() -> dict:
+    from datetime import datetime, timezone
+    nowd = datetime.now(timezone.utc)
+    chosen = None
+    for s in SEASONS:
+        start = datetime.fromisoformat(s["start"])
+        end = datetime.fromisoformat(s["end"])
+        state = "upcoming" if nowd < start else ("ended" if nowd > end else "active")
+        info = {**s, "state": state, "startsAt": s["start"], "endsAt": s["end"]}
+        if state == "active":
+            return info
+        if state == "upcoming" and (chosen is None or chosen["state"] != "upcoming"):
+            chosen = info
+        elif chosen is None:
+            chosen = info
+    return chosen or {}
+
+
+PLAY_REGIONS = ["NA", "EU"]
+REGIONS = ["NA", "EU", "ALL"]
+MODES = ["solo", "duo"]
+MAP_POOL = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train", "Overpass"]
+
+# Season rank reward catalog (configuration, not player-owned inventory).
+# Owner can override by editing owner/rewards.json; rewards are only shown as
+# earned when a real player has confirmed matches AND holds that ladder place.
+REWARD_FILE = OWNER / "rewards.json"
+# Field-Tested skins with Steam Community Market lows checked Dec 2026, so the
+# ladder descends realistically from ~$21 to ~$2. Values are snapshots, not
+# live quotes: the owner rechecks the real price before awarding at season end.
+DEFAULT_REWARDS = [
+    {"place": 1, "skin": "Glock-18 | Water Elemental (FT)", "value": "~$21"},
+    {"place": 2, "skin": "Desert Eagle | Kumicho Dragon (FT)", "value": "~$18"},
+    {"place": 3, "skin": "AK-47 | Frontside Misty (FT)", "value": "~$16"},
+    {"place": 4, "skin": "M4A4 | Desolate Space (FT)", "value": "~$15"},
+    {"place": 5, "skin": "AK-47 | Point Disarray (FT)", "value": "~$13"},
+    {"place": 6, "skin": "AWP | Fever Dream (FT)", "value": "~$12"},
+    {"place": 7, "skin": "M4A1-S | Nightmare (FT)", "value": "~$10"},
+    {"place": 8, "skin": "AK-47 | Phantom Disruptor (FT)", "value": "~$6"},
+    {"place": 9, "skin": "AK-47 | Slate (FT)", "value": "~$5"},
+    {"place": 10, "skin": "AWP | Worm God (FT)", "value": "~$2"},
+]
+
+
+def rank_rewards() -> list[dict]:
+    # Values are owner-set targets, not live market prices. Confirm the real
+    # price (Steam Community Market / CSFloat) at award time before gifting.
+    import json
+    rows = list(DEFAULT_REWARDS)
+    if REWARD_FILE.exists():
+        try:
+            data = json.loads(REWARD_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                custom = [r for r in data if isinstance(r, dict) and r.get("place") and r.get("skin")]
+                by_place = {int(r["place"]): r for r in rows}
+                for c in custom:
+                    place = int(c["place"])
+                    merged = dict(by_place.get(place, {}))
+                    merged.update(c)
+                    merged["place"] = place
+                    by_place[place] = merged
+                rows = [by_place[p] for p in sorted(by_place)]
+        except Exception:
+            pass
+    out = []
+    for r in rows:
+        img = str(r.get("image", "")).strip()
+        out.append({
+            "place": int(r["place"]), "skin": str(r["skin"])[:80],
+            "value": str(r.get("value", ""))[:40],
+            "image": img if img.startswith("/assets/rewards/") else "",
+        })
+    return out
+
+
+# Tiers are computed from real platform matches only.
+RANKS = [
+    (0, "Unranked", "#7f95b3"),
+    (1000, "Recruit", "#8ea9c9"),
+    (1150, "Contender", "#6cb4ff"),
+    (1300, "Challenger", "#4da3ff"),
+    (1500, "Elite", "#38d0ff"),
+    (1750, "Master", "#7be0ff"),
+    (2000, "Apex", "#cceeff"),
+]
+
+
+def _load_json_list(filename: str, defaults: list) -> list:
+    import json
+    rows = defaults
+    p = OWNER / filename
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                rows = [r for r in data if isinstance(r, dict)]
+        except Exception:
+            pass
+    return rows
+
+
+DEFAULT_BACKDROPS = [
+    {"city": "Mirage", "site": "A", "image": "", "credit": ""},
+    {"city": "Inferno", "site": "B", "image": "", "credit": ""},
+    {"city": "Nuke", "site": "A", "image": "", "credit": ""},
+    {"city": "Ancient", "site": "B", "image": "", "credit": ""},
+    {"city": "Anubis", "site": "A", "image": "", "credit": ""},
+    {"city": "Dust II", "site": "A", "image": "", "credit": ""},
+    {"city": "Train", "site": "B", "image": "", "credit": ""},
+    {"city": "Overpass", "site": "A", "image": "", "credit": ""},
+]
+
+
+def cosmetic_links() -> dict:
+    """Optional per-cosmetic Stripe Payment Links from owner/cosmetic_links.json."""
+    import json
+    p = OWNER / "cosmetic_links.json"
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): str(v) for k, v in data.items() if str(v).startswith("https://")}
+
+
+def backdrops() -> list[dict]:
+    out = []
+    for r in _load_json_list("backdrops.json", DEFAULT_BACKDROPS):
+        img = str(r.get("image", "")).strip()
+        if not img or not (img.startswith("/assets/backdrops/") or img.startswith("https://")):
+            continue
+        out.append({"city": str(r.get("city", "Map"))[:40], "site": str(r.get("site", ""))[:40],
+                    "image": img, "credit": str(r.get("credit", ""))[:120]})
+    return out
+
+
+def rank_for(elo: int) -> tuple[str, str]:
+    name, color = "Unranked", "#7f95b3"
+    for threshold, label, tint in RANKS:
+        if elo >= threshold:
+            name, color = label, tint
+    return name, color

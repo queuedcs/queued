@@ -1,0 +1,45 @@
+"""Ticket email notifications. Sends only when SMTP credentials are saved."""
+from __future__ import annotations
+
+import smtplib
+import ssl
+from email.message import EmailMessage
+
+from config import CFG
+
+
+def mail_configured() -> bool:
+    return bool(CFG.get("SMTP_USER") and CFG.get("SMTP_APP_PASSWORD"))
+
+
+def send_mail(subject: str, body: str, to: str = "") -> bool:
+    user = CFG.get("SMTP_USER", "")
+    password = CFG.get("SMTP_APP_PASSWORD", "")
+    recipient = to or CFG.get("SUPPORT_EMAIL", "") or user
+    if not user or not password or not recipient:
+        return False
+    msg = EmailMessage()
+    msg["From"] = user
+    msg["To"] = recipient
+    msg["Subject"] = subject
+    msg.set_content(body)
+    host = CFG.get("SMTP_HOST", "smtp.gmail.com")
+    try:
+        port = int(CFG.get("SMTP_PORT", "587") or 587)
+    except ValueError:
+        port = 587
+    try:
+        with smtplib.SMTP(host, port, timeout=12) as s:
+            s.starttls(context=ssl.create_default_context())
+            s.login(user, password)
+            s.send_message(msg)
+        return True
+    except Exception:
+        return False
+
+
+def support_ticket_mail(subject: str, body: str, steamid: str, ticket_id: str) -> bool:
+    return send_mail(
+        "[Queued ticket] " + subject,
+        "SteamID: " + steamid + "\nTicket: " + ticket_id + "\n\n" + body,
+    )

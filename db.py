@@ -1,0 +1,449 @@
+"""SQLite storage for Queued. Every row is real platform data; no fake seed data."""
+from __future__ import annotations
+
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from config import DB_FILE, DATA, OWNER
+
+SCHEMA = """
+PRAGMA journal_mode=WAL;
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE IF NOT EXISTS users (
+    steamid64 TEXT PRIMARY KEY,
+    qid INTEGER UNIQUE,
+    invite_code TEXT UNIQUE,
+    invited_by TEXT,
+    vanity TEXT UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    custom_name INTEGER NOT NULL DEFAULT 0,
+    avatar TEXT NOT NULL DEFAULT '',
+    country TEXT NOT NULL DEFAULT '',
+    steam_profile_url TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    accent TEXT NOT NULL DEFAULT '#7fb6f0',
+    background TEXT NOT NULL DEFAULT 'bg-grid',
+    frame TEXT NOT NULL DEFAULT 'frame-none',
+    badge TEXT NOT NULL DEFAULT 'badge-none',
+    theme TEXT NOT NULL DEFAULT 'dark',
+    socials TEXT NOT NULL DEFAULT '{}',
+    show_rip INTEGER NOT NULL DEFAULT 1,
+    show_stats INTEGER NOT NULL DEFAULT 1,
+    elo INTEGER NOT NULL DEFAULT 1000,
+    peak_elo INTEGER NOT NULL DEFAULT 1000,
+    region TEXT NOT NULL DEFAULT 'NA',
+    membership TEXT NOT NULL DEFAULT 'free',
+    membership_expires_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS lobbies (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    region TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    host TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    guest TEXT,
+    state TEXT NOT NULL DEFAULT 'waiting',
+    map_prefs TEXT NOT NULL DEFAULT '[]',
+    host_ready INTEGER NOT NULL DEFAULT 0,
+    guest_ready INTEGER NOT NULL DEFAULT 0,
+    search_started_at INTEGER,
+    match_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS matches (
+    id TEXT PRIMARY KEY,
+    region TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    pair_key TEXT NOT NULL DEFAULT '',
+    map TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'scheduled',
+    server_addr TEXT NOT NULL DEFAULT '',
+    connect_url TEXT NOT NULL DEFAULT '',
+    winner TEXT NOT NULL DEFAULT '',
+    lobby_id TEXT,
+    created_at INTEGER NOT NULL,
+    ended_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS duo_pairs (
+    a TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    b TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    elo INTEGER NOT NULL DEFAULT 1000,
+    peak_elo INTEGER NOT NULL DEFAULT 1000,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (a, b),
+    CHECK (a < b)
+);
+
+CREATE TABLE IF NOT EXISTS voice_signals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_sid TEXT NOT NULL,
+    to_sid TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS match_veto (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    steamid64 TEXT NOT NULL,
+    team TEXT NOT NULL,
+    action TEXT NOT NULL DEFAULT 'ban',
+    map TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS match_results (
+    match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    team TEXT NOT NULL,
+    result TEXT NOT NULL,
+    reported_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (match_id, team)
+);
+
+CREATE TABLE IF NOT EXISTS openid_nonces (
+    nonce TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subscription_history (
+    stripe_subscription_id TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT '',
+    current_period_end INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS match_players (
+    match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    team TEXT NOT NULL DEFAULT '',
+    result TEXT NOT NULL DEFAULT '',
+    elo_before INTEGER NOT NULL DEFAULT 1000,
+    elo_after INTEGER NOT NULL DEFAULT 1000,
+    kills INTEGER NOT NULL DEFAULT 0,
+    deaths INTEGER NOT NULL DEFAULT 0,
+    assists INTEGER NOT NULL DEFAULT 0,
+    adr REAL NOT NULL DEFAULT 0,
+    hs_pct REAL NOT NULL DEFAULT 0,
+    kast REAL NOT NULL DEFAULT 0,
+    rating REAL NOT NULL DEFAULT 0,
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (match_id, steamid64)
+);
+
+CREATE TABLE IF NOT EXISTS elo_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    match_id TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'solo',
+    pair_key TEXT NOT NULL DEFAULT '',
+    elo INTEGER NOT NULL,
+    recorded_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cosmetics (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tier TEXT NOT NULL DEFAULT 'free',
+    price_cents INTEGER NOT NULL DEFAULT 0,
+    description TEXT NOT NULL DEFAULT '',
+    css_value TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS user_cosmetics (
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    cosmetic_id TEXT NOT NULL REFERENCES cosmetics(id) ON DELETE CASCADE,
+    acquired_at INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'stripe',
+    PRIMARY KEY (steamid64, cosmetic_id)
+);
+
+CREATE TABLE IF NOT EXISTS stripe_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    payment_key TEXT,
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    steamid64 TEXT PRIMARY KEY REFERENCES users(steamid64) ON DELETE CASCADE,
+    stripe_customer_id TEXT NOT NULL DEFAULT '',
+    stripe_subscription_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'inactive',
+    current_period_end INTEGER NOT NULL DEFAULT 0,
+    paid_seconds INTEGER NOT NULL DEFAULT 0,
+    last_active_at INTEGER NOT NULL DEFAULT 0,
+    first_paid_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rip_cache (
+    steamid64 TEXT PRIMARY KEY,
+    payload_json TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS friends (
+    a TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    b TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    requested_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (a, b),
+    CHECK (a < b)
+);
+
+CREATE TABLE IF NOT EXISTS lobby_invites (
+    id TEXT PRIMARY KEY,
+    lobby_id TEXT NOT NULL REFERENCES lobbies(id) ON DELETE CASCADE,
+    from_sid TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    to_sid TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL,
+    responded_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    from_sid TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    to_sid TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ticket_attachments (
+    id TEXT PRIMARY KEY,
+    ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS forum_threads (
+    id TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'general',
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    locked INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS forum_posts (
+    id TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL REFERENCES forum_threads(id) ON DELETE CASCADE,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS profile_backgrounds (
+    id TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reputation (
+    rater TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    target TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    stars INTEGER NOT NULL,
+    tags TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (rater, target),
+    CHECK (rater <> target),
+    CHECK (stars BETWEEN 1 AND 5)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stripe_payment_key
+    ON stripe_events(payment_key) WHERE payment_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_lobbies_state ON lobbies(state, region, mode);
+CREATE INDEX IF NOT EXISTS idx_elo_history_user ON elo_history(steamid64, recorded_at);
+CREATE INDEX IF NOT EXISTS idx_match_players_user ON match_players(steamid64);
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(from_sid, to_sid, created_at);
+CREATE INDEX IF NOT EXISTS idx_forum_posts_thread ON forum_posts(thread_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_friends_status ON friends(status);
+CREATE INDEX IF NOT EXISTS idx_reputation_target ON reputation(target);
+CREATE INDEX IF NOT EXISTS idx_subscription_history_user ON subscription_history(steamid64);
+CREATE INDEX IF NOT EXISTS idx_profile_backgrounds_user ON profile_backgrounds(steamid64, created_at);
+
+"""
+
+# Free cosmetics are built into the platform; paid ones unlock only via verified
+# Stripe webhook events. No prices are invented here until owner sets products.
+DEFAULT_COSMETICS = [
+    ("bg-grid", "Tactical Grid", "background", "free", 0, "Standard blue grid", "bg-grid", 1),
+    ("bg-vector", "Vector Sweep", "background", "free", 0, "Diagonal blue sweep", "bg-vector", 2),
+    ("bg-deep", "Deep Space", "background", "free", 0, "Midnight navy", "bg-deep", 3),
+    ("frame-none", "Standard Issue", "frame", "free", 0, "Clean blue edge", "frame-none", 10),
+    ("frame-ice", "Ice Halo", "frame", "free", 0, "Glowing ice border", "frame-ice", 11),
+    ("frame-corner", "Holo Edge", "frame", "free", 0, "Shifting holographic edge", "frame-corner", 12),
+    ("badge-none", "No Badge", "badge", "free", 0, "Keep it clean", "badge-none", 20),
+    ("badge-first", "First Blood", "badge", "free", 0, "Played your first Queued match", "badge-first", 21),
+    ("badge-veteran", "Veteran", "badge", "free", 0, "25+ platform matches", "badge-veteran", 22),
+    ("badge-solo", "Lone Wolf", "badge", "free", 0, "10 solo queue matches", "badge-solo", 23),
+    ("bg-pulse", "Pulse Grid", "background", "paid", 199, "Animated blue pulse banner", "bg-pulse", 30),
+    ("frame-aurora", "Aurora Edge", "frame", "paid", 399, "Animated ice-light avatar frame", "frame-aurora", 31),
+    ("badge-founder", "Founder", "badge", "paid", 499, "Early Queued supporter badge", "badge-founder", 32),
+    ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 299, "Pulsing blue light frame", "frame-lumen-blue", 33),
+    ("frame-lumen-ice", "Lumen Ice", "frame", "paid", 299, "Cool ice-white glow frame", "frame-lumen-ice", 34),
+    ("frame-lumen-gold", "Lumen Gold", "frame", "paid", 399, "Warm gold glow frame", "frame-lumen-gold", 35),
+    ("frame-lumen-steel", "Lumen Steel", "frame", "paid", 299, "Clean steel glow frame", "frame-lumen-steel", 36),
+    ("frame-creator-smoke", "Creator Smoke", "frame", "creator", 0, "Creator-only drifting smoke overlay", "frame-creator-smoke", 37),
+    ("frame-lumen-red", "Lumen Red", "frame", "paid", 199, "Pulsing red light frame", "frame-lumen-red", 38),
+    ("frame-lumen-purple", "Lumen Violet", "frame", "paid", 199, "Pulsing violet light frame", "frame-lumen-purple", 39),
+    ("frame-lumen-green", "Lumen Green", "frame", "paid", 199, "Pulsing green light frame", "frame-lumen-green", 40),
+    ("frame-lumen-amber", "Lumen Amber", "frame", "paid", 199, "Pulsing amber light frame", "frame-lumen-amber", 41),
+    ("frame-mono", "Monochrome", "frame", "paid", 399, "Sharp black-and-white edge", "frame-mono", 42),
+]
+
+
+def migrate(conn) -> None:
+    """Add new columns to existing databases without touching or deleting real rows."""
+    existing = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+    additions = {
+        "qid": "INTEGER",
+        "invite_code": "TEXT",
+        "invited_by": "TEXT",
+        "custom_name": "INTEGER NOT NULL DEFAULT 0",
+        "discord_id": "TEXT",
+        "discord_name": "TEXT",
+        "discord_linked_at": "INTEGER NOT NULL DEFAULT 0",
+    }
+    for col, decl in additions.items():
+        if col not in existing:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {col} {decl}")
+    sub_existing = {r["name"] for r in conn.execute("PRAGMA table_info(subscriptions)")}
+    for col, decl in {
+        "paid_seconds": "INTEGER NOT NULL DEFAULT 0",
+        "last_active_at": "INTEGER NOT NULL DEFAULT 0",
+        "first_paid_at": "INTEGER NOT NULL DEFAULT 0",
+    }.items():
+        if col not in sub_existing:
+            conn.execute(f"ALTER TABLE subscriptions ADD COLUMN {col} {decl}")
+    match_cols = {r["name"] for r in conn.execute("PRAGMA table_info(matches)")}
+    if "pair_key" not in match_cols:
+        conn.execute("ALTER TABLE matches ADD COLUMN pair_key TEXT NOT NULL DEFAULT ''")
+    elo_cols = {r["name"] for r in conn.execute("PRAGMA table_info(elo_history)")}
+    for col, decl in {"mode": "TEXT NOT NULL DEFAULT 'solo'", "pair_key": "TEXT NOT NULL DEFAULT ''"}.items():
+        if col not in elo_cols:
+            conn.execute(f"ALTER TABLE elo_history ADD COLUMN {col} {decl}")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_voice_signals_to ON voice_signals(to_sid, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_elo_history_mode ON elo_history(steamid64, mode, recorded_at)")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_qid ON users(qid) WHERE qid IS NOT NULL")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL AND invite_code != ''")
+    # Backfill real signed-in users with sequential QIDs and private invite codes.
+    for r in conn.execute("SELECT steamid64, qid, invite_code FROM users ORDER BY created_at, rowid").fetchall():
+        if r["qid"] is None:
+            nxt = conn.execute("SELECT COALESCE(MAX(qid), 0) + 1 FROM users").fetchone()[0]
+            conn.execute("UPDATE users SET qid=? WHERE steamid64=?", (nxt, r["steamid64"]))
+        if not r["invite_code"]:
+            import secrets
+            code = secrets.token_hex(4).upper()
+            while conn.execute("SELECT 1 FROM users WHERE invite_code=?", (code,)).fetchone():
+                code = secrets.token_hex(4).upper()
+            conn.execute("UPDATE users SET invite_code=? WHERE steamid64=?", (code, r["steamid64"]))
+    conn.commit()
+
+
+def init_db() -> None:
+    DATA.mkdir(parents=True, exist_ok=True)
+    OWNER.mkdir(parents=True, exist_ok=True)
+    (DATA / "attachments").mkdir(parents=True, exist_ok=True)
+    (DATA / "backgrounds").mkdir(parents=True, exist_ok=True)
+    with connect() as conn:
+        conn.executescript(SCHEMA)
+        migrate(conn)
+        for row in DEFAULT_COSMETICS:
+            conn.execute(
+                """INSERT OR IGNORE INTO cosmetics
+                   (id, name, kind, tier, price_cents, description, css_value, sort_order)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                row,
+            )
+        conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Shifting holographic edge' WHERE id='frame-corner' AND name='Corner Brackets'")
+        conn.execute("UPDATE cosmetics SET price_cents=199 WHERE id='bg-pulse' AND price_cents=0")
+        conn.execute("UPDATE cosmetics SET price_cents=399 WHERE id='frame-aurora' AND price_cents=0")
+        conn.execute("UPDATE cosmetics SET price_cents=499 WHERE id='badge-founder' AND price_cents=0")
+        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('announcement', '')")
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('server_addr', '')")
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('matchmaking_open', '0')")
+        conn.commit()
+
+
+@contextmanager
+def connect():
+    conn = sqlite3.connect(str(DB_FILE), timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def rowdict(row) -> dict:
+    return dict(row) if row is not None else {}
+
+
+def now() -> int:
+    return int(time.time())
