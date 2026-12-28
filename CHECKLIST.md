@@ -603,6 +603,15 @@ The 5v5 team rating model is still solo/duo only: team-mode events are stored bu
 
 `CLIENT DOWNLOAD TEST: ALL PASS`; `CLIENT UI TEST: ALL PASS`; `smoke.py` ALL PASS.
 
+## Round 49: best-region server and manual 5v5 test match
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Pick the server best for all 10 players | Done (region-based) | Server region is now the majority region of the 10 players, then the least-loaded server in that region. Tested: both-EU players select EU |
+| 2 | Run a 10-player test without a matchmaker | Done | `owner/create_match.py` creates a match with two teams and prints the room URL. Test: 2 players inserted, state `veto` |
+| 3 | Wired vs Wi-Fi / exact ping | Not possible reliably | Browsers do not reliably expose the connection type or CS2 server ping. Region plus server load is the current proxy; real ping can come from each client later |
+| 4 | Verify | Done | `SERVER TEST: ALL PASS`, `smoke.py` ALL PASS |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

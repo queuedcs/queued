@@ -507,6 +507,17 @@ def voice_peers(conn, steamid64: str) -> set[str]:
     return peers
 
 
+def match_region(conn, mid: str, fallback: str = "NA") -> str:
+    row = conn.execute(
+        """SELECT u.region, COUNT(*) AS c FROM match_players mp
+           JOIN users u ON u.steamid64=mp.steamid64
+           WHERE mp.match_id=? AND u.region != ''
+           GROUP BY u.region ORDER BY c DESC, u.region LIMIT 1""",
+        (mid,),
+    ).fetchone()
+    return row["region"] if row else fallback
+
+
 def assign_server(conn, region: str) -> dict:
     row = conn.execute(
         """SELECT s.*, (SELECT COUNT(*) FROM matches m
@@ -3020,17 +3031,19 @@ class Handler(BaseHTTPRequestHandler):
         left = [m for m in v["remaining"] if m != map_name]
         provision = None
         if len(left) <= 1:
-            srv = assign_server(conn, match["region"])
+            region = match_region(conn, mid, match["region"])
+            srv = assign_server(conn, region)
             if srv:
                 cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
                 conn.execute(
-                    "UPDATE matches SET map=?, state='knife', server_id=?, server_addr=?, connect_url=? WHERE id=?",
-                    (left[0] if left else "", srv["id"], srv["addr"], cu, mid),
+                    "UPDATE matches SET map=?, state='knife', region=?, server_id=?, server_addr=?, connect_url=? WHERE id=?",
+                    (left[0] if left else "", region, srv["id"], srv["addr"], cu, mid),
                 )
                 if srv.get("provider") == "dathost":
                     provision = mid
             else:
-                conn.execute("UPDATE matches SET map=?, state='knife' WHERE id=?", (left[0] if left else "", mid))
+                conn.execute("UPDATE matches SET map=?, state='knife', region=? WHERE id=?",
+                             (left[0] if left else "", region, mid))
         conn.commit()
         if provision:
             import dathost
