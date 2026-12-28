@@ -1,5 +1,5 @@
 const path = require('path');
-const { app, BrowserWindow, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('electron');
 
 const APP_URL = 'https://www.queuedcs.com';
 const SITE_ORIGINS = ['https://queuedcs.com', 'https://www.queuedcs.com'];
@@ -23,6 +23,42 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId('com.queuedcs.client');
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    ipcMain.handle('queued:browser-login', async () => {
+      const dev = await net.fetch(APP_URL + '/api/client/device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!dev.ok) throw new Error('Could not start browser sign-in');
+      const d = await dev.json();
+      await shell.openExternal(d.verifyUrl);
+      const deadline = Date.now() + (d.expiresIn || 600) * 1000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, (d.interval || 2) * 1000));
+        const r = await net.fetch(APP_URL + '/api/client/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceCode: d.deviceCode }),
+        });
+        const t = await r.json();
+        if (t.status === 'approved' && t.token) {
+          await session.defaultSession.cookies.set({
+            url: APP_URL,
+            name: 'q_session',
+            value: t.token,
+            path: '/',
+            secure: true,
+            httpOnly: true,
+            sameSite: 'lax',
+            expirationDate: Math.floor(Date.now() / 1000) + 90 * 86400,
+          });
+          if (win) win.loadURL(APP_URL);
+          return { ok: true };
+        }
+        if (['expired', 'used', 'invalid'].includes(t.status)) throw new Error(t.status);
+      }
+      throw new Error('timeout');
+    });
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
       const trusted = SITE_ORIGINS.includes(originOf(wc));
       callback(trusted && ['media', 'notifications', 'clipboard-read'].includes(permission));
@@ -39,6 +75,7 @@ if (!app.requestSingleInstanceLock()) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        preload: path.join(__dirname, 'preload.js'),
       },
     });
     win.loadURL(APP_URL);

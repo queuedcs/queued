@@ -176,7 +176,7 @@
     const upgrade = user && user.hasPlus
       ? '<span class="pill" title="Queued Plus is active on this account">◆ Upgraded</span>'
       : '<a class="btn btn-sm btn-upgrade" href="/upgrade">Upgrade</a>';
-    const navExtra = upgrade + '<a class="btn btn-sm btn-ghost" href="/client" title="Download the Queued client" aria-label="Download the Queued client">⤓</a>';
+    const navExtra = upgrade + '<a class="btn btn-sm btn-ghost" href="/assets/downloads/Queued-Client-win.zip" download title="Download the Queued client" aria-label="Download the Queued client">⤓</a>';
     const account = user
       ? '<div class="account-menu">' +
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +

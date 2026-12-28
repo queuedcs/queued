@@ -60,6 +60,7 @@ IMAGE_TYPES = {
 }
 ONLINE_WINDOW = 300
 FORUM_CATEGORIES = ("general", "site-feedback", "strategy", "bug-reports")
+CLIENT_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 RATE_LOCK = threading.Lock()
 RATE: dict[tuple[str, str], list[int]] = {}
 
@@ -113,6 +114,7 @@ PUBLIC_PAGES = {
     "/profile": "profile.html",
     "/match": "match.html",
     "/client": "client.html",
+    "/client-login": "client-login.html",
 }
 
 
@@ -802,7 +804,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.search(r"(?:^|;\s*)" + ACCESS_COOKIE + r"=([a-f0-9]{64})", self.headers.get("Cookie", ""))
         return bool(m and secrets.compare_digest(m.group(1), hash_token(key)))
 
-    def send_gate(self, status: int = 403, wrong: bool = False):
+    def send_gate(self, status: int = 403, wrong: bool = False, next_path: str = "/"):
         html = (
             '<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -814,6 +816,7 @@ class Handler(BaseHTTPRequestHandler):
             '<p>Queued is not public right now. Use the access link the owner shared with you.</p>' +
             ('<div class="notice warn">That key did not work.</div>' if wrong else '') +
             '<form method="post" action="/enter" style="margin-top:16px">'
+            '<input type="hidden" name="next" value="' + html_lib.escape(next_path, quote=True) + '">'
             '<div class="field"><label for="key">Access key</label>'
             '<input id="key" name="key" type="password" autocomplete="off" placeholder="Paste your access key"></div>'
             '<button class="btn btn-primary" type="submit">Enter</button></form>'
@@ -856,7 +859,7 @@ class Handler(BaseHTTPRequestHandler):
                 "Set-Cookie": named_cookie(ACCESS_COOKIE, hash_token(key), 30 * 86400, SECURE_COOKIE)
             })
             return
-        self.send_gate(403, bool(given))
+        self.send_gate(403, bool(given), next_path)
 
     # ---------- GET ----------
     def do_GET(self):
@@ -867,7 +870,7 @@ class Handler(BaseHTTPRequestHandler):
             self.enter_site(q)
             return
         if not self.access_ok() and not (path == "/favicon.svg" or path.startswith(("/assets/", "/css/", "/js/"))):
-            self.send_gate()
+            self.send_gate(403, False, self.path)
             return
         if path == "/api/auth/steam/callback":
             self.steam_callback(q)
@@ -1634,7 +1637,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True}, 200, {"Set-Cookie": cookie_header("", 0, SECURE_COOKIE)})
                 return
             data = self.read_json(limit)
-            if not data:
+            if not data and path != "/api/client/device":
                 self.send_json({"error": "invalid or oversized request"}, 400)
                 return
 
@@ -1718,6 +1721,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
                 self.redeem_referral(conn, sid, data)
+                return
+            if path == "/api/client/device":
+                self.client_device(conn)
+                return
+            if path == "/api/client/token":
+                self.client_token(conn, data)
+                return
+            if path == "/api/client/approve":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.client_approve(conn, sid, data)
                 return
             if path == "/api/checkout/plus":
                 if not sid:
@@ -1922,7 +1937,10 @@ class Handler(BaseHTTPRequestHandler):
                 (hash_token(token), steamid, now(), expires),
             )
             conn.commit()
-        clean_next = urllib.parse.urlparse(next_path).path or "/lobby"
+        pn = urllib.parse.urlparse(next_path)
+        clean_next = pn.path or "/"
+        if pn.query:
+            clean_next += "?" + pn.query
         if not clean_next.startswith("/") or clean_next.startswith("//"):
             clean_next = "/lobby"
         self.send_redirect(clean_next, {
@@ -2385,6 +2403,81 @@ class Handler(BaseHTTPRequestHandler):
         )
         conn.commit()
         self.send_json({"ok": True, "id": cur.lastrowid})
+
+    def client_device(self, conn):
+        ip = self.client_address[0] if self.client_address else "?"
+        if not rate_ok("ip:" + ip, "client-device", 10, 3600):
+            self.send_json({"error": "Too many client sign-ins. Try later."}, 429)
+            return
+        t = now()
+        conn.execute("DELETE FROM client_logins WHERE expires_at < ?", (t - 3600,))
+        device = secrets.token_urlsafe(32)
+        raw = "".join(secrets.choice(CLIENT_CODE_ALPHABET) for _ in range(8))
+        code = raw[:4] + "-" + raw[4:]
+        conn.execute(
+            "INSERT INTO client_logins (device_code, user_code, status, created_at, expires_at) VALUES (?,?,'pending',?,?)",
+            (device, code, t, t + 600),
+        )
+        conn.commit()
+        self.send_json({
+            "deviceCode": device,
+            "userCode": code,
+            "verifyUrl": BASE + "/client-login?code=" + urllib.parse.quote(code),
+            "expiresIn": 600,
+            "interval": 2,
+        })
+
+    def client_approve(self, conn, sid, data):
+        if not rate_ok(sid, "client-approve", 20, 600):
+            self.send_json({"error": "Too many attempts"}, 429)
+            return
+        raw = re.sub(r"[^A-Z0-9]", "", str(data.get("userCode", "")).upper())
+        code = raw[:4] + "-" + raw[4:] if len(raw) == 8 else raw
+        row = conn.execute("SELECT * FROM client_logins WHERE user_code=?", (code,)).fetchone()
+        if not row or row["status"] != "pending" or row["expires_at"] < now():
+            self.send_json({"error": "That code is expired or not found"}, 404)
+            return
+        conn.execute(
+            "UPDATE client_logins SET status='approved', steamid64=?, approved_at=? WHERE device_code=?",
+            (sid, now(), row["device_code"]),
+        )
+        conn.commit()
+        self.send_json({"ok": True})
+
+    def client_token(self, conn, data):
+        ip = self.client_address[0] if self.client_address else "?"
+        if not rate_ok("ip:" + ip, "client-token", 240, 60):
+            self.send_json({"error": "Too many polls"}, 429)
+            return
+        device = str(data.get("deviceCode", ""))
+        row = conn.execute("SELECT * FROM client_logins WHERE device_code=?", (device,)).fetchone()
+        if not row:
+            self.send_json({"status": "invalid"})
+            return
+        if row["consumed_at"]:
+            self.send_json({"status": "used"})
+            return
+        if row["expires_at"] < now():
+            self.send_json({"status": "expired"})
+            return
+        if row["status"] != "approved" or not row["steamid64"]:
+            self.send_json({"status": "pending"})
+            return
+        token = new_session()
+        expires = now() + int(CFG.get("SESSION_DAYS", "90")) * 86400
+        conn.execute(
+            "INSERT INTO sessions (token_hash, steamid64, created_at, expires_at) VALUES (?,?,?,?)",
+            (hash_token(token), row["steamid64"], now(), expires),
+        )
+        conn.execute(
+            "UPDATE client_logins SET status='consumed', consumed_at=? WHERE device_code=?",
+            (now(), device),
+        )
+        conn.commit()
+        self.send_json({
+            "status": "approved", "token": token,
+            "steamid64": row["steamid64"], "expiresAt": expires,
+        })
 
     def redeem_referral(self, conn, sid, data):
         code = str(data.get("code", "")).strip()

@@ -473,6 +473,20 @@ Final suites: `check.py`, `smoke.py`, `tests/test_separation.py`, `tests/test_fo
 | 6 | Don't hurt game performance | Best effort | Background throttling and hidden-window polling pauses. Measured about 600 MB across Electron processes while open, so close it during a match for zero impact |
 | 7 | Stable URL for Steam login | Done | `PUBLIC_BASE=https://www.queuedcs.com`; Steam `return_to` verified to use that host |
 
+## Round 39: client browser sign-in and direct download
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Sign in on the web and return to the client signed in | Done | Device-code flow: client opens the browser, the user approves, the client polls a one-time token, sets its session cookie and reloads. Server test: pending → approve → token → `/api/me` → used |
+| 2 | Header download goes straight to the client file | Done | The ⤓ button links directly to `/assets/downloads/Queued-Client-win.zip`. The 112 MB file was verified at full size locally and through Cloudflare |
+| 3 | Center the Q in the tab icon | Done | The Q glyph is trimmed to its real bounding box and centered on the mark; all PNG sizes and the .ico regenerated |
+| 4 | Stay signed in | Done | 90-day sessions plus Electron's persistent profile cookies |
+| 5 | Pin to taskbar | Attempted | Windows taskbar verb invoked; Windows 11 may still need right-click → Pin |
+| 6 | Wire up GitHub, Git and the site | Done | Repo pushed, build and test workflows, lockfile committed, client zip hosted and excluded from git |
+| 7 | Manager audit of the client | Done | Origin-scoped mic permission, navigation allowlist, no auto-start, single window, no background mode; all suites pass |
+
+Final suites: `check.py`, `smoke.py`, separation, founder, Stripe and device-login tests all pass.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

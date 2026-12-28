@@ -92,6 +92,17 @@ CREATE TABLE IF NOT EXISTS duo_pairs (
     CHECK (a < b)
 );
 
+CREATE TABLE IF NOT EXISTS client_logins (
+    device_code TEXT PRIMARY KEY,
+    user_code TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    steamid64 TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    approved_at INTEGER,
+    consumed_at INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS voice_signals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     from_sid TEXT NOT NULL,
@@ -391,6 +402,7 @@ def migrate(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_match_veto_unique ON match_veto(match_id, map)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_voice_signals_to ON voice_signals(to_sid, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_client_logins_code ON client_logins(user_code, status)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_elo_history_mode ON elo_history(steamid64, mode, recorded_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_qid ON users(qid) WHERE qid IS NOT NULL")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL AND invite_code != ''")

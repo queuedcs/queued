@@ -30,6 +30,24 @@
         try { await Q.post('/api/auth/logout', {}); } catch (_) {}
         location.href = '/';
       });
+    } else if (window.queuedClient && window.queuedClient.browserLogin) {
+      cta.innerHTML =
+        '<button class="btn btn-steam btn-lg" id="browser-login">' +
+        '<img src="/assets/steam.svg" alt="" width="22" height="22"><span>Sign in in your browser</span></button>' +
+        '<div class="tiny muted" id="browser-login-status" style="margin-top:10px">Your browser opens, you sign in there, and this window updates.</div>';
+      document.getElementById('browser-login').addEventListener('click', async function () {
+        const b = this;
+        const s = document.getElementById('browser-login-status');
+        b.disabled = true;
+        s.textContent = 'Opening your browser…';
+        try {
+          await window.queuedClient.browserLogin();
+          s.textContent = 'Waiting for approval in your browser…';
+        } catch (e) {
+          s.textContent = 'Browser sign-in did not finish. Try again.';
+          b.disabled = false;
+        }
+      });
     } else {
       cta.innerHTML = Q.steamButton('Sign in through Steam', next, true, true);
     }

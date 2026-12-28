@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 desktop/electron/node_modules/
 desktop/electron/dist/
+static/assets/downloads/
