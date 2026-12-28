@@ -18,7 +18,7 @@
   Q.inElectron = function () { return !!window.queuedClient; };
 
   // Client-only UI requires both a server-signed client session marker and the
-  // real Electron preload IPC bridge. Query strings, cookies and UA are not trusted.
+  // Electron preload marker (window.queuedClient). Query strings, cookies and UA are not trusted.
   Q.isClient = function () {
     return !!(Q.session && Q.session.isClient) && Q.inElectron();
   };

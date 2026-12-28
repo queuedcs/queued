@@ -117,9 +117,11 @@ with db.connect() as conn:
 
 # --- static naming / IPC audit ---
 # Internal "cofounder" naming must not return in app code or frontend assets.
-for rel in ("app.py", "badges.py", "stripe_gate.py", "matchmaker.py"):
-    src = text(rel)
-    assert not re.search(r"cofounder|is_founder", src, re.I), f"{rel}: stale founder naming"
+# config.py is the only allowed exception: it maps the legacy env key on load.
+for p in sorted(ROOT.glob("*.py")) + sorted((ROOT / "owner").glob("*.py")) + sorted((ROOT / "tools").glob("*.py")):
+    if p.name == "config.py" and p.parent == ROOT:
+        continue
+    assert not re.search(r"cofounder|is_founder", p.read_text(encoding="utf-8"), re.I), f"{p.name}: stale founder naming"
 for p in (ROOT / "static").rglob("*"):
     if p.is_file() and p.suffix in (".js", ".html", ".css"):
         assert not re.search(r"cofounder", p.read_text(encoding="utf-8"), re.I), f"{p.name}: stale cofounder naming"
