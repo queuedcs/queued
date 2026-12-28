@@ -865,6 +865,36 @@ class Handler(BaseHTTPRequestHandler):
         cache = "no-store" if str(path).endswith((".js", ".css", ".webmanifest")) else "public, max-age=3600"
         self.send_bytes(path.read_bytes(), 200, ctype, {"Cache-Control": cache})
 
+    def serve_shared(self, q: dict):
+        """Stream a large file from data/shares by unguessable token (links are public)."""
+        addr = getattr(self, "client_address", None)
+        ip = addr[0] if addr else "?"
+        if not rate_ok("ip:" + ip, "shared-file", 120, 3600):
+            self.send_json({"error": "Too many downloads. Try again later."}, 429)
+            return
+        token = str((q.get("k") or [""])[0])
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", token):
+            self.send_json({"error": "not found"}, 404)
+            return
+        shares = (DATA / "shares").resolve()
+        path = (shares / (token + ".zip")).resolve()
+        if not path.is_relative_to(shares) or not path.is_file():
+            self.send_json({"error": "not found"}, 404)
+            return
+        size = path.stat().st_size
+        self.send_response(200)
+        self.send_header("Content-Type", "application/zip")
+        self.send_header("Content-Disposition", 'attachment; filename="Queued.zip"')
+        self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            with open(path, "rb") as f:
+                shutil.copyfileobj(f, self.wfile, 64 * 1024)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def read_json(self, limit: int = MAX_JSON_BODY) -> dict:
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -1020,6 +1050,9 @@ class Handler(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(parsed.query)
         if path == "/enter":
             self.enter_site(q)
+            return
+        if path == "/shared":
+            self.serve_shared(q)
             return
         if not self.access_ok() and not (path == "/favicon.svg" or path.startswith(("/assets/", "/css/", "/js/"))):
             self.send_gate(403, False, self.path)
