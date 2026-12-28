@@ -78,11 +78,21 @@ Save these with the owner key helper: `SMTP_USER=queuedcs@gmail.com`,
 Gmail needs 2-Step Verification and an App Password. Never paste the app password in chat.
 Without it, tickets are still stored in the app but no email is sent.
 
-### 4. Game servers (later)
-- The site is the queue and lobby front end. A CS2 dedicated server (rented or self-hosted) runs the
-  actual matches, veto and knife round.
-- Once a server exists, configure it with `python3 ~/queued/owner/set_server.py --addr IP:PORT --open`.
-- Do this only when there are real players and the owner has chosen a server.
+### 4. Game servers
+Recommended: **DatHost** (CS2 Match API). Their site lists €0.33/hour pay-as-you-go (~$0.35) or from
+€7.92/month (~$8.47), with NA, EU and Asia locations. Pay-as-you-go fits short matches.
+1. Owner signs up at dathost.com and creates CS2 servers in the regions you want.
+2. Save `DATHOST_API_KEY` and a `SERVER_API_KEY` with the owner key helper. Never paste them in chat.
+3. Register each server:
+   `python3 owner/add_server.py --region NA --addr IP:PORT --provider dathost --provider-ref <game_server_id>`
+4. When a veto finishes, the site assigns a server and shows the `connect IP:PORT` command.
+   For a DatHost server it also asks the Match API to start the match in the background.
+
+The game server can post results to `POST /api/server/event` with
+`Authorization: Bearer <SERVER_API_KEY>` and a JSON body:
+`{"matchId":"...","event":"match_end","teams":{"team1":16,"team2":12},"players":[{"steamid64":"...","team":"team1","kills":20,...}]}`.
+Raw events are stored before processing, and the match is finalized from that server data.
+Without DatHost, register any rented or self-hosted server with `owner/add_server.py`.
 
 ### 5. Invite-only launch
 1. Test Steam sign-in and a real match on the configured server.

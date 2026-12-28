@@ -495,6 +495,17 @@ def voice_peers(conn, steamid64: str) -> set[str]:
     return peers
 
 
+def assign_server(conn, region: str) -> dict:
+    row = conn.execute(
+        """SELECT s.*, (SELECT COUNT(*) FROM matches m
+                        WHERE m.server_id=s.id AND m.state IN ('scheduled','veto','knife','active')) AS load
+           FROM servers s WHERE s.region=? AND s.status='online'
+           ORDER BY load ASC, s.created_at ASC LIMIT 1""",
+        (region,),
+    ).fetchone()
+    return rowdict(row) if row else {}
+
+
 def has_shared_match(conn, a: str, b: str) -> bool:
     return bool(conn.execute(
         """SELECT 1 FROM match_players x
@@ -1639,6 +1650,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- POST ----------
     def do_POST(self):
+        if urllib.parse.urlparse(self.path).path == "/api/server/event":
+            self.server_event()
+            return
         if self.path == "/enter":
             try:
                 length = int(self.headers.get("Content-Length", "0") or 0)
@@ -2413,6 +2427,132 @@ class Handler(BaseHTTPRequestHandler):
         out["mine"] = {"stars": stars, "tags": tags}
         self.send_json(out)
 
+    def server_event(self):
+        key = CFG.get("SERVER_API_KEY", "")
+        if not key:
+            self.send_json({"error": "server API is not configured"}, 503)
+            return
+        auth = self.headers.get("Authorization", "") or self.headers.get("X-Server-Key", "")
+        given = auth[7:] if auth.lower().startswith("bearer ") else auth
+        if not secrets.compare_digest(given, key):
+            self.send_json({"error": "bad server key"}, 401)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 1024 * 1024:
+            self.send_json({"error": "bad body"}, 400)
+            return
+        raw = self.rfile.read(length)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except Exception:
+            self.send_json({"error": "bad json"}, 400)
+            return
+        mid = str(data.get("matchId") or data.get("match_id") or "")
+        kind = str(data.get("event") or data.get("kind") or "")
+        if not mid or not kind:
+            self.send_json({"error": "matchId and event are required"}, 400)
+            return
+        with connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO server_events (match_id,kind,payload,created_at) VALUES (?,?,?,?)",
+                (mid, kind[:40], raw.decode("utf-8", "ignore")[:1000000], now()),
+            )
+            if kind in ("match_end", "result"):
+                msg, status = self.apply_server_result(conn, mid, data)
+            else:
+                msg, status = "stored", 200
+            conn.execute("UPDATE server_events SET processed=? WHERE id=?",
+                         (1 if status < 300 else 0, cur.lastrowid))
+            conn.commit()
+        self.send_json({"ok": status < 300, "result": msg}, status)
+
+    def apply_server_result(self, conn, mid, data):
+        match = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
+        if not match:
+            return "match not found", 404
+        if match["state"] == "finished":
+            return "already finished", 200
+        if match["mode"] not in ("solo", "duo"):
+            return "stored; team rating is not implemented", 200
+        payload = data.get("players")
+        if not isinstance(payload, list) or not payload:
+            return "no players", 400
+        scores = data.get("teams") or data.get("teamScores") or {}
+        winner, draw = "", False
+        if isinstance(scores, dict) and len(scores) >= 2:
+            vals = []
+            for k, val in scores.items():
+                try:
+                    vals.append((str(k), int(val)))
+                except Exception:
+                    pass
+            if len(vals) >= 2:
+                vals.sort(key=lambda x: x[1], reverse=True)
+                if vals[0][1] == vals[1][1]:
+                    draw = True
+                else:
+                    winner = vals[0][0]
+        updates, team_results = [], {}
+        for p in payload:
+            if not isinstance(p, dict):
+                continue
+            sid = str(p.get("steamid64", ""))
+            mp = conn.execute(
+                "SELECT * FROM match_players WHERE match_id=? AND steamid64=?", (mid, sid)
+            ).fetchone()
+            if not mp:
+                continue
+            pteam = str(p.get("team", ""))
+            if draw:
+                res = "D"
+            elif winner and pteam:
+                res = "W" if pteam == winner else "L"
+            else:
+                res = str(p.get("result", "")).upper()
+                if res not in ("W", "L", "D"):
+                    continue
+            team = mp["team"] or (match["pair_key"] if match["mode"] == "duo" else "player:" + sid)
+            if team_results.get(team, res) != res:
+                return "team result conflict", 409
+            team_results[team] = res
+            ex = conn.execute(
+                "SELECT result FROM match_results WHERE match_id=? AND team=?", (mid, team)
+            ).fetchone()
+            if ex and ex["result"] != res:
+                return "team result conflict", 409
+
+            def num(k, cast=int, hi=9999):
+                try:
+                    return max(0, min(hi, cast(p.get(k, 0))))
+                except Exception:
+                    return 0
+
+            updates.append((res, num("kills"), num("deaths"), num("assists"),
+                            round(num("adr", float), 1), round(min(num("hs_pct", float), 100), 1),
+                            round(min(num("kast", float), 100), 1), round(min(num("rating", float), 99), 2), sid))
+        if not updates:
+            return "no valid players", 400
+        for team, res in team_results.items():
+            conn.execute(
+                "INSERT OR IGNORE INTO match_results (match_id,team,result,reported_by,created_at) VALUES (?,?,?,'server',?)",
+                (mid, team, res, now()),
+            )
+        for u in updates:
+            conn.execute(
+                """UPDATE match_players SET result=?, kills=?, deaths=?, assists=?, adr=?, hs_pct=?, kast=?, rating=?, confirmed=1
+                   WHERE match_id=? AND steamid64=?""",
+                (*u[:8], mid, u[8]),
+            )
+        pending = conn.execute(
+            "SELECT COUNT(*) FROM match_players WHERE match_id=? AND confirmed=0", (mid,)
+        ).fetchone()[0]
+        if pending == 0:
+            self.finalize_match(conn, mid)
+        return "applied", 200
+
     def save_voice_settings(self, conn, sid, data):
         mode = str(data.get("micMode", ""))
         key = str(data.get("pttKey", ""))[:40]
@@ -2824,11 +2964,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Veto changed. Refresh and try again."}, 409)
             return
         left = [m for m in v["remaining"] if m != map_name]
+        provision = None
         if len(left) <= 1:
-            conn.execute(
-                "UPDATE matches SET map=?, state='knife' WHERE id=?", (left[0] if left else "", mid)
-            )
+            srv = assign_server(conn, match["region"])
+            if srv:
+                cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
+                conn.execute(
+                    "UPDATE matches SET map=?, state='knife', server_id=?, server_addr=?, connect_url=? WHERE id=?",
+                    (left[0] if left else "", srv["id"], srv["addr"], cu, mid),
+                )
+                if srv.get("provider") == "dathost":
+                    provision = mid
+            else:
+                conn.execute("UPDATE matches SET map=?, state='knife' WHERE id=?", (left[0] if left else "", mid))
         conn.commit()
+        if provision:
+            import dathost
+            threading.Thread(target=dathost.provision_match, args=(provision,), daemon=True).start()
         self.send_json({"ok": True, "veto": veto_state(conn, mid, sid)})
 
     def match_report(self, conn, sid, mid, data):
@@ -2935,7 +3087,7 @@ class Handler(BaseHTTPRequestHandler):
                     "VALUES (?,?,'duo',?,?,?)",
                     (r["steamid64"], mid, match["pair_key"], after, st),
                 )
-        else:
+        elif match and match["mode"] == "solo":
             for r in rows:
                 before = conn.execute(
                     "SELECT elo, peak_elo FROM users WHERE steamid64=?", (r["steamid64"],)

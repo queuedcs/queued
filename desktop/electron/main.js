@@ -95,6 +95,11 @@ if (!app.requestSingleInstanceLock()) {
       return { action: 'deny' };
     });
     const checkNav = (e, url) => {
+      if (url.startsWith('steam://')) {
+        e.preventDefault();
+        shell.openExternal(url);
+        return;
+      }
       let host = '';
       try { host = new URL(url).hostname; } catch (_) { e.preventDefault(); return; }
       const allowed = NAV_HOSTS.some(h => host === h || host.endsWith('.' + h));

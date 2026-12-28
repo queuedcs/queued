@@ -77,8 +77,31 @@ CREATE TABLE IF NOT EXISTS matches (
     connect_url TEXT NOT NULL DEFAULT '',
     winner TEXT NOT NULL DEFAULT '',
     lobby_id TEXT,
+    server_id TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     ended_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS servers (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL DEFAULT '',
+    region TEXT NOT NULL,
+    provider TEXT NOT NULL DEFAULT 'manual',
+    provider_ref TEXT NOT NULL DEFAULT '',
+    addr TEXT NOT NULL DEFAULT '',
+    connect_url TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'online',
+    last_seen_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS server_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT '',
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    processed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS duo_pairs (
@@ -399,6 +422,8 @@ def migrate(conn) -> None:
     match_cols = {r["name"] for r in conn.execute("PRAGMA table_info(matches)")}
     if "pair_key" not in match_cols:
         conn.execute("ALTER TABLE matches ADD COLUMN pair_key TEXT NOT NULL DEFAULT ''")
+    if "server_id" not in match_cols:
+        conn.execute("ALTER TABLE matches ADD COLUMN server_id TEXT NOT NULL DEFAULT ''")
     elo_cols = {r["name"] for r in conn.execute("PRAGMA table_info(elo_history)")}
     for col, decl in {"mode": "TEXT NOT NULL DEFAULT 'solo'", "pair_key": "TEXT NOT NULL DEFAULT ''"}.items():
         if col not in elo_cols:
@@ -415,6 +440,7 @@ def migrate(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_match_veto_unique ON match_veto(match_id, map)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_voice_signals_to ON voice_signals(to_sid, id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_servers_region ON servers(region, status)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_client_logins_code ON client_logins(user_code, status)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_elo_history_mode ON elo_history(steamid64, mode, recorded_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_qid ON users(qid) WHERE qid IS NOT NULL")

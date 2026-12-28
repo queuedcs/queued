@@ -558,6 +558,19 @@ Suites: `check.py`, `smoke.py`, separation, founder, Stripe, gate, device and ve
 
 Live DB check: Void Glow, Void and Whiteout all exist at 99 cents, and both new tracking columns are present. `smoke.py` and the Stripe test pass.
 
+## Round 45: server pool, DatHost, server-reported results
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Find a real CS2 server solution | Done | DatHost CS2 Match API: global NA/EU/Asia locations, €0.33/hour pay-as-you-go or from €7.92/month |
+| 2 | Asia region | Done | NA / EU / ASIA in config and the region controls |
+| 3 | Register and assign servers | Done | `servers` table, `owner/add_server.py`, least-loaded assignment when a veto finishes, and the connect command on the match page |
+| 4 | Start the match on the provider | Done (dormant without keys) | `dathost.py` builds the documented Match API request and runs in the background; mocked test verified map, players, webhook and API key |
+| 5 | Track stats from the server | Done | `POST /api/server/event` with a shared server key. Raw event is stored, team/player stats are applied, and the match is finalized from server data |
+| 6 | Verify | Done | `SERVER TEST: ALL PASS`: bad key 401, server result applied, ELO 1018/984, team results W/L, DatHost request correct, provisioned connect string |
+
+The 5v5 team rating model is still solo/duo only: team-mode events are stored but do not move ELO yet.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

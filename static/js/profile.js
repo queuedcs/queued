@@ -430,7 +430,10 @@
           return '<button type="button" data-accent="' + c + '" aria-label="' + c + '" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:' + c + '"></button>';
         }).join('') + '</div>' +
         '<input name="accent" type="text" maxlength="7" value="' + Q.esc(p.accent || '#7fb6f0') + '"></div>' +
-      '<div class="field"><label>Region</label><select name="region"><option value="NA"' + (p.region === 'NA' ? ' selected' : '') + '>NA</option><option value="EU"' + (p.region === 'EU' ? ' selected' : '') + '>EU</option></select></div>' +
+      '<div class="field"><label>Region</label><select name="region">' +
+        ['NA', 'EU', 'ASIA'].map(function (rg) {
+          return '<option value="' + rg + '"' + (p.region === rg ? ' selected' : '') + '>' + rg + '</option>';
+        }).join('') + '</select></div>' +
       '<div class="field"><label>Theme</label><select name="theme">' +
         '<option value="dark"' + (curTheme !== 'light' && curTheme !== 'black' ? ' selected' : '') + '>Main</option>' +
         '<option value="light"' + (curTheme === 'light' ? ' selected' : '') + '>Light</option>' +

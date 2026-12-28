@@ -618,6 +618,8 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .veto-map:disabled { opacity: .55; cursor: not-allowed; }
 .veto-map:not(:disabled):hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.connect-box { margin-top: 14px; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line-bright); border-radius: 8px; }
+.connect-box .mono { font-size: 16px; color: var(--accent); word-break: break-all; }
 .veto-log { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .veto-log-row { font-size: 12px; color: var(--text-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .duo-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--panel-2); margin-bottom: 10px; }

@@ -24,6 +24,9 @@ DEFAULTS = {
     "DISCORD_CLIENT_ID": "",
     "DISCORD_CLIENT_SECRET": "",
     "DISCORD_REDIRECT_URI": "",
+    "DATHOST_API_KEY": "",
+    "DATHOST_API_HEADER": "X-Dathost-Api-Key",
+    "SERVER_API_KEY": "",
     "SMTP_HOST": "smtp.gmail.com",
     "SMTP_PORT": "587",
     "SMTP_USER": "",
@@ -66,6 +69,7 @@ def load_env() -> dict[str, str]:
                     "DISCORD_CLIENT_ID",
                     "DISCORD_CLIENT_SECRET",
                     "DISCORD_REDIRECT_URI",
+                    "DATHOST_API_KEY", "DATHOST_API_HEADER", "SERVER_API_KEY",
                     "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "SUPPORT_EMAIL",
                     "STRIPE_PAYMENT_LINK_DUO",
                     "STRIPE_PAYMENT_LINK_PLUS",
@@ -106,8 +110,8 @@ def season_info() -> dict:
     return chosen or {}
 
 
-PLAY_REGIONS = ["NA", "EU"]
-REGIONS = ["NA", "EU", "ALL"]
+PLAY_REGIONS = ["NA", "EU", "ASIA"]
+REGIONS = ["NA", "EU", "ASIA", "ALL"]
 MODES = ["solo", "duo"]
 MAP_POOL = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train", "Overpass"]
 

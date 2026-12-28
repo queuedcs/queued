@@ -121,6 +121,14 @@
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
           '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr) : 'Not assigned') + '</span></div>' +
           '<div class="kv"><span>Created</span><span>' + Q.timeAgo(m.created_at) + '</span></div>' +
+          (m.server_addr
+            ? '<div class="connect-box"><div class="tiny muted">CONSOLE COMMAND</div>' +
+              '<div class="mono" id="connect-cmd">connect ' + Q.esc(m.server_addr) + '</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+              '<button class="btn btn-sm" id="copy-connect">Copy command</button>' +
+              (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Open in Steam</a>' : '') +
+              '</div></div>'
+            : '') +
         '</div>' +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Scoreboard</h3><span class="pill pill-muted">' + players.length + ' player(s)</span></div>' +
         (players.length
@@ -159,6 +167,10 @@
             await load();
           } catch (e) { Q.toast(e.message, true); }
         });
+      });
+      const copyConnect = document.getElementById('copy-connect');
+      if (copyConnect) copyConnect.addEventListener('click', function () {
+        Q.copy(document.getElementById('connect-cmd').textContent, 'Connect command copied');
       });
       const form = document.getElementById('report-form');
       if (form) form.addEventListener('submit', async function (e) {
