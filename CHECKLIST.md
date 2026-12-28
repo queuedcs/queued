@@ -546,6 +546,18 @@ Audit status:
 
 Suites: `check.py`, `smoke.py`, separation, founder, Stripe, gate, device and veto tests all pass.
 
+## Round 44: black/white frames and purchase trail
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | All-black glow frame | Done | `frame-void-glow` added, $0.99 |
+| 2 | All-black non-glow frame | Done | `frame-void` added, $0.99 |
+| 3 | All-white non-glow frame | Done | `frame-white` added, $0.99 |
+| 4 | Put them in the $0.99 tier | Done | All three mapped to the $0.99 Stripe price ID |
+| 5 | Track exactly which item was purchased | Done | `stripe_events` now stores `product` and `steamid64`; `user_cosmetics` stores the granting `source_ref` event ID. Test purchase showed `('cosmetic:frame-test', '76561198000000001')` and `('evt_7',)` |
+
+Live DB check: Void Glow, Void and Whiteout all exist at 99 cents, and both new tracking columns are present. `smoke.py` and the Stripe test pass.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

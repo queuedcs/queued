@@ -378,6 +378,16 @@ tbody tr:hover { background: var(--accent-soft); }
   box-shadow: 0 0 0 2px #101722, 0 0 0 4px #e6edf7, 0 0 18px rgba(230, 237, 247, .25);
   background: linear-gradient(135deg, #101722, #2c3d53);
 }
+.frame-void-glow {
+  border-color: #000; color: #e6edf7; background: #000;
+  box-shadow: 0 0 0 2px #000, 0 0 22px rgba(0, 0, 0, .95);
+  animation: voidPulse 3.5s ease-in-out infinite;
+}
+@keyframes voidPulse {
+  50% { box-shadow: 0 0 0 3px #000, 0 0 32px rgba(0, 0, 0, 1); }
+}
+.frame-void { border-color: #000; color: #e6edf7; background: #000; box-shadow: none; }
+.frame-white { border-color: #fff; color: #101722; background: #fff; box-shadow: none; }
 @keyframes lumenPulse {
   0%, 100% { box-shadow: 0 0 0 2px rgba(var(--glow), .3), 0 0 14px rgba(var(--glow), .45); }
   50% { box-shadow: 0 0 0 3px rgba(var(--glow), .45), 0 0 26px rgba(var(--glow), .75); }
@@ -422,7 +432,7 @@ tbody tr:hover { background: var(--accent-soft); }
 @media (prefers-reduced-motion: reduce) {
   .frame-lumen-blue, .frame-lumen-ice, .frame-lumen-gold, .frame-lumen-steel,
   .frame-lumen-red, .frame-lumen-purple, .frame-lumen-green, .frame-lumen-amber,
-  .frame-corner { animation: none; }
+  .frame-void-glow, .frame-corner { animation: none; }
   .frame-creator-smoke { animation: none; }
   .frame-creator-smoke::before, .frame-creator-smoke::after { animation: none; }
   .ach-badge, .ach-badge::after { animation: none; }
@@ -458,6 +468,8 @@ tbody tr:hover { background: var(--accent-soft); }
 .avatar-box.frame-lumen-green, .avatar-box.frame-lumen-amber { border-color: rgba(var(--glow), .9); }
 .avatar-box.frame-creator-smoke { border-color: #ffd98a; }
 .avatar-box.frame-mono { border-color: #e6edf7; }
+.avatar-box.frame-void-glow, .avatar-box.frame-void { border-color: #000; background: #000; color: #e6edf7; }
+.avatar-box.frame-white { border-color: #fff; background: #fff; color: #101722; }
 .avatar-box.queue-pfp { width: 92px; height: 92px; margin: 0; border-radius: 12px; font-size: 26px; }
 .avatar-box.queue-pfp img { border-radius: 0; }
 @media (max-width: 720px) { .avatar-box.queue-pfp { width: 78px; height: 78px; } }

@@ -148,9 +148,9 @@ def handle_event(event: dict) -> tuple[str, int]:
     with connect() as conn:
         try:
             conn.execute(
-                "INSERT INTO stripe_events (event_id, event_type, payment_key, amount_cents, created_at)"
-                " VALUES (?,?,?,?,?)",
-                (event_id, etype, payment_key, amount, now()),
+                "INSERT INTO stripe_events (event_id, event_type, payment_key, amount_cents, product, steamid64, created_at)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (event_id, etype, payment_key, amount, str(metadata.get("product", "")), custom, now()),
             )
         except sqlite3.IntegrityError:
             return "duplicate", 200
@@ -254,9 +254,9 @@ def handle_event(event: dict) -> tuple[str, int]:
                     if row:
                         conn.execute(
                             """INSERT OR IGNORE INTO user_cosmetics
-                               (steamid64, cosmetic_id, acquired_at, source)
-                               VALUES (?,?,?,'stripe')""",
-                            (steamid, cosmetic_id, now()),
+                               (steamid64, cosmetic_id, acquired_at, source, source_ref)
+                               VALUES (?,?,?,'stripe',?)""",
+                            (steamid, cosmetic_id, now(), event_id),
                         )
         elif etype in ("customer.subscription.deleted", "customer.subscription.updated"):
             status = str(data.get("status", ""))

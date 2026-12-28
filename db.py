@@ -189,6 +189,7 @@ CREATE TABLE IF NOT EXISTS user_cosmetics (
     cosmetic_id TEXT NOT NULL REFERENCES cosmetics(id) ON DELETE CASCADE,
     acquired_at INTEGER NOT NULL,
     source TEXT NOT NULL DEFAULT 'stripe',
+    source_ref TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (steamid64, cosmetic_id)
 );
 
@@ -197,6 +198,8 @@ CREATE TABLE IF NOT EXISTS stripe_events (
     event_type TEXT NOT NULL,
     payment_key TEXT,
     amount_cents INTEGER NOT NULL DEFAULT 0,
+    product TEXT NOT NULL DEFAULT '',
+    steamid64 TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
 );
 
@@ -361,6 +364,9 @@ DEFAULT_COSMETICS = [
     ("frame-lumen-green", "Lumen Green", "frame", "paid", 99, "Pulsing green light frame", "frame-lumen-green", 40),
     ("frame-lumen-amber", "Lumen Amber", "frame", "paid", 99, "Pulsing amber light frame", "frame-lumen-amber", 41),
     ("frame-mono", "Monochrome", "frame", "paid", 299, "Sharp black-and-white edge", "frame-mono", 42),
+    ("frame-void-glow", "Void Glow", "frame", "paid", 99, "All-black frame with a dark glow", "frame-void-glow", 43),
+    ("frame-void", "Void", "frame", "paid", 99, "All-black frame, no glow", "frame-void", 44),
+    ("frame-white", "Whiteout", "frame", "paid", 99, "All-white frame, no glow", "frame-white", 45),
 ]
 
 
@@ -397,6 +403,13 @@ def migrate(conn) -> None:
     for col, decl in {"mode": "TEXT NOT NULL DEFAULT 'solo'", "pair_key": "TEXT NOT NULL DEFAULT ''"}.items():
         if col not in elo_cols:
             conn.execute(f"ALTER TABLE elo_history ADD COLUMN {col} {decl}")
+    ev_cols = {r["name"] for r in conn.execute("PRAGMA table_info(stripe_events)")}
+    for col, decl in {"product": "TEXT NOT NULL DEFAULT ''", "steamid64": "TEXT NOT NULL DEFAULT ''"}.items():
+        if col not in ev_cols:
+            conn.execute(f"ALTER TABLE stripe_events ADD COLUMN {col} {decl}")
+    uc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(user_cosmetics)")}
+    if "source_ref" not in uc_cols:
+        conn.execute("ALTER TABLE user_cosmetics ADD COLUMN source_ref TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
@@ -441,6 +454,7 @@ def init_db() -> None:
             "frame-lumen-blue": 199, "frame-lumen-ice": 199, "frame-lumen-gold": 299,
             "frame-lumen-steel": 99, "frame-lumen-red": 199, "frame-lumen-purple": 199,
             "frame-lumen-green": 99, "frame-lumen-amber": 99, "frame-mono": 299,
+            "frame-void-glow": 99, "frame-void": 99, "frame-white": 99,
         }.items():
             conn.execute("UPDATE cosmetics SET price_cents=? WHERE id=?", (cents, cid))
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))

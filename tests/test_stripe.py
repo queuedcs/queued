@@ -106,4 +106,19 @@ with db.connect() as conn:
 print("after full refund:", m)
 assert m == "free"
 
+with db.connect() as conn:
+    conn.execute("INSERT INTO cosmetics (id,name,kind,tier,active,sort_order) VALUES ('frame-test','Test Frame','frame','paid',1,1)")
+    conn.commit()
+
+cos_event = {"id": "evt_7", "type": "checkout.session.completed", "livemode": True,
+             "data": {"object": {"id": "cs_7", "amount_total": 99, "customer": "cus_7",
+                                 "metadata": {"steamid64": SID, "product": "cosmetic:frame-test"}}}}
+stripe_gate.handle_event(cos_event)
+with db.connect() as conn:
+    ev = conn.execute("SELECT product, steamid64 FROM stripe_events WHERE event_id='evt_7'").fetchone()
+    uc = conn.execute("SELECT source_ref FROM user_cosmetics WHERE cosmetic_id='frame-test'").fetchone()
+print("purchase trail:", tuple(ev), tuple(uc))
+assert ev["product"] == "cosmetic:frame-test" and ev["steamid64"] == SID
+assert uc["source_ref"] == "evt_7"
+
 print("STRIPE TEST: ALL PASS")
