@@ -296,12 +296,18 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         u["invitedBy"] = u.get("invited_by") or ""
         u["customName"] = bool(u.get("custom_name"))
         u["discordName"] = u.get("discord_name") or ""
+        u["micMode"] = u.get("mic_mode") or "open"
+        u["pttKey"] = u.get("ptt_key") or "KeyV"
+        u["micDevice"] = u.get("mic_device") or ""
     u.pop("invite_code", None)
     u.pop("invited_by", None)
     u.pop("custom_name", None)
     u.pop("discord_id", None)
     u.pop("discord_name", None)
     u.pop("discord_linked_at", None)
+    u.pop("mic_mode", None)
+    u.pop("ptt_key", None)
+    u.pop("mic_device", None)
     return u
 
 
@@ -1637,6 +1643,12 @@ class Handler(BaseHTTPRequestHandler):
                 mid = path.split("/")[3]
                 self.match_report(conn, sid, mid, data)
                 return
+            if path == "/api/voice/settings":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.save_voice_settings(conn, sid, data)
+                return
             if path == "/api/voice/signal":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -2277,6 +2289,26 @@ class Handler(BaseHTTPRequestHandler):
         out = reputation_summary(conn, target)
         out["mine"] = {"stars": stars, "tags": tags}
         self.send_json(out)
+
+    def save_voice_settings(self, conn, sid, data):
+        mode = str(data.get("micMode", ""))
+        key = str(data.get("pttKey", ""))[:40]
+        device = str(data.get("micDevice", ""))[:200]
+        if mode not in ("open", "push"):
+            self.send_json({"error": "micMode must be open or push"}, 400)
+            return
+        if key and not re.fullmatch(r"[A-Za-z0-9_\-]{1,40}", key):
+            self.send_json({"error": "bad key"}, 400)
+            return
+        if device and not re.fullmatch(r"[A-Za-z0-9_\-]{1,200}", device):
+            self.send_json({"error": "bad device"}, 400)
+            return
+        conn.execute(
+            "UPDATE users SET mic_mode=?, ptt_key=?, mic_device=? WHERE steamid64=?",
+            (mode, key or "KeyV", device, sid),
+        )
+        conn.commit()
+        self.send_json({"ok": True})
 
     def voice_signal(self, conn, sid, data):
         if not rate_ok(sid, "voice-signal", 120, 60):

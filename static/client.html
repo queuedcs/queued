@@ -53,7 +53,13 @@
           <button class="btn btn-sm btn-primary" id="mic-enable">Enable microphone</button>
           <button class="btn btn-sm btn-ghost" id="mic-stop">Stop</button>
         </div>
+        <div class="field" style="margin-top:12px"><label for="mic-device">Microphone</label>
+          <select id="mic-device"><option value="">Default</option></select></div>
         <div class="tiny muted" id="mic-status" style="margin-top:10px">Microphone off.</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center">
+          <button class="btn btn-sm" id="mic-record">Record 3s test</button>
+          <audio id="mic-playback" controls style="display:none;max-width:100%"></audio>
+        </div>
         <div class="seg" id="mic-mode" style="margin-top:14px">
           <button data-mode="open">Open mic</button><button data-mode="push">Push to talk</button>
         </div>

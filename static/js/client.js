@@ -43,6 +43,50 @@
     let meter = null;
     const status = document.getElementById('mic-status');
     const level = document.getElementById('mic-level');
+    const deviceSel = document.getElementById('mic-device');
+    const fillDevices = async function () {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'audioinput'; });
+        const cur = Q.micDevice();
+        deviceSel.innerHTML = '<option value="">Default</option>' + devs.map(function (d) {
+          return '<option value="' + Q.esc(d.deviceId) + '"' + (d.deviceId === cur ? ' selected' : '') + '>' +
+            Q.esc(d.label || 'Microphone') + '</option>';
+        }).join('');
+      } catch (_) {}
+    };
+    deviceSel.addEventListener('change', async function () {
+      Q.setMicDevice(deviceSel.value);
+      if (Q.micStream) {
+        if (meter) { meter.stop(); meter = null; }
+        const ok = await Q.ensureMic();
+        if (ok) meter = Q.micLevel(level);
+        status.textContent = ok ? 'Microphone switched.' : 'Could not open that microphone.';
+        await fillDevices();
+      }
+    });
+    document.getElementById('mic-record').addEventListener('click', async function () {
+      if (!Q.micStream) {
+        const ok = await Q.ensureMic();
+        if (!ok) { status.textContent = 'Microphone permission was not granted.'; return; }
+      }
+      if (!window.MediaRecorder) { status.textContent = 'Recording is not supported in this browser.'; return; }
+      const chunks = [];
+      const rec = new MediaRecorder(Q.micStream);
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = function () {
+        const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || 'audio/webm' });
+        const au = document.getElementById('mic-playback');
+        au.src = URL.createObjectURL(blob);
+        au.style.display = 'block';
+        au.play().catch(function () {});
+        status.textContent = 'Recorded. Press play to hear it.';
+      };
+      rec.start();
+      status.textContent = 'Recording 3 seconds…';
+      setTimeout(function () { try { rec.stop(); } catch (_) {} }, 3000);
+    });
+    fillDevices();
     const modeBox = document.getElementById('mic-mode');
     const keyBtn = document.getElementById('ptt-key');
     const paintVoice = function () {
@@ -81,6 +125,7 @@
       if (!ok) { status.textContent = 'Microphone permission was not granted.'; return; }
       status.textContent = 'Microphone connected. Speak to see the level.';
       if (!meter) meter = Q.micLevel(level);
+      await fillDevices();
     });
     document.getElementById('mic-stop').addEventListener('click', function () {
       if (meter) { meter.stop(); meter = null; }

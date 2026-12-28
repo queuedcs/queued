@@ -24,14 +24,29 @@
       el.classList.toggle('on', open || Q.ptt.active);
     });
   };
+  Q.micDevice = function () { try { return localStorage.getItem('q-mic-device') || ''; } catch (_) { return ''; } };
+  Q.saveVoiceSettings = function () {
+    const u = Q.session && Q.session.user;
+    if (!u) return;
+    Q.post('/api/voice/settings', {
+      micMode: Q.micMode(), pttKey: Q.pttKey(), micDevice: Q.micDevice(),
+    }).catch(function () {});
+  };
   Q.setMicMode = function (mode) {
     try { localStorage.setItem('q-mic-mode', mode === 'push' ? 'push' : 'open'); } catch (_) {}
     Q.ptt.active = false;
     Q.applyMicMode();
+    Q.saveVoiceSettings();
   };
   Q.setPttKey = function (code) {
     try { localStorage.setItem('q-ptt-key', code); } catch (_) {}
     Q.applyMicMode();
+    Q.saveVoiceSettings();
+  };
+  Q.setMicDevice = function (id) {
+    try { localStorage.setItem('q-mic-device', id || ''); } catch (_) {}
+    if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
+    Q.saveVoiceSettings();
   };
   Q.installPTT = function () {
     if (Q.ptt.installed) return;
@@ -75,14 +90,35 @@
   Q.ensureMic = async function () {
     if (Q.micStream) return true;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    const dev = Q.micDevice();
     try {
-      Q.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      Q.micStream = await navigator.mediaDevices.getUserMedia(dev ? { audio: { deviceId: { exact: dev } } } : { audio: true });
       Q.applyMicMode();
       return true;
     } catch (e) {
+      if (dev) {
+        try {
+          localStorage.removeItem('q-mic-device');
+          Q.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          Q.applyMicMode();
+          return true;
+        } catch (_) {}
+      }
       return false;
     }
   };
+
+  if (Q.ready && Q.ready.then) Q.ready.then(function () {
+    const u = Q.session && Q.session.user;
+    if (u) {
+      try {
+        if (u.micMode) localStorage.setItem('q-mic-mode', u.micMode);
+        if (u.pttKey) localStorage.setItem('q-ptt-key', u.pttKey);
+        if (typeof u.micDevice === 'string' && u.micDevice) localStorage.setItem('q-mic-device', u.micDevice);
+      } catch (_) {}
+    }
+    Q.applyMicMode();
+  });
 
   Q.micPrompt = function (done) {
     if (Q.micStream) { done(true); return; }
