@@ -4,6 +4,12 @@
 
   async function init() {
     await Q.ready;
+    const inClient = !!window.queuedClient || new URLSearchParams(location.search).get('app') === '1';
+    if (inClient) {
+      document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
+      const st = document.getElementById('client-state');
+      if (st) st.textContent = 'You are running the Queued client.';
+    }
     const themeButtons = function () {
       const cur = document.documentElement.getAttribute('data-theme');
       document.querySelectorAll('[data-theme-pick]').forEach(function (b) {
@@ -123,6 +129,8 @@
       const ok = await Q.ensureMic();
       if (!ok) { status.textContent = 'Microphone permission was not granted.'; return; }
       status.textContent = 'Microphone connected. Speak to see the level.';
+      if (meter) { meter.stop(); meter = null; }
+      await Q.askMicDevice();
       if (!meter) meter = Q.micLevel(level);
       await fillDevices();
     });

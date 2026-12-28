@@ -457,6 +457,15 @@
         '<div class="frame-pick" id="frame-pick">' + framePicker + '</div>' +
         '<input type="hidden" name="frame" value="' + Q.esc(p.frame) + '"></div>' +
       '</div>' +
+      '<div class="panel-head" style="margin-top:4px"><h3 style="font-size:16px">Voice</h3><span class="tiny muted">Web &amp; client</span></div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label for="voice-mode">Mic mode</label><select id="voice-mode">' +
+          '<option value="open">Open mic</option><option value="push">Push to talk</option></select></div>' +
+        '<div class="field"><label>Push-to-talk key</label>' +
+          '<button type="button" class="btn btn-sm" id="voice-ptt">' + Q.esc(Q.keyLabel(Q.pttKey())) + '</button></div>' +
+        '<div class="field"><label for="voice-device">Microphone</label>' +
+          '<select id="voice-device"><option value="">Default</option></select></div>' +
+      '</div>' +
       (founder
         ? '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
           '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
@@ -475,6 +484,34 @@
       '<button class="btn btn-primary" type="submit">Save profile</button>' +
       '</form>';
     const modal = Q.openModal('Customize profile', html);
+    const vmode = modal.el.querySelector('#voice-mode');
+    if (vmode) vmode.value = Q.micMode();
+    const vdev = modal.el.querySelector('#voice-device');
+    if (vdev && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      navigator.mediaDevices.enumerateDevices().then(function (devs) {
+        const mics = devs.filter(function (d) { return d.kind === 'audioinput'; });
+        vdev.innerHTML = '<option value="">Default</option>' + mics.map(function (d) {
+          return '<option value="' + Q.esc(d.deviceId) + '"' + (d.deviceId === Q.micDevice() ? ' selected' : '') + '>' +
+            Q.esc(d.label || 'Microphone') + '</option>';
+        }).join('');
+      }).catch(function () {});
+    }
+    const vptt = modal.el.querySelector('#voice-ptt');
+    if (vptt) vptt.addEventListener('click', function () {
+      Q.ptt.capture = true;
+      vptt.textContent = 'Press a key…';
+      const done = function (code) {
+        Q.ptt.capture = false;
+        vptt.dataset.code = code;
+        vptt.textContent = Q.keyLabel(code);
+        document.removeEventListener('keydown', onKey, true);
+        document.removeEventListener('mousedown', onMouse, true);
+      };
+      const onKey = function (e) { e.preventDefault(); done(e.code); };
+      const onMouse = function (e) { e.preventDefault(); e.stopPropagation(); done('Mouse' + (e.button + 1)); };
+      document.addEventListener('keydown', onKey, true);
+      document.addEventListener('mousedown', onMouse, true);
+    });
     modal.el.querySelectorAll('#frame-pick [data-frame]').forEach(function (b) {
       b.addEventListener('click', function () {
         modal.el.querySelectorAll('#frame-pick [data-frame]').forEach(function (x) {
@@ -538,6 +575,9 @@
       try {
         const d = await Q.post('/api/profile', payload);
         if (d.user && d.user.theme) Q.applyTheme(d.user.theme);
+        if (vmode) Q.setMicMode(vmode.value);
+        if (vptt) Q.setPttKey(vptt.dataset.code || Q.pttKey());
+        if (vdev) Q.setMicDevice(vdev.value);
         modal.close();
         Q.toast('Profile saved');
         if (payload.vanity) history.replaceState(null, '', '/u/' + encodeURIComponent(payload.vanity));

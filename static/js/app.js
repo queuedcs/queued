@@ -176,7 +176,9 @@
     const upgrade = user && user.hasPlus
       ? '<span class="pill" title="Queued Plus is active on this account">◆ Upgraded</span>'
       : '<a class="btn btn-sm btn-upgrade" href="/upgrade">Upgrade</a>';
-    const navExtra = upgrade + '<a class="btn btn-sm btn-ghost" href="/assets/downloads/Queued-Client-win.zip" download title="Download the Queued client" aria-label="Download the Queued client">⤓</a>';
+    const inClient = !!window.queuedClient || new URLSearchParams(location.search).get('app') === '1';
+    const navExtra = upgrade + (inClient ? '' :
+      '<a class="btn btn-sm btn-ghost" href="/assets/downloads/Queued-Client-win.zip" download title="Download the Queued client" aria-label="Download the Queued client">⤓</a>');
     const account = user
       ? '<div class="account-menu">' +
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +
@@ -268,13 +270,13 @@
       });
     }
 
-    Q.openModal = function (title, contentHtml) {
+    Q.openModal = function (title, contentHtml, onClose) {
       const bd = document.createElement('div');
       bd.className = 'modal-backdrop';
       bd.innerHTML = '<div class="modal"><div class="modal-head"><h3>' + Q.esc(title) +
         '</h3><button class="icon-btn" aria-label="Close">✕</button></div><div class="modal-body">' + contentHtml + '</div></div>';
       document.body.appendChild(bd);
-      const close = function () { bd.remove(); };
+      const close = function () { if (onClose) onClose(); bd.remove(); };
       bd.querySelector('.icon-btn').addEventListener('click', close);
       bd.addEventListener('click', function (e) { if (e.target === bd) close(); });
       return { el: bd, close: close };

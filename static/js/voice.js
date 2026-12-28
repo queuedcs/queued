@@ -131,10 +131,41 @@
     m.el.querySelector('#mic-yes').addEventListener('click', async function () {
       const ok = await Q.ensureMic();
       m.close();
-      Q.toast(ok ? 'Microphone connected' : 'Microphone permission was not granted', !ok);
-      done(ok);
+      if (!ok) { Q.toast('Microphone permission was not granted', true); done(false); return; }
+      Q.toast('Microphone connected');
+      Q.askMicDevice(function () { done(true); });
     });
     m.el.querySelector('#mic-no').addEventListener('click', function () { m.close(); done(false); });
+  };
+
+  Q.askMicDevice = function (done) {
+    const finish = (function () {
+      let settled = false;
+      return function (id) { if (settled) return; settled = true; if (done) done(id); };
+    })();
+    if (Q.micDevice() || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { finish(null); return; }
+    navigator.mediaDevices.enumerateDevices().then(function (devs) {
+      const mics = devs.filter(function (d) { return d.kind === 'audioinput'; });
+      if (mics.length <= 1) { finish(null); return; }
+      const modal = Q.openModal('Choose your microphone',
+        '<p class="tiny muted">Pick the mic Queued should use. You can change it later in profile customization.</p>' +
+        '<div class="field"><label for="pick-mic">Microphone</label><select id="pick-mic">' +
+        mics.map(function (d, i) {
+          return '<option value="' + Q.esc(d.deviceId) + '">' + Q.esc(d.label || ('Microphone ' + (i + 1))) + '</option>';
+        }).join('') + '</select></div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="pick-mic-save">Use this microphone</button>' +
+        '<button class="btn btn-ghost" id="pick-mic-skip">Skip</button></div>',
+        function () { finish(null); });
+      modal.el.querySelector('#pick-mic-skip').addEventListener('click', function () { finish(null); modal.close(); });
+      modal.el.querySelector('#pick-mic-save').addEventListener('click', async function () {
+        const id = modal.el.querySelector('#pick-mic').value;
+        Q.setMicDevice(id);
+        if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
+        await Q.ensureMic();
+        finish(id);
+        modal.close();
+      });
+    }).catch(function () { finish(null); });
   };
 
   Q.voice = { pc: null, peer: null, since: 0, poll: null, pending: [] };

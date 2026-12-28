@@ -487,6 +487,15 @@ Final suites: `check.py`, `smoke.py`, `tests/test_separation.py`, `tests/test_fo
 
 Final suites: `check.py`, `smoke.py`, separation, founder, Stripe and device-login tests all pass.
 
+## Round 40: client-only polish
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | No download button inside the client | Done | Header download icon is omitted when `window.queuedClient` exists; the client page hides every `.download-only` control. Browser test in app-window mode: `downloadHidden: True` |
+| 2 | Ask which microphone to use | Done | After mic permission, if no device is saved and more than one input exists, a chooser modal appears; the pick is saved to the account and reopened |
+| 3 | Voice settings in profile customization for web and client | Done | Customize now has mic mode, push-to-talk key capture and microphone picker; saves through the account voice settings. Duo test: `voice: True` in the customize modal |
+| 4 | Verify | Done | `CLIENT UI TEST`, duo UI test, `check.py` and `smoke.py` all pass |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
