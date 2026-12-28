@@ -153,7 +153,7 @@
       ['/lobby', 'Play'],
       ['/leaderboard', 'Rankings'],
       ['/compare', 'Compare'],
-      ['/friends', 'Friends' + (pendingTotal ? ' (' + pendingTotal + ')' : '')],
+      ['/friends', 'Friends'],
       ['/forum', 'Forum'],
       ['/support', 'Support'],
       ['/shop', 'Shop'],

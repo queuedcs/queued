@@ -12,7 +12,19 @@
     $('my-code').textContent = data.inviteCode || 'None';
 
     const list = $('friend-list');
-    list.innerHTML = data.accepted.length ? data.accepted.map(function (f) {
+    const search = (($('friend-search') || {}).value || '').trim().toLowerCase();
+    const sorted = data.accepted.slice().sort(function (a, b) {
+      const ao = a.state !== 'Offline' ? 1 : 0;
+      const bo = b.state !== 'Offline' ? 1 : 0;
+      return (bo - ao) || ((b.elo || 0) - (a.elo || 0)) || Q.nameOf(a).localeCompare(Q.nameOf(b));
+    });
+    const shown = sorted.filter(function (f) {
+      if (!search) return true;
+      return (Q.nameOf(f) || '').toLowerCase().indexOf(search) >= 0 ||
+        (f.rank || '').toLowerCase().indexOf(search) >= 0 ||
+        String(f.steamid64).indexOf(search) >= 0;
+    });
+    list.innerHTML = data.accepted.length ? (shown.length ? shown.map(function (f) {
       const online = f.state !== 'Offline';
       return '<div class="friend-row">' + Q.avatarOf(f, 36) +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong> ' +
@@ -25,7 +37,8 @@
           '<a class="btn btn-sm btn-ghost" href="/u/' + encodeURIComponent(f.vanity || f.steamid64) + '">Profile</a>' +
           '<button class="btn btn-sm btn-ghost" data-remove="' + Q.esc(f.steamid64) + '">Remove</button>' +
         '</div></div>';
-    }).join('') : '<div class="empty"><strong>No friends yet</strong>Share your private invite code or add someone by vanity URL or SteamID64.</div>';
+    }).join('') : '<div class="empty"><strong>No friends match that search</strong>Try a different name, rank or SteamID64.</div>')
+      : '<div class="empty"><strong>No friends yet</strong>Share your private invite code or add someone by vanity URL or SteamID64.</div>';
 
     list.querySelectorAll('[data-chat]').forEach(function (b) {
       b.addEventListener('click', function () { openChat(b.dataset.chat); });
@@ -154,6 +167,7 @@
       } catch (err) { Q.toast(err.message, true); }
     });
     $('copy-code').addEventListener('click', function () { Q.copy(data.inviteCode, 'Invite code copied'); });
+    $('friend-search').addEventListener('input', renderFriends);
     await load();
     setInterval(function () { if (document.visibilityState === 'visible') load(); }, 12000);
   }

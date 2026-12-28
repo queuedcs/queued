@@ -452,6 +452,15 @@ Final suites: `check.py`, `smoke.py`, `tests/test_separation.py`, `tests/test_fo
 
 `THEME UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
 
+## Round 37: clean Friends header and large-list UI
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Remove the number next to Friends in the header | Done | Nav now renders just "Friends". Pending counts stay in the account menu. |
+| 2 | Make the Friends tab good for a big list | Done | Added search, online-first then ELO sorting, and scrollable friend/request panels. Tested with 30 friends: all rendered, list scrolls, highest online friend sorts first, search narrowed to 1, clearing restored 30, no overflow. |
+
+`FRIENDS UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
