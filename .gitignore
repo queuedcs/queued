@@ -2,6 +2,7 @@ data/
 owner/secrets.json
 owner/queued.env
 owner/cosmetic_links.json
+owner/cosmetic_prices.json
 __pycache__/
 *.pyc
 desktop/electron/node_modules/

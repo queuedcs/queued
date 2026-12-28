@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from badges import BADGES, compute_badges, paid_months_of, subscription_tier
-from config import CFG, MAP_POOL, MODES, PLAY_REGIONS, REGIONS, backdrops, cosmetic_links, rank_for, rank_rewards, season_info
+from config import CFG, MAP_POOL, MODES, PLAY_REGIONS, REGIONS, backdrops, cosmetic_links, cosmetic_prices, rank_for, rank_rewards, season_info
 from db import DATA, connect, init_db, now, rowdict
 from steam_auth import (
     cookie_header,
@@ -69,6 +69,9 @@ def rate_ok(sid: str, action: str, limit: int, window: int) -> bool:
     """Simple in-memory sliding window per account and action."""
     t = now()
     with RATE_LOCK:
+        if len(RATE) > 5000:
+            for k in [k for k, v in RATE.items() if not v or max(v) < t - 3600]:
+                RATE.pop(k, None)
         arr = [x for x in RATE.get((sid, action), []) if x > t - window]
         if len(arr) >= limit:
             return False
@@ -201,7 +204,7 @@ def get_settings(conn) -> dict:
     return {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
 
 
-def public_config(conn) -> dict:
+def public_config(conn, private: bool = False) -> dict:
     s = get_settings(conn)
     total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     finished = conn.execute("SELECT COUNT(*) FROM matches WHERE state='finished'").fetchone()[0]
@@ -218,7 +221,6 @@ def public_config(conn) -> dict:
         "announcement": s.get("announcement", ""),
         "serverAddr": s.get("server_addr", ""),
         "matchmakingOpen": s.get("matchmaking_open", "0") == "1",
-        "creator": CFG.get("CREATOR_STEAMID64", ""),
         "rewards": rank_rewards(),
         "rewardSlots": 10,
         "counts": {
@@ -229,11 +231,11 @@ def public_config(conn) -> dict:
         },
         "backdrops": backdrops(),
         "season": season_info(),
-        "duoPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_DUO", ""),
-        "plusPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", ""),
+        "duoPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_DUO", "") if private else "",
+        "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if private else "",
         "plusCheckout": bool(CFG.get("STRIPE_SECRET_KEY") and CFG.get("STRIPE_PRICE_PLUS")),
         "discordConfigured": bool(CFG.get("DISCORD_CLIENT_ID") and CFG.get("DISCORD_CLIENT_SECRET")),
-        "cosmeticsPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", ""),
+        "cosmeticsPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if private else "",
         "csstRipBase": "https://csst.at/profile/",
         "csstApiConfigured": bool(CFG.get("CSST_API_KEY", "")),
         "steamApiConfigured": bool(CFG.get("STEAM_API_KEY", "")),
@@ -607,6 +609,16 @@ def resolve_user(conn, ident: str) -> str | None:
     return None
 
 
+def resolve_invite_code(conn, code: str) -> str | None:
+    code = (code or "").strip()
+    if not code:
+        return None
+    row = conn.execute(
+        "SELECT steamid64 FROM users WHERE upper(invite_code)=upper(?)", (code,)
+    ).fetchone()
+    return row["steamid64"] if row else None
+
+
 def presence_of(conn, sid: str) -> dict:
     """Real activity state derived from lobbies, scheduled matches and last_seen_at."""
     lob = conn.execute(
@@ -712,7 +724,7 @@ class Handler(BaseHTTPRequestHandler):
             "https://avatars.fastly.steamstatic.com https://community.cloudflare.steamstatic.com "
             "https://community.akamai.steamstatic.com https://community.steamstatic.com https://csst.at data: blob:; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; "
+            "font-src 'self' https://fonts.gstatic.com; media-src 'self' data: blob:; "
             "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
         )
         for k, v in (extra_headers or {}).items():
@@ -829,7 +841,7 @@ class Handler(BaseHTTPRequestHandler):
             '<div class="field"><label for="key">Access key</label>'
             '<input id="key" name="key" type="password" autocomplete="off" placeholder="Paste your access key"></div>'
             '<button class="btn btn-primary" type="submit">Enter</button></form>'
-            '</div></main></div></body></html>'
+            '</div></main></div><script src="/js/gate.js"></script></body></html>'
         )
         self.send_bytes(html.encode("utf-8"), status, "text/html; charset=utf-8")
 
@@ -856,6 +868,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def client_auth(self, q: dict):
         token = (q.get("token") or [""])[0]
+        # Only the desktop client (which holds this marker cookie) may hand off.
+        if "q_client=1" not in self.headers.get("Cookie", ""):
+            self.send_gate(403)
+            return
         row = None
         if token:
             with connect() as conn:
@@ -879,6 +895,10 @@ class Handler(BaseHTTPRequestHandler):
         next_path = (q.get("next") or ["/"])[0]
         if not next_path.startswith("/") or next_path.startswith("//"):
             next_path = "/"
+        ip = self.client_address[0] if self.client_address else "?"
+        if given and not rate_ok("ip:" + ip, "enter", 15, 600):
+            self.send_gate(429, False, next_path)
+            return
         if given and secrets.compare_digest(given, key):
             self.send_redirect(next_path, {
                 "Set-Cookie": named_cookie(ACCESS_COOKIE, hash_token(key), 30 * 86400, SECURE_COOKIE)
@@ -925,7 +945,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_get(self, path: str, q: dict):
         with connect() as conn:
             sid, _ = self.current_user(conn)
-            cfg = public_config(conn)
+            cfg = public_config(conn, bool(sid))
             if path == "/api/me":
                 self.send_json({
                     "user": user_public(conn, sid, private=True) if sid else None,
@@ -948,10 +968,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "Too many checks. Try again later."}, 429)
                     return
                 code = (q.get("code") or [""])[0].strip()
-                row = conn.execute(
-                    "SELECT steamid64 FROM users WHERE upper(invite_code)=upper(?)", (code,)
-                ).fetchone() if code else None
-                inviter = agent_of(conn, row["steamid64"]) if row else None
+                target = resolve_invite_code(conn, code)
+                inviter = agent_of(conn, target) if target else None
                 self.send_json({"valid": bool(inviter), "inviter": inviter})
                 return
             if path == "/api/auth/steam/login":
@@ -1316,6 +1334,8 @@ class Handler(BaseHTTPRequestHandler):
                     # Never hand purchase links to signed-out visitors.
                     "paymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if sid else "",
                     "links": cosmetic_links() if sid else {},
+                    "prices": cosmetic_prices() if sid else {},
+                    "checkoutEnabled": bool(CFG.get("STRIPE_SECRET_KEY")),
                 })
                 return
             if path.startswith("/api/rip/"):
@@ -1768,6 +1788,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.create_plus_checkout(sid)
                 return
+            if path == "/api/checkout/cosmetic":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.create_cosmetic_checkout(conn, sid, data)
+                return
             if path == "/api/backgrounds":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -1907,7 +1933,7 @@ class Handler(BaseHTTPRequestHandler):
             if not row:
                 # Sign-in is open. A code is optional here and can be redeemed
                 # later on the Play page to unlock matchmaking.
-                inviter = resolve_user(conn, inv_code) if inv_code else None
+                inviter = resolve_invite_code(conn, inv_code) if inv_code else None
                 if inviter == steamid:
                     inviter = None
                 qid = conn.execute("SELECT COALESCE(MAX(qid), 0) + 1 FROM users").fetchone()[0]
@@ -2512,23 +2538,67 @@ class Handler(BaseHTTPRequestHandler):
         if not code:
             self.send_json({"error": "Enter an invite code"}, 400)
             return
-        row = conn.execute(
-            "SELECT steamid64 FROM users WHERE upper(invite_code)=upper(?)", (code,)
-        ).fetchone()
-        if not row or row["steamid64"] == sid:
+        target = resolve_invite_code(conn, code)
+        if not target or target == sid:
             self.send_json({"error": "That invite code is not active"}, 400)
             return
         cur = conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (sid,)).fetchone()
         if cur and cur["invited_by"]:
             self.send_json({"error": "You already entered a referral code"}, 409)
             return
-        conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (row["steamid64"], sid))
+        conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (target, sid))
         conn.execute(
             "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-            (sid, "redeem-referral", row["steamid64"], now()),
+            (sid, "redeem-referral", target, now()),
         )
         conn.commit()
         self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})
+
+    def create_cosmetic_checkout(self, conn, sid, data):
+        cid = str(data.get("id", ""))
+        cos = conn.execute("SELECT id FROM cosmetics WHERE id=? AND active=1", (cid,)).fetchone()
+        if not cos:
+            self.send_json({"error": "cosmetic not found"}, 404)
+            return
+        if owns_cosmetic(conn, sid, cid):
+            self.send_json({"error": "you already own that"}, 409)
+            return
+        price = cosmetic_prices().get(cid, "")
+        key = CFG.get("STRIPE_SECRET_KEY", "")
+        if not key or not price:
+            self.send_json({"error": "That item is not on sale yet"}, 503)
+            return
+        product = "cosmetic:" + cid
+        form = urllib.parse.urlencode({
+            "mode": "payment",
+            "line_items[0][price]": price,
+            "line_items[0][quantity]": "1",
+            "client_reference_id": sid,
+            "metadata[steamid64]": sid,
+            "metadata[product]": product,
+            "payment_intent_data[metadata][steamid64]": sid,
+            "payment_intent_data[metadata][product]": product,
+            "success_url": BASE + "/shop?checkout=success",
+            "cancel_url": BASE + "/shop?checkout=cancel",
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.stripe.com/v1/checkout/sessions", data=form,
+            headers={"Authorization": "Bearer " + key,
+                     "Content-Type": "application/x-www-form-urlencoded",
+                     "User-Agent": "Queued/1.0"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                d = json.loads(resp.read(65536).decode("utf-8"))
+        except Exception:
+            self.send_json({"error": "Stripe checkout could not be created"}, 502)
+            return
+        url = str(d.get("url", ""))
+        if not url.startswith("https://"):
+            self.send_json({"error": "Stripe did not return a checkout URL"}, 502)
+            return
+        self.send_json({"url": url})
 
     def create_plus_checkout(self, sid):
         """Stripe-hosted Checkout with the SteamID attached. No card data touches us."""
@@ -2730,6 +2800,14 @@ class Handler(BaseHTTPRequestHandler):
         if not v["yourTurn"]:
             self.send_json({"error": "not your team's veto turn"}, 403)
             return
+        captain = conn.execute(
+            """SELECT mp.steamid64 FROM match_players mp JOIN users u ON u.steamid64=mp.steamid64
+               WHERE mp.match_id=? AND mp.team=? ORDER BY u.elo DESC, mp.steamid64 LIMIT 1""",
+            (mid, mp["team"]),
+        ).fetchone()
+        if captain and captain["steamid64"] != sid:
+            self.send_json({"error": "only the team captain can ban"}, 403)
+            return
         map_name = str(data.get("map", ""))
         if map_name not in v["remaining"]:
             self.send_json({"error": "map is not available"}, 400)
@@ -2757,6 +2835,9 @@ class Handler(BaseHTTPRequestHandler):
         row = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
         if not row:
             self.send_json({"error": "match not found"}, 404)
+            return
+        if row["state"] != "active":
+            self.send_json({"error": "match is not in play"}, 409)
             return
         mp = conn.execute(
             "SELECT * FROM match_players WHERE match_id=? AND steamid64=?", (mid, sid)
@@ -2923,6 +3004,7 @@ def housekeeping():
                 conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
                 conn.execute("DELETE FROM voice_signals WHERE created_at < ?", (now() - 120,))
                 conn.execute("DELETE FROM openid_nonces WHERE created_at < ?", (now() - 900,))
+                conn.execute("DELETE FROM client_logins WHERE expires_at < ?", (now() - 3600,))
                 conn.commit()
         except Exception:
             pass

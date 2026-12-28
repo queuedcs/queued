@@ -201,6 +201,21 @@ DEFAULT_BACKDROPS = [
 ]
 
 
+def cosmetic_prices() -> dict:
+    """Stripe price IDs per cosmetic, from owner/cosmetic_prices.json."""
+    import json
+    p = OWNER / "cosmetic_prices.json"
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): str(v) for k, v in data.items() if str(v).startswith("price_")}
+
+
 def cosmetic_links() -> dict:
     """Optional per-cosmetic Stripe Payment Links from owner/cosmetic_links.json."""
     import json

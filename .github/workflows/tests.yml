@@ -18,3 +18,21 @@ jobs:
       - run: python3 tests/test_separation.py
       - run: python3 tests/test_founders.py
       - run: python3 tests/test_stripe.py
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python3 app.py &
+          echo $! > /tmp/queued.pid
+          trap "kill $(cat /tmp/queued.pid) 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8798/api/config >/dev/null && break
+            sleep 1
+          done
+          python3 tools/smoke.py

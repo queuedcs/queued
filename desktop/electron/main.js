@@ -4,7 +4,11 @@ const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('elec
 const APP_URL = 'https://www.queuedcs.com';
 app.userAgentFallback = app.userAgentFallback + ' QueuedClient/1.0';
 const SITE_ORIGINS = ['https://queuedcs.com', 'https://www.queuedcs.com'];
-const NAV_HOSTS = ['queuedcs.com', 'steamcommunity.com', 'checkout.stripe.com', 'buy.stripe.com', 'discord.com', 'discordapp.com'];
+const NAV_HOSTS = [
+  'queuedcs.com', 'steamcommunity.com', 'steampowered.com', 'checkout.stripe.com',
+  'buy.stripe.com', 'discord.com', 'discordapp.com', 'accounts.google.com',
+  'login.microsoftonline.com', 'login.live.com',
+];
 let win = null;
 
 function originOf(wc) {
@@ -90,7 +94,7 @@ if (!app.requestSingleInstanceLock()) {
       if (url.startsWith('https://')) shell.openExternal(url);
       return { action: 'deny' };
     });
-    win.webContents.on('will-navigate', (e, url) => {
+    const checkNav = (e, url) => {
       let host = '';
       try { host = new URL(url).hostname; } catch (_) { e.preventDefault(); return; }
       const allowed = NAV_HOSTS.some(h => host === h || host.endsWith('.' + h));
@@ -98,7 +102,9 @@ if (!app.requestSingleInstanceLock()) {
         e.preventDefault();
         if (url.startsWith('https://')) shell.openExternal(url);
       }
-    });
+    };
+    win.webContents.on('will-navigate', checkNav);
+    win.webContents.on('will-redirect', checkNav);
   });
 
   // Closing the window quits completely. There is deliberately no tray,

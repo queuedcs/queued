@@ -191,7 +191,17 @@
     pc.onconnectionstatechange = function () {
       const el = document.getElementById('voice-status');
       if (el) el.textContent = 'Voice: ' + pc.connectionState;
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') Q.stopVoice();
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        Q.stopVoice();
+      } else if (pc.connectionState === 'disconnected') {
+        if (Q.voice.discTimer) clearTimeout(Q.voice.discTimer);
+        Q.voice.discTimer = setTimeout(function () {
+          if (Q.voice.pc === pc && pc.connectionState === 'disconnected') Q.stopVoice();
+        }, 8000);
+      } else if (Q.voice.discTimer) {
+        clearTimeout(Q.voice.discTimer);
+        Q.voice.discTimer = null;
+      }
     };
     Q.voice.pc = pc;
     Q.voice.peer = peerSid;
@@ -247,6 +257,8 @@
   Q.stopVoice = function () {
     if (Q.voice.poll) clearInterval(Q.voice.poll);
     Q.voice.poll = null;
+    if (Q.voice.discTimer) clearTimeout(Q.voice.discTimer);
+    Q.voice.discTimer = null;
     if (Q.voice.pc) { try { Q.voice.pc.close(); } catch (_) {} }
     Q.voice.pc = null;
     Q.voice.peer = null;

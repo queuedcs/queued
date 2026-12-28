@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const Q = window.Q;
-  let all = [], owned = [], links = {}, user = null, filter = 'all';
+  let all = [], owned = [], links = {}, prices = {}, checkoutEnabled = false, user = null, filter = 'all';
 
   function preview(c) {
     if (c.kind === 'background') return '<div class="cos-preview ' + Q.esc(c.css_value) + '" style="width:100%"></div>';
@@ -17,6 +17,7 @@
     const have = owned.indexOf(c.id) >= 0;
     const equipped = user && user[c.kind] === c.id;
     const link = links[c.id] || '';
+    const priceId = prices[c.id] || '';
     const price = money(c.price_cents);
     let action;
     if (!user) {
@@ -26,6 +27,8 @@
       action = equipped
         ? '<button class="btn btn-sm btn-ghost" disabled>Equipped</button>'
         : '<button class="btn btn-sm btn-primary" data-equip="' + Q.esc(c.id) + '">Equip</button>';
+    } else if (c.tier === 'paid' && priceId && checkoutEnabled) {
+      action = '<button class="btn btn-sm" data-buy="' + Q.esc(c.id) + '">Buy' + (price ? ' · ' + price : '') + '</button>';
     } else if (c.tier === 'paid' && link) {
       action = '<a class="btn btn-sm" href="' + Q.esc(link) + '" rel="noopener noreferrer">Unlock' + (price ? ' · ' + price : '') + '</a>';
     } else if (c.tier === 'paid') {
@@ -42,9 +45,27 @@
 
   function render() {
     const box = document.getElementById('cosmetics');
-    const items = all.filter(function (c) { return c.tier !== 'creator' && (filter === 'all' || c.kind === filter); });
+    const order = { frame: 0, background: 1, badge: 2 };
+    const items = all.filter(function (c) { return c.tier !== 'creator' && (filter === 'all' || c.kind === filter); })
+      .sort(function (a, b) {
+        return ((order[a.kind] ?? 9) - (order[b.kind] ?? 9)) ||
+          ((b.price_cents || 0) - (a.price_cents || 0)) ||
+          ((a.sort_order || 0) - (b.sort_order || 0));
+      });
     box.innerHTML = items.length ? items.map(card).join('')
       : '<div class="empty"><strong>Nothing here yet</strong>No cosmetics in this category.</div>';
+    box.querySelectorAll('[data-buy]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        b.disabled = true;
+        try {
+          const d = await Q.post('/api/checkout/cosmetic', { id: b.dataset.buy });
+          location.href = d.url;
+        } catch (e) {
+          Q.toast(e.message, true);
+          b.disabled = false;
+        }
+      });
+    });
     box.querySelectorAll('[data-equip]').forEach(function (b) {
       b.addEventListener('click', async function () {
         try {
@@ -65,6 +86,8 @@
     all = d.cosmetics || [];
     owned = d.owned || [];
     links = d.links || {};
+    prices = d.prices || {};
+    checkoutEnabled = !!d.checkoutEnabled;
     user = Q.session.user;
     document.querySelectorAll('#shop-filter button').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -76,9 +99,12 @@
     if (!user) {
       document.getElementById('shop-notice').innerHTML =
         '<div class="notice">You can browse everything. <a href="/signin?next=%2Fshop">Sign in with Steam</a> to buy or equip.</div>';
-    } else if (!Object.keys(links).length) {
+    } else if (!checkoutEnabled && !Object.keys(links).length) {
       document.getElementById('shop-notice').innerHTML =
-        '<div class="notice">Cosmetics are previews for now. Per-item Stripe links are added by the owner before anything can be bought.</div>';
+        '<div class="notice">Cosmetics are previews for now. Stripe checkout is not configured yet.</div>';
+    } else if (new URLSearchParams(location.search).get('checkout') === 'success') {
+      document.getElementById('shop-notice').innerHTML =
+        '<div class="notice">Stripe is confirming your purchase. Your item appears after the webhook arrives.</div>';
     }
     render();
   }

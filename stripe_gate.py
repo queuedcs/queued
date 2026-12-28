@@ -176,6 +176,14 @@ def handle_event(event: dict) -> tuple[str, int]:
 
         if etype in ("checkout.session.completed", "invoice.paid", "payment_intent.succeeded"):
             product = str(metadata.get("product", ""))
+            currency = str(data.get("currency", "")).lower()
+            if product and currency and currency != "usd":
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("stripe", "currency-ignored", currency + " " + event_id, now()),
+                )
+                conn.commit()
+                return "currency ignored", 200
             steamid = custom
             if not steamid and customer_id:
                 row = conn.execute(

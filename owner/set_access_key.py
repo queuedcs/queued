@@ -29,5 +29,5 @@ os.chmod(ENV, stat.S_IRUSR | stat.S_IWUSR)
 
 print("Saved to", ENV)
 print("Private access link (share only with people you trust):")
-print("  /enter?key=" + key)
+print("  /enter#" + key)
 print("Restart queued.service to apply.")

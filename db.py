@@ -348,19 +348,19 @@ DEFAULT_COSMETICS = [
     ("badge-first", "First Blood", "badge", "free", 0, "Played your first Queued match", "badge-first", 21),
     ("badge-veteran", "Veteran", "badge", "free", 0, "25+ platform matches", "badge-veteran", 22),
     ("badge-solo", "Lone Wolf", "badge", "free", 0, "10 solo queue matches", "badge-solo", 23),
-    ("bg-pulse", "Pulse Grid", "background", "paid", 199, "Animated blue pulse banner", "bg-pulse", 30),
-    ("frame-aurora", "Aurora Edge", "frame", "paid", 399, "Animated ice-light avatar frame", "frame-aurora", 31),
-    ("badge-founder", "Founder", "badge", "paid", 499, "Early Queued supporter badge", "badge-founder", 32),
-    ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 299, "Pulsing blue light frame", "frame-lumen-blue", 33),
-    ("frame-lumen-ice", "Lumen Ice", "frame", "paid", 299, "Cool ice-white glow frame", "frame-lumen-ice", 34),
-    ("frame-lumen-gold", "Lumen Gold", "frame", "paid", 399, "Warm gold glow frame", "frame-lumen-gold", 35),
-    ("frame-lumen-steel", "Lumen Steel", "frame", "paid", 299, "Clean steel glow frame", "frame-lumen-steel", 36),
+    ("bg-pulse", "Pulse Grid", "background", "paid", 99, "Animated blue pulse banner", "bg-pulse", 30),
+    ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Animated ice-light avatar frame", "frame-aurora", 31),
+    ("badge-founder", "Founder", "badge", "paid", 199, "Early Queued supporter badge", "badge-founder", 32),
+    ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Pulsing blue light frame", "frame-lumen-blue", 33),
+    ("frame-lumen-ice", "Lumen Ice", "frame", "paid", 199, "Cool ice-white glow frame", "frame-lumen-ice", 34),
+    ("frame-lumen-gold", "Lumen Gold", "frame", "paid", 299, "Warm gold glow frame", "frame-lumen-gold", 35),
+    ("frame-lumen-steel", "Lumen Steel", "frame", "paid", 99, "Clean steel glow frame", "frame-lumen-steel", 36),
     ("frame-creator-smoke", "Creator Smoke", "frame", "creator", 0, "Creator-only drifting smoke overlay", "frame-creator-smoke", 37),
     ("frame-lumen-red", "Lumen Red", "frame", "paid", 199, "Pulsing red light frame", "frame-lumen-red", 38),
     ("frame-lumen-purple", "Lumen Violet", "frame", "paid", 199, "Pulsing violet light frame", "frame-lumen-purple", 39),
-    ("frame-lumen-green", "Lumen Green", "frame", "paid", 199, "Pulsing green light frame", "frame-lumen-green", 40),
-    ("frame-lumen-amber", "Lumen Amber", "frame", "paid", 199, "Pulsing amber light frame", "frame-lumen-amber", 41),
-    ("frame-mono", "Monochrome", "frame", "paid", 399, "Sharp black-and-white edge", "frame-mono", 42),
+    ("frame-lumen-green", "Lumen Green", "frame", "paid", 99, "Pulsing green light frame", "frame-lumen-green", 40),
+    ("frame-lumen-amber", "Lumen Amber", "frame", "paid", 99, "Pulsing amber light frame", "frame-lumen-amber", 41),
+    ("frame-mono", "Monochrome", "frame", "paid", 299, "Sharp black-and-white edge", "frame-mono", 42),
 ]
 
 
@@ -436,9 +436,13 @@ def init_db() -> None:
                 row,
             )
         conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Shifting holographic edge' WHERE id='frame-corner' AND name='Corner Brackets'")
-        conn.execute("UPDATE cosmetics SET price_cents=199 WHERE id='bg-pulse' AND price_cents=0")
-        conn.execute("UPDATE cosmetics SET price_cents=399 WHERE id='frame-aurora' AND price_cents=0")
-        conn.execute("UPDATE cosmetics SET price_cents=499 WHERE id='badge-founder' AND price_cents=0")
+        for cid, cents in {
+            "bg-pulse": 99, "frame-aurora": 299, "badge-founder": 199,
+            "frame-lumen-blue": 199, "frame-lumen-ice": 199, "frame-lumen-gold": 299,
+            "frame-lumen-steel": 99, "frame-lumen-red": 199, "frame-lumen-purple": 199,
+            "frame-lumen-green": 99, "frame-lumen-amber": 99, "frame-mono": 299,
+        }.items():
+            conn.execute("UPDATE cosmetics SET price_cents=? WHERE id=?", (cents, cid))
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('announcement', '')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('server_addr', '')")

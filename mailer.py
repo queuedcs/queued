@@ -18,6 +18,7 @@ def send_mail(subject: str, body: str, to: str = "") -> bool:
     recipient = to or CFG.get("SUPPORT_EMAIL", "") or user
     if not user or not password or not recipient:
         return False
+    subject = " ".join(str(subject).split())[:160]
     msg = EmailMessage()
     msg["From"] = user
     msg["To"] = recipient

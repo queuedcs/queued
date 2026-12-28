@@ -109,6 +109,8 @@
       if (left <= 0) {
         clearInterval(state.acceptTimer);
         state.acceptTimer = null;
+        const acc = document.getElementById('accept-btn');
+        if (acc) acc.disabled = true;
         stopAlert();
       }
     }, 1000);
@@ -364,6 +366,13 @@
   function initControls() {
     document.querySelectorAll('#region-seg button').forEach(function (b) {
       b.addEventListener('click', async function () {
+        if (state.lobby && state.lobby.state === 'finding') {
+          Q.toast('Leave the search to change region', true);
+          document.querySelectorAll('#region-seg button').forEach(function (x) {
+            x.classList.toggle('active', x.dataset.v === state.region);
+          });
+          return;
+        }
         state.region = b.dataset.v;
         document.querySelectorAll('#region-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
         if (state.lobby) {

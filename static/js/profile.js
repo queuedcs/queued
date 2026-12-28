@@ -414,6 +414,7 @@
         '<span class="avatar-box ' + Q.esc(c.css_value) + '">' + avatarInner + '</span>' +
         '<span class="frame-opt-name">' + Q.esc(c.name) + '</span></button>';
     }).join('');
+    const curTheme = (Q.session.user && Q.session.user.theme) || p.theme;
     const html =
       '<form id="custom-form">' +
       '<div class="form-row">' +
@@ -431,9 +432,9 @@
         '<input name="accent" type="text" maxlength="7" value="' + Q.esc(p.accent || '#7fb6f0') + '"></div>' +
       '<div class="field"><label>Region</label><select name="region"><option value="NA"' + (p.region === 'NA' ? ' selected' : '') + '>NA</option><option value="EU"' + (p.region === 'EU' ? ' selected' : '') + '>EU</option></select></div>' +
       '<div class="field"><label>Theme</label><select name="theme">' +
-        '<option value="dark"' + (p.theme !== 'light' && p.theme !== 'black' ? ' selected' : '') + '>Main</option>' +
-        '<option value="light"' + (p.theme === 'light' ? ' selected' : '') + '>Light</option>' +
-        '<option value="black"' + (p.theme === 'black' ? ' selected' : '') + '>Dark</option>' +
+        '<option value="dark"' + (curTheme !== 'light' && curTheme !== 'black' ? ' selected' : '') + '>Main</option>' +
+        '<option value="light"' + (curTheme === 'light' ? ' selected' : '') + '>Light</option>' +
+        '<option value="black"' + (curTheme === 'black' ? ' selected' : '') + '>Dark</option>' +
       '</select></div>' +
       '</div>' +
       '<div class="form-row">' +

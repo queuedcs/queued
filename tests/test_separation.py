@@ -138,7 +138,7 @@ with db.connect() as conn:
     app.season_info = real_season
 
     # Team result agreement: partners must agree, and two teams cannot both win.
-    conn.execute("INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M1','NA','duo','A:B','Mirage','scheduled',?)", (now,))
+    conn.execute("INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M1','NA','duo','A:B','Mirage','active',?)", (now,))
     for sid, team in ((A, "T1"), (B, "T1"), (C, "T2")):
         conn.execute(
             """INSERT INTO match_players

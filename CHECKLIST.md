@@ -513,6 +513,39 @@ Final suites: `check.py`, `smoke.py`, separation, founder, Stripe and device-log
 | 2 | Milky is not a co-founder; give him an operations/oversight title but keep free access | Done | `STAFF_TITLE=Director of Operations`; the Co-founder chip is replaced by that title on profile, account and friends. Founder access, free Plus and all cosmetics are unchanged (`staffTitle: Director of Operations`, `hasPlus: True`). |
 | 3 | Verify | Done | `FOUNDER TEST: ALL PASS`, reward image check 10/10, `check.py` + `smoke.py` ALL PASS. |
 
+## Round 43: shop pricing and the 25-item audit
+
+Shop prices now come from your Stripe IDs: backgrounds $0.99 (one ID), badges $1.99 (one ID), frames in $2.99 / $1.99 / $0.99 tiers. The shop is grouped Frames → Backgrounds → Badges, most expensive first. A signed-in Stripe checkout endpoint buys each item with its SteamID attached.
+
+Audit status:
+1 ✅ reports blocked unless the match is in play
+2 ⚠️ player reports still drive ELO; a true server result needs game-server data
+3 ✅ partial: `/client-auth` now requires the client marker cookie (still a raw token, not one-time)
+4 ✅ payment links and creator ID removed from public config
+5 ✅ fragment access links (`/enter#key`) supported, key kept out of logs
+6 ✅ Electron allows Steam/identity hosts and handles `will-redirect`
+7 ✅ CSP allows `media-src data: blob:`
+8 ✅ Accept disables at expiry
+9 ✅ voice watchdog closes a disconnected peer and releases the mic
+10 ✅ prices matched to Stripe and organized
+11 ❌ subscriptions are still keyed by user (history table exists)
+12 ✅ non-USD grants are ignored
+13 ✅ region can't change silently during search
+14 ✅ customize uses the current theme
+15 ✅ `/enter` is rate-limited
+16 ✅ rate-limit buckets are pruned
+17 ❌ the installer lives only on the server disk
+18 ✅ mail subject is sanitized
+19 ✅ only the team captain can ban
+20 ✅ veto polling pauses when hidden
+21 ⚠️ preload IPC still exists but is unused; internal "cofounder" naming remains
+22 ✅ CI now runs the live smoke test
+23 ✅ housekeeping clears expired client logins
+24 ✅ docs point at www until root DNS is fixed
+25 ✅ one invite-code resolver everywhere
+
+Suites: `check.py`, `smoke.py`, separation, founder, Stripe, gate, device and veto tests all pass.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

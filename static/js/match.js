@@ -86,7 +86,17 @@
   function schedule(state) {
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = null;
-    if (state === 'veto') pollTimer = setTimeout(load, 4000);
+    if (state !== 'veto') return;
+    if (document.visibilityState === 'visible') {
+      pollTimer = setTimeout(load, 4000);
+    } else {
+      const once = function () {
+        if (document.visibilityState !== 'visible') return;
+        document.removeEventListener('visibilitychange', once);
+        load();
+      };
+      document.addEventListener('visibilitychange', once);
+    }
   }
 
   async function load() {
@@ -126,7 +136,7 @@
             }).join('') + '</tbody></table></div>'
           : '<div class="empty"><strong>No players assigned</strong></div>') +
         '</div>' +
-        (mine && !mine.confirmed && m.state !== 'finished'
+        (mine && !mine.confirmed && m.state === 'active'
           ? '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Report your match stats</h3></div>' +
             '<p class="tiny muted">Stats are applied to ELO, leaderboard and profile history only after all participants confirm.</p>' +
             '<form id="report-form"><div class="form-row">' +

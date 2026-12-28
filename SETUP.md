@@ -39,11 +39,13 @@ taken or sold at a premium, and the brand is Queued, not QCS.
 
 ### 1b. Private site mode (optional)
 Run `python3 owner/set_access_key.py` on the server. It saves a random key and prints
-`/enter?key=...` in your terminal. With that key set, visitors without the link see a
-"Private for now" page; the link sets a 30-day cookie. Delete the `PRIVATE_ACCESS_KEY`
-line from `owner/queued.env` and restart to make the site public again.
+`/enter#...` in your terminal. The key rides in the URL fragment, so it never reaches
+the server logs. With that key set, visitors without the link see a "Private for now"
+page; the link sets a 30-day cookie. Delete the `PRIVATE_ACCESS_KEY` line from
+`owner/queued.env` and restart to make the site public again.
 
 ### 2. Stable public URL (owner login, then I can configure)
+Until the root DNS record is fixed, the working address is `https://www.queuedcs.com`.
 1. On the Linux box, run `cloudflared tunnel login` once and pick the domain in the browser.
 2. Create a named tunnel for Queued and route `queuedcs.com` plus `www` to `http://127.0.0.1:8798`.
 3. Set `PUBLIC_BASE=https://queuedcs.com` in `~/queued/owner/queued.env` and restart `queued.service`.
