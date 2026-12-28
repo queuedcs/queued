@@ -636,6 +636,16 @@ Also fixed a startup-order schema bug where an index referenced a migrated colum
 
 `FRIENDS UI TEST: ALL PASS`; `smoke.py` ALL PASS.
 
+## Round 52: Windows trust and client code
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Windows flags the client as a virus | Explained | It is SmartScreen warning about an unsigned EXE, not a virus detection. Never disable Defender. |
+| 2 | Get it verified | Prepared | The build workflow accepts `CSC_LINK`/`CSC_KEY_PASSWORD` secrets for a real code-signing certificate. Free steps are Microsoft file submission and VirusTotal; Google does not verify EXEs. |
+| 3 | Publish a hash so people can check | Done | `/api/client/info` returns the SHA-256 and size; the client page shows it. Tested against the installer bytes. |
+| 4 | Buddy was not asked for the code before running the client | Clarified | The code gates the download and matchmaking, not launching an already-shared EXE. A first-run client prompt is possible but bypassable; the account gate is the real one. |
+| 5 | Verify | Done | `CLIENT DOWNLOAD TEST: ALL PASS`; `smoke.py` ALL PASS |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

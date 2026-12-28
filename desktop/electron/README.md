@@ -27,9 +27,18 @@ npm start        # run
 npm run dist     # build Windows installer + portable exe
 ```
 
+## Windows warning and code signing
+SmartScreen warns about any new unsigned exe. It is not a virus detection.
+
+- Free steps: publish the SHA-256 (the site does), submit the file at
+  https://www.microsoft.com/en-us/wdsi/filesubmission, and tell users to click
+  "More info" then "Run anyway" only if they downloaded it from queuedcs.com.
+- Real fix: buy a Windows code-signing certificate (OV or EV), then add
+  `CSC_LINK` (base64 certificate) and `CSC_KEY_PASSWORD` as GitHub Actions secrets.
+  The build workflow already passes them to electron-builder. EV certificates
+  have the strongest SmartScreen reputation. Never disable Defender.
+
 ## Notes
-- Windows SmartScreen will warn because the exe is unsigned. Code signing needs a
-  paid certificate; that is an owner decision.
 - Tauri is an alternative with a much smaller binary, but it needs Rust plus
   Windows cross-build tools. Electron is the fastest reliable path today.
 - The client does not auto-update and does not run at login. That is intentional.

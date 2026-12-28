@@ -35,6 +35,12 @@
     });
     themeButtons();
 
+    if (!inClient) {
+      Q.get('/api/client/info').then(function (d) {
+        const el = document.getElementById('client-hash');
+        if (el) el.textContent = 'SHA-256: ' + d.sha256 + ' · ' + Math.round(d.size / 1048576) + ' MB';
+      }).catch(function () {});
+    }
     const installBtn = document.getElementById('install-btn');
     const installMsg = document.getElementById('install-msg');
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;

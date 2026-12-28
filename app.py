@@ -50,6 +50,7 @@ STEAM_IMG_DIR.mkdir(parents=True, exist_ok=True)
 CLIENT_DIR = DATA / "client"
 CLIENT_DIR.mkdir(parents=True, exist_ok=True)
 CLIENT_INSTALLER = CLIENT_DIR / "Queued-Client-win.exe"
+CLIENT_INFO: dict = {}
 COOKIE_RE = re.compile(r"(?:^|;\s*)q_session=([A-Za-z0-9_\-]+)")
 ACCESS_COOKIE = "q_access"
 MAX_BODY = 12 * 1024 * 1024
@@ -1390,6 +1391,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/client/download":
                 self.client_download(conn, sid)
+                return
+            if path == "/api/client/info":
+                self.client_info()
                 return
             if path.startswith("/api/inventory/"):
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
@@ -2837,6 +2841,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Stripe did not return a checkout URL"}, 502)
             return
         self.send_json({"url": url})
+
+    def client_info(self):
+        if not CLIENT_INSTALLER.is_file():
+            self.send_json({"error": "client is not published yet"}, 404)
+            return
+        st = CLIENT_INSTALLER.stat()
+        global CLIENT_INFO
+        if (not CLIENT_INFO or CLIENT_INFO.get("mtime") != st.st_mtime
+                or CLIENT_INFO.get("fileSize") != st.st_size):
+            h = hashlib.sha256()
+            size = 0
+            with open(CLIENT_INSTALLER, "rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    h.update(chunk)
+                    size += len(chunk)
+            CLIENT_INFO = {"sha256": h.hexdigest(), "size": size, "mtime": st.st_mtime, "fileSize": st.st_size}
+        self.send_json({"sha256": CLIENT_INFO["sha256"], "size": CLIENT_INFO["size"]})
 
     def client_download(self, conn, sid):
         if not sid:
