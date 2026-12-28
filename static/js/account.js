@@ -33,7 +33,7 @@
       '</div>' +
       '<div class="panel" style="margin-bottom:20px">' +
         '<div class="panel-head"><h3>Membership</h3>' + (u.tier ? Q.tierChip(u) : '<span class="pill pill-muted">Free</span>') + '</div>' +
-        '<p class="tiny">Membership is activated only by signed Stripe webhook events. Duo queue unlocks with Plus. ' +
+        '<p class="tiny">Membership is activated only by signed Stripe webhook events. Plus lets you invite one accepted friend into your lobby and use lobby voice; duo queue is temporarily disabled. ' +
         Q.esc(u.paidMonths || 0) + ' cumulative paid month(s) counted toward your tier.</p>' +
         (u.hasPlus
           ? '<span class="pill">Active</span> <a class="btn btn-sm btn-ghost" href="/upgrade">Membership details</a>'

@@ -19,6 +19,7 @@ jobs:
       - run: python3 tests/test_founders.py
       - run: python3 tests/test_stripe.py
       - run: python3 tests/test_matchmaking.py
+      - run: python3 tests/test_wave2.py
 
   smoke:
     runs-on: ubuntu-latest

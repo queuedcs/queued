@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    client_bound INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
 );
@@ -120,8 +121,10 @@ CREATE TABLE IF NOT EXISTS duo_pairs (
 CREATE TABLE IF NOT EXISTS client_logins (
     device_code TEXT PRIMARY KEY,
     user_code TEXT NOT NULL UNIQUE,
+    client_secret_hash TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending',
     steamid64 TEXT,
+    approval_session_hash TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
     approved_at INTEGER,
@@ -230,9 +233,9 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 );
 
 CREATE TABLE IF NOT EXISTS subscriptions (
-    steamid64 TEXT PRIMARY KEY REFERENCES users(steamid64) ON DELETE CASCADE,
+    stripe_subscription_id TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
     stripe_customer_id TEXT NOT NULL DEFAULT '',
-    stripe_subscription_id TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'inactive',
     current_period_end INTEGER NOT NULL DEFAULT 0,
     paid_seconds INTEGER NOT NULL DEFAULT 0,
@@ -352,6 +355,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_stripe_payment_key
     ON stripe_events(payment_key) WHERE payment_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(steamid64);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_customer ON subscriptions(stripe_customer_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_lobbies_state ON lobbies(state, region, mode);
 CREATE INDEX IF NOT EXISTS idx_elo_history_user ON elo_history(steamid64, recorded_at);
@@ -416,14 +421,71 @@ def migrate(conn) -> None:
     for col, decl in additions.items():
         if col not in existing:
             conn.execute(f"ALTER TABLE users ADD COLUMN {col} {decl}")
-    sub_existing = {r["name"] for r in conn.execute("PRAGMA table_info(subscriptions)")}
+    sess_cols = {r["name"] for r in conn.execute("PRAGMA table_info(sessions)")}
+    if "client_bound" not in sess_cols:
+        conn.execute("ALTER TABLE sessions ADD COLUMN client_bound INTEGER NOT NULL DEFAULT 0")
+    cl_cols = {r["name"] for r in conn.execute("PRAGMA table_info(client_logins)")}
     for col, decl in {
-        "paid_seconds": "INTEGER NOT NULL DEFAULT 0",
-        "last_active_at": "INTEGER NOT NULL DEFAULT 0",
-        "first_paid_at": "INTEGER NOT NULL DEFAULT 0",
+        "client_secret_hash": "TEXT NOT NULL DEFAULT ''",
+        "approval_session_hash": "TEXT NOT NULL DEFAULT ''",
     }.items():
-        if col not in sub_existing:
-            conn.execute(f"ALTER TABLE subscriptions ADD COLUMN {col} {decl}")
+        if col not in cl_cols:
+            conn.execute(f"ALTER TABLE client_logins ADD COLUMN {col} {decl}")
+    sub_info = conn.execute("PRAGMA table_info(subscriptions)").fetchall()
+    sub_pk = {r["name"] for r in sub_info if r["pk"]}
+    sub_cols = {r["name"] for r in sub_info}
+    if "steamid64" in sub_pk or "stripe_subscription_id" not in sub_pk:
+        # Migrate subscriptions keyed by user to subscriptions keyed by Stripe
+        # subscription id, preserving every real row without losing tenure.
+        conn.execute("ALTER TABLE subscriptions RENAME TO subscriptions_old")
+        conn.execute(
+            """CREATE TABLE subscriptions (
+                   stripe_subscription_id TEXT PRIMARY KEY,
+                   steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+                   stripe_customer_id TEXT NOT NULL DEFAULT '',
+                   status TEXT NOT NULL DEFAULT 'inactive',
+                   current_period_end INTEGER NOT NULL DEFAULT 0,
+                   paid_seconds INTEGER NOT NULL DEFAULT 0,
+                   last_active_at INTEGER NOT NULL DEFAULT 0,
+                   first_paid_at INTEGER NOT NULL DEFAULT 0,
+                   updated_at INTEGER NOT NULL
+               )"""
+        )
+        legacy_cols = {r["name"] for r in conn.execute("PRAGMA table_info(subscriptions_old)")}
+        old = conn.execute("SELECT * FROM subscriptions_old").fetchall()
+        for r in old:
+            key = r["stripe_subscription_id"] or ("legacy:" + r["steamid64"])
+            conn.execute(
+                """INSERT OR IGNORE INTO subscriptions
+                   (stripe_subscription_id, steamid64, stripe_customer_id, status, current_period_end,
+                    paid_seconds, last_active_at, first_paid_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (
+                    key, r["steamid64"], r["stripe_customer_id"] if "stripe_customer_id" in legacy_cols else "",
+                    r["status"], r["current_period_end"] if "current_period_end" in legacy_cols else 0,
+                    r["paid_seconds"] if "paid_seconds" in legacy_cols else 0,
+                    r["last_active_at"] if "last_active_at" in legacy_cols else 0,
+                    r["first_paid_at"] if "first_paid_at" in legacy_cols else 0,
+                    r["updated_at"] if "updated_at" in legacy_cols else 0,
+                ),
+            )
+            if r["stripe_subscription_id"]:
+                conn.execute(
+                    """INSERT OR IGNORE INTO subscription_history
+                       (stripe_subscription_id, steamid64, status, current_period_end, updated_at)
+                       VALUES (?,?,?,?,?)""",
+                    (key, r["steamid64"], r["status"], r["current_period_end"] if "current_period_end" in legacy_cols else 0,
+                     r["updated_at"] if "updated_at" in legacy_cols else 0),
+                )
+        conn.execute("DROP TABLE subscriptions_old")
+    else:
+        for col, decl in {
+            "paid_seconds": "INTEGER NOT NULL DEFAULT 0",
+            "last_active_at": "INTEGER NOT NULL DEFAULT 0",
+            "first_paid_at": "INTEGER NOT NULL DEFAULT 0",
+        }.items():
+            if col not in sub_cols:
+                conn.execute(f"ALTER TABLE subscriptions ADD COLUMN {col} {decl}")
     match_cols = {r["name"] for r in conn.execute("PRAGMA table_info(matches)")}
     if "pair_key" not in match_cols:
         conn.execute("ALTER TABLE matches ADD COLUMN pair_key TEXT NOT NULL DEFAULT ''")
@@ -462,6 +524,8 @@ def migrate(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_elo_history_mode ON elo_history(steamid64, mode, recorded_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_qid ON users(qid) WHERE qid IS NOT NULL")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL AND invite_code != ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(steamid64)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_subscriptions_customer ON subscriptions(stripe_customer_id)")
     # Backfill real signed-in users with sequential QIDs and private invite codes.
     for r in conn.execute("SELECT steamid64, qid, invite_code FROM users ORDER BY created_at, rowid").fetchall():
         if r["qid"] is None:

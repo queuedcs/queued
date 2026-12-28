@@ -4,10 +4,7 @@
 
   async function init() {
     await Q.ready;
-    let storedClient = false;
-    try { storedClient = sessionStorage.getItem('q_client') === '1'; } catch (_) {}
-    const inClient = storedClient || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
-      document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
+    const inClient = Q.isClient();
     if (inClient) {
       document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
       const st = document.getElementById('client-state');

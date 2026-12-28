@@ -5,10 +5,7 @@
   Q.ready.then(function () {
     const params = new URLSearchParams(location.search);
     const next = params.get('next') || '/lobby';
-    let inClient = false;
-    try { inClient = sessionStorage.getItem('q_client') === '1'; } catch (_) {}
-    inClient = inClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
-      document.cookie.indexOf('q_client=1') >= 0;
+    const inClient = Q.inElectron();
     if (params.get('error') === 'invite') {
       Q.toast('Queued is invite-only. Use a valid invite code from an existing player.', true);
     } else if (params.get('error')) {
@@ -62,7 +59,7 @@
         while (Date.now() < deadline) {
           await new Promise(function (r) { setTimeout(r, (device.interval || 2) * 1000); });
           let t;
-          try { t = await Q.post('/api/client/token', { deviceCode: device.deviceCode }); } catch (_) { continue; }
+          try { t = await Q.post('/api/client/token', { deviceCode: device.deviceCode, clientSecret: device.clientSecret }); } catch (_) { continue; }
           if (t.status === 'approved' && t.token) {
             location.href = '/client-auth?token=' + encodeURIComponent(t.token);
             return;

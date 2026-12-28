@@ -2,6 +2,8 @@
 
 Only signed events received from Stripe change membership/cosmetic state.
 No card data, no bank data, no manual 'mark paid' endpoint.
+Subscriptions are keyed by Stripe subscription ID so a second subscription
+never overwrites another; membership is derived from active subscription rows.
 """
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ import hmac
 import sqlite3
 import time
 
-from config import CFG
+from config import CFG, cosmetic_prices
 from db import connect, now
 
 
@@ -43,17 +45,19 @@ def verify_signature(payload: bytes, sig_header: str) -> bool:
     return False
 
 
-def accrue_tenure(conn, steamid: str, becoming_active: bool) -> None:
-    """Track cumulative paid seconds from signed billing transitions only.
+def accrue_tenure(conn, steamid: str, becoming_active: bool, sub_id: str = "") -> None:
+    """Track cumulative paid seconds per Stripe subscription from signed transitions.
 
     Elapsed time while `status='active'` is added before any status change, so
     a member who cancels and resubscribes keeps their lifetime month count.
     """
     if not steamid:
         return
+    key = sub_id or ("legacy:" + steamid)
     row = conn.execute(
-        "SELECT status, paid_seconds, last_active_at, first_paid_at FROM subscriptions WHERE steamid64=?",
-        (steamid,),
+        "SELECT status, paid_seconds, last_active_at, first_paid_at FROM subscriptions "
+        "WHERE stripe_subscription_id=?",
+        (key,),
     ).fetchone()
     st = now()
     seconds = int(row["paid_seconds"] or 0) if row else 0
@@ -69,14 +73,16 @@ def accrue_tenure(conn, steamid: str, becoming_active: bool) -> None:
         last = 0
     conn.execute(
         """INSERT INTO subscriptions
-           (steamid64, status, paid_seconds, last_active_at, first_paid_at, updated_at)
-           VALUES (?,?,?,?,?,?)
-           ON CONFLICT(steamid64) DO UPDATE SET
+           (stripe_subscription_id, steamid64, status, paid_seconds, last_active_at, first_paid_at, updated_at)
+           VALUES (?,?,?,?,?,?,?)
+           ON CONFLICT(stripe_subscription_id) DO UPDATE SET
+             steamid64=excluded.steamid64,
+             status=excluded.status,
              paid_seconds=excluded.paid_seconds,
              last_active_at=excluded.last_active_at,
              first_paid_at=excluded.first_paid_at,
              updated_at=excluded.updated_at""",
-        (steamid, "active" if becoming_active else "inactive", seconds, last, first, st),
+        (key, steamid, "active" if becoming_active else "inactive", seconds, last, first, st),
     )
 
 
@@ -95,6 +101,66 @@ def record_subscription(conn, sub_id: str, steamid: str, status: str, period_end
              updated_at=excluded.updated_at""",
         (sub_id, steamid, status, period_end, now()),
     )
+
+
+def expected_price_id(product: str) -> str:
+    """Configured Stripe price ID required to grant a paid product."""
+    if product == "duo":
+        return CFG.get("STRIPE_PRICE_PLUS", "").strip()
+    if product.startswith("cosmetic:"):
+        return cosmetic_prices().get(product.split(":", 1)[1], "")
+    return ""
+
+
+def sync_membership(conn, steamid: str) -> None:
+    """Derive users.membership from active subscription rows only."""
+    if not steamid:
+        return
+    st = now()
+    row = conn.execute(
+        """SELECT MAX(current_period_end) AS pe FROM subscriptions
+           WHERE steamid64=? AND status='active' AND (current_period_end=0 OR current_period_end>=?)""",
+        (steamid, st),
+    ).fetchone()
+    active = row["pe"] is not None
+    conn.execute(
+        "UPDATE users SET membership=?, membership_expires_at=? WHERE steamid64=?",
+        ("duo" if active else "free", int(row["pe"] or 0) if active else 0, steamid),
+    )
+
+
+def resolve_steamid(conn, data: dict, custom: str, subscription_id: str, customer_id: str) -> str:
+    """Resolve a real SteamID64 via metadata, subscription history/rows, or linked events."""
+    if custom and conn.execute("SELECT 1 FROM users WHERE steamid64=?", (custom,)).fetchone():
+        return custom
+    if subscription_id:
+        row = conn.execute(
+            "SELECT steamid64 FROM subscription_history WHERE stripe_subscription_id=?", (subscription_id,)
+        ).fetchone()
+        if row:
+            return row["steamid64"]
+        row = conn.execute(
+            "SELECT steamid64 FROM subscriptions WHERE stripe_subscription_id=?", (subscription_id,)
+        ).fetchone()
+        if row:
+            return row["steamid64"]
+    if customer_id:
+        row = conn.execute(
+            "SELECT steamid64 FROM subscriptions WHERE stripe_customer_id=? ORDER BY updated_at DESC LIMIT 1",
+            (customer_id,),
+        ).fetchone()
+        if row:
+            return row["steamid64"]
+    for prefix, field in (("checkout:", "checkout_session"), ("invoice:", "invoice"), ("pi:", "payment_intent")):
+        linked = str(data.get(field, ""))
+        if linked:
+            row = conn.execute(
+                "SELECT steamid64 FROM stripe_events WHERE payment_key=? AND steamid64!=''",
+                (prefix + linked,),
+            ).fetchone()
+            if row:
+                return row["steamid64"]
+    return ""
 
 
 def handle_event(event: dict) -> tuple[str, int]:
@@ -144,7 +210,6 @@ def handle_event(event: dict) -> tuple[str, int]:
     customer_id = str(data.get("customer", ""))
     subscription_id = str(data.get("subscription") or sub_details.get("subscription") or "")
 
-
     with connect() as conn:
         try:
             conn.execute(
@@ -163,160 +228,137 @@ def handle_event(event: dict) -> tuple[str, int]:
             conn.commit()
             return "test mode ignored", 200
 
-        if not custom and subscription_id:
-            row = conn.execute(
-                "SELECT steamid64 FROM subscription_history WHERE stripe_subscription_id=?",
-                (subscription_id,),
-            ).fetchone()
-            if row:
-                custom = row["steamid64"]
-        if custom:
-            exists = conn.execute(
-                "SELECT 1 FROM users WHERE steamid64=?", (custom,)
-            ).fetchone()
-            if not exists:
-                # Invite-only: payments never create accounts. Record and ignore.
-                conn.execute(
-                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "unknown-steamid", custom + " " + etype, now()),
-                )
-                custom = ""
+        steamid = resolve_steamid(conn, data, custom, subscription_id, customer_id)
+        if not steamid:
+            conn.execute(
+                "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                ("stripe", "unknown-steamid", etype + " " + event_id, now()),
+            )
+            conn.commit()
+            return "unknown steamid", 200
+        conn.execute("UPDATE stripe_events SET steamid64=? WHERE event_id=?", (steamid, event_id))
 
         if etype in ("checkout.session.completed", "invoice.paid", "payment_intent.succeeded"):
             product = str(metadata.get("product", ""))
             currency = str(data.get("currency", "")).lower()
-            if product and currency and currency != "usd":
+            if product and currency != "usd":
                 conn.execute(
                     "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "currency-ignored", currency + " " + event_id, now()),
+                    ("stripe", "currency-ignored", (currency or "missing") + " " + event_id, now()),
                 )
                 conn.commit()
                 return "currency ignored", 200
-            steamid = custom
-            if not steamid and customer_id:
-                row = conn.execute(
-                    "SELECT steamid64 FROM subscriptions WHERE stripe_customer_id=?",
-                    (customer_id,),
-                ).fetchone()
-                steamid = row["steamid64"] if row else ""
-            if steamid:
-                period_end = 0
-                price_id = ""
-                if isinstance(data.get("lines"), dict):
-                    lines = data["lines"].get("data") or []
-                    if lines:
-                        period_end = int(lines[0].get("period", {}).get("end", 0) or 0)
-                        price_id = str((lines[0].get("price") or {}).get("id", ""))
-                if not price_id and isinstance(data.get("line_items"), dict):
-                    li = (data["line_items"].get("data") or [])
-                    if li:
-                        price_id = str((li[0].get("price") or {}).get("id", ""))
-                configured_price = CFG.get("STRIPE_PRICE_PLUS", "")
-                if product == "duo" and configured_price and price_id and price_id != configured_price:
+            period_end = 0
+            price_id = ""
+            if isinstance(data.get("lines"), dict):
+                lines = data["lines"].get("data") or []
+                if lines:
+                    period_end = int(lines[0].get("period", {}).get("end", 0) or 0)
+                    price_id = str((lines[0].get("price") or {}).get("id", ""))
+            if not price_id and isinstance(data.get("line_items"), dict):
+                li = data["line_items"].get("data") or []
+                if li:
+                    price_id = str((li[0].get("price") or {}).get("id", ""))
+            if product:
+                expected = expected_price_id(product)
+                if not expected or not price_id or price_id != expected:
                     conn.execute(
                         "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
                         ("stripe", "price-mismatch", steamid + " " + price_id, now()),
                     )
                     conn.commit()
                     return "price mismatch", 200
-                if product and amount <= 0:
+                if amount <= 0:
                     conn.execute(
                         "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
                         ("stripe", "zero-amount", steamid + " " + product, now()),
                     )
                     conn.commit()
                     return "zero amount ignored", 200
-                # 0 means "no period supplied by Stripe". Never invent an expiry date.
-                if product == "duo":
-                    accrue_tenure(conn, steamid, True)
-                    conn.execute(
-                        """INSERT INTO subscriptions
-                           (steamid64, stripe_customer_id, stripe_subscription_id, status, current_period_end, updated_at)
-                           VALUES (?,?,?,'active',?,?)
-                           ON CONFLICT(steamid64) DO UPDATE SET
-                             stripe_customer_id=excluded.stripe_customer_id,
-                             stripe_subscription_id=excluded.stripe_subscription_id,
-                             status='active',
-                             current_period_end=excluded.current_period_end,
-                             updated_at=excluded.updated_at""",
-                        (steamid, customer_id, subscription_id, period_end, now()),
-                    )
-                    conn.execute(
-                        "UPDATE users SET membership='duo', membership_expires_at=? WHERE steamid64=?",
-                        (period_end, steamid),
-                    )
+            # 0 means "no period supplied by Stripe". Never invent an expiry date.
+            if product == "duo":
+                sub_key = subscription_id or (("cus:" + customer_id) if customer_id else ("checkout:" + str(data.get("id", ""))))
+                accrue_tenure(conn, steamid, True, sub_key)
+                conn.execute(
+                    """INSERT INTO subscriptions
+                       (stripe_subscription_id, steamid64, stripe_customer_id, status, current_period_end, updated_at)
+                       VALUES (?,?,?,'active',?,?)
+                       ON CONFLICT(stripe_subscription_id) DO UPDATE SET
+                         steamid64=excluded.steamid64,
+                         stripe_customer_id=excluded.stripe_customer_id,
+                         status='active',
+                         current_period_end=excluded.current_period_end,
+                         updated_at=excluded.updated_at""",
+                    (sub_key, steamid, customer_id, period_end, now()),
+                )
+                if subscription_id:
                     record_subscription(conn, subscription_id, steamid, "active", period_end)
-                elif product.startswith("cosmetic:"):
-                    cosmetic_id = product.split(":", 1)[1]
-                    row = conn.execute(
-                        "SELECT 1 FROM cosmetics WHERE id=? AND active=1", (cosmetic_id,)
-                    ).fetchone()
-                    if row:
-                        conn.execute(
-                            """INSERT OR IGNORE INTO user_cosmetics
-                               (steamid64, cosmetic_id, acquired_at, source, source_ref)
-                               VALUES (?,?,?,'stripe',?)""",
-                            (steamid, cosmetic_id, now(), event_id),
-                        )
+                sync_membership(conn, steamid)
+            elif product.startswith("cosmetic:"):
+                cosmetic_id = product.split(":", 1)[1]
+                row = conn.execute(
+                    "SELECT 1 FROM cosmetics WHERE id=? AND active=1", (cosmetic_id,)
+                ).fetchone()
+                if row:
+                    conn.execute(
+                        """INSERT OR IGNORE INTO user_cosmetics
+                           (steamid64, cosmetic_id, acquired_at, source, source_ref)
+                           VALUES (?,?,?,'stripe',?)""",
+                        (steamid, cosmetic_id, now(), event_id),
+                    )
         elif etype in ("customer.subscription.deleted", "customer.subscription.updated"):
             status = str(data.get("status", ""))
             sub_id = str(data.get("id", ""))
-            customer_id = str(data.get("customer", ""))
-            target = ""
-            if customer_id:
-                row = conn.execute(
-                    "SELECT steamid64 FROM subscriptions WHERE stripe_customer_id=?",
-                    (customer_id,),
-                ).fetchone()
-                target = row["steamid64"] if row else ""
-            if not target and sub_id:
-                row = conn.execute(
-                    "SELECT steamid64 FROM subscriptions WHERE stripe_subscription_id=?",
-                    (sub_id,),
-                ).fetchone()
-                target = row["steamid64"] if row else ""
-            if target:
-                accrue_tenure(conn, target, status == "active")
-                record_subscription(conn, sub_id, target, status, int(data.get("current_period_end", 0) or 0))
             period_end = int(data.get("current_period_end", 0) or 0)
-            if sub_id:
+            target = resolve_steamid(conn, data, custom, sub_id, customer_id)
+            if target:
+                accrue_tenure(conn, target, status == "active", sub_id)
+                record_subscription(conn, sub_id, target, status, period_end)
+            if sub_id and (target or conn.execute(
+                "SELECT 1 FROM subscriptions WHERE stripe_subscription_id=?", (sub_id,)
+            ).fetchone()):
                 conn.execute(
-                    "UPDATE subscriptions SET status=?, current_period_end=?, updated_at=? WHERE stripe_subscription_id=?",
-                    (status, period_end, now(), sub_id),
+                    """INSERT INTO subscriptions
+                       (stripe_subscription_id, steamid64, stripe_customer_id, status, current_period_end, updated_at)
+                       VALUES (?,?,?,?,?,?)
+                       ON CONFLICT(stripe_subscription_id) DO UPDATE SET
+                         steamid64=excluded.steamid64,
+                         stripe_customer_id=excluded.stripe_customer_id,
+                         status=excluded.status,
+                         current_period_end=excluded.current_period_end,
+                         updated_at=excluded.updated_at""",
+                    (sub_id, target, customer_id, status, period_end, now()),
                 )
             if target:
-                member = "duo" if status == "active" else "free"
-                conn.execute(
-                    "UPDATE users SET membership=?, membership_expires_at=? WHERE steamid64=?",
-                    (member, period_end if status == "active" else 0, target),
-                )
+                sync_membership(conn, target)
         elif etype == "charge.refunded":
-            if customer_id:
-                row = conn.execute(
-                    "SELECT steamid64 FROM subscriptions WHERE stripe_customer_id=?",
-                    (customer_id,),
-                ).fetchone()
-                if row:
-                    amt, refunded = data.get("amount"), data.get("amount_refunded")
-                    full = bool(data.get("refunded")) or (
-                        isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
-                    )
-                    if full:
-                        accrue_tenure(conn, row["steamid64"], False)
-                        conn.execute(
-                            "UPDATE users SET membership='free', membership_expires_at=0 WHERE steamid64=?",
-                            (row["steamid64"],),
-                        )
-                        # Policy: a full refund ends membership; purchased cosmetics stay
-                        # and are logged for the owner to review manually.
-                        conn.execute(
-                            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                            ("stripe", "refund-kept-cosmetics", row["steamid64"], now()),
-                        )
-                    else:
-                        conn.execute(
-                            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                            ("stripe", "partial-refund", row["steamid64"], now()),
-                        )
+            amt, refunded = data.get("amount"), data.get("amount_refunded")
+            full = bool(data.get("refunded")) or (
+                isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
+            )
+            if full:
+                active = conn.execute(
+                    "SELECT stripe_subscription_id, steamid64 FROM subscriptions WHERE status='active' "
+                    "AND (steamid64=? OR (? != '' AND stripe_customer_id=?))",
+                    (steamid, customer_id, customer_id),
+                ).fetchall()
+                for r in active:
+                    accrue_tenure(conn, r["steamid64"], False, r["stripe_subscription_id"])
+                    sync_membership(conn, r["steamid64"])
+                conn.execute(
+                    "UPDATE users SET membership='free', membership_expires_at=0 WHERE steamid64=?",
+                    (steamid,),
+                )
+                # Policy: a full refund ends membership; purchased cosmetics stay
+                # and are logged for the owner to review manually.
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("stripe", "refund-kept-cosmetics", steamid, now()),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("stripe", "partial-refund", steamid, now()),
+                )
         conn.commit()
     return "ok", 200

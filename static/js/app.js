@@ -15,11 +15,12 @@
   }
   Q.applyTheme = applyTheme;
 
+  Q.inElectron = function () { return !!window.queuedClient; };
+
+  // Client-only UI requires both a server-signed client session marker and the
+  // real Electron preload IPC bridge. Query strings, cookies and UA are not trusted.
   Q.isClient = function () {
-    let stored = false;
-    try { stored = sessionStorage.getItem('q_client') === '1'; } catch (_) {}
-    return stored || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
-      document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
+    return !!(Q.session && Q.session.isClient) && Q.inElectron();
   };
 
   Q.steamButton = function (label, next, large, direct) {
@@ -186,13 +187,7 @@
     const upgrade = user && user.hasPlus
       ? '<span class="pill" title="Queued Plus is active on this account">◆ Upgraded</span>'
       : '<a class="btn btn-sm btn-upgrade" href="/upgrade">Upgrade</a>';
-    let storedClient = false;
-    try {
-      if (new URLSearchParams(location.search).get('client') === '1') sessionStorage.setItem('q_client', '1');
-      storedClient = sessionStorage.getItem('q_client') === '1';
-    } catch (_) {}
-    const inClient = storedClient || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
-      document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
+    const inClient = Q.isClient();
     const navExtra = upgrade + (inClient ? '' :
       '<a class="btn btn-sm btn-ghost" href="/api/client/download" title="Download the Queued client" aria-label="Download the Queued client">⤓</a>');
     const account = user

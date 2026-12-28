@@ -29,11 +29,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     try { await session.defaultSession.clearCache(); } catch (_) {}
-    try {
-      await session.defaultSession.cookies.set({
-        url: APP_URL, name: 'q_client', value: '1', path: '/', secure: true, sameSite: 'lax',
-      });
-    } catch (_) {}
+    // The signed q_client marker is issued only by /api/client/token after approval.
     ipcMain.handle('queued:browser-login', async () => {
       const dev = await net.fetch(APP_URL + '/api/client/device', {
         method: 'POST',
@@ -49,10 +45,11 @@ if (!app.requestSingleInstanceLock()) {
         const r = await net.fetch(APP_URL + '/api/client/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ deviceCode: d.deviceCode }),
+          body: JSON.stringify({ deviceCode: d.deviceCode, clientSecret: d.clientSecret }),
         });
         const t = await r.json();
         if (t.status === 'approved' && t.token) {
+          const exp = Math.floor((t.expiresAt || (Math.floor(Date.now() / 1000) + 90 * 86400)));
           await session.defaultSession.cookies.set({
             url: APP_URL,
             name: 'q_session',
@@ -61,7 +58,17 @@ if (!app.requestSingleInstanceLock()) {
             secure: true,
             httpOnly: true,
             sameSite: 'lax',
-            expirationDate: Math.floor(Date.now() / 1000) + 90 * 86400,
+            expirationDate: exp,
+          });
+          await session.defaultSession.cookies.set({
+            url: APP_URL,
+            name: 'q_client',
+            value: t.clientMarker,
+            path: '/',
+            secure: true,
+            httpOnly: true,
+            sameSite: 'lax',
+            expirationDate: exp,
           });
           if (win) win.loadURL(APP_URL);
           return { ok: true };

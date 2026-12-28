@@ -76,9 +76,10 @@ def subscription_tier(paid_months: int) -> dict | None:
 
 def paid_months_of(conn, steamid64: str) -> int:
     row = conn.execute(
-        "SELECT paid_seconds FROM subscriptions WHERE steamid64=?", (steamid64,)
+        "SELECT COALESCE(SUM(paid_seconds), 0) AS seconds FROM subscriptions WHERE steamid64=?",
+        (steamid64,),
     ).fetchone()
-    seconds = row["paid_seconds"] if row else 0
+    seconds = row["seconds"] if row else 0
     return max(0, int(seconds or 0) // MONTH_SECONDS)
 
 
