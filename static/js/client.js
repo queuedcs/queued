@@ -19,6 +19,8 @@
         dl.outerHTML = '<a class="btn btn-primary" href="/signin?next=%2Fclient">Sign in to download</a>';
       } else if (dl && !u.canMatchmake) {
         dl.outerHTML = '<a class="btn btn-primary" href="/lobby">Enter a referral code to download</a>';
+      } else if (dl && !u.clientInviteOk) {
+        dl.outerHTML = '<span class="pill pill-muted">Ask a client member for a referral</span>';
       }
     }
     const themeButtons = function () {

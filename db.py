@@ -408,6 +408,7 @@ def migrate(conn) -> None:
         "mic_mode": "TEXT NOT NULL DEFAULT 'open'",
         "ptt_key": "TEXT NOT NULL DEFAULT 'KeyV'",
         "mic_device": "TEXT NOT NULL DEFAULT ''",
+        "client_member": "INTEGER NOT NULL DEFAULT 0",
     }
     for col, decl in additions.items():
         if col not in existing:

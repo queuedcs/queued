@@ -593,6 +593,16 @@ The 5v5 team rating model is still solo/duo only: team-mode events are stored bu
 
 `CLIENT DOWNLOAD TEST: ALL PASS`; `smoke.py` ALL PASS (32 pages/assets after the public launcher was removed).
 
+## Round 48: client referral chain
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | A client referral should come from someone who already has the client | Done | `users.client_member` is set on a client download or client sign-in. Downloading now requires the inviter to be a client member (founders/friends of the founder are exempt) |
+| 2 | Make it visible and fixable | Done | Client page says "Ask a client member for a referral" when blocked. `owner/grant_client.py --steamid ...` can grant or revoke membership |
+| 3 | Verify | Done | No referral → 403; inviter without client → 403; after the inviter gets client access → 200 and the downloader becomes a client member; founder → 200 |
+
+`CLIENT DOWNLOAD TEST: ALL PASS`; `CLIENT UI TEST: ALL PASS`; `smoke.py` ALL PASS.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

@@ -286,16 +286,21 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     )
     u["referredBy"] = None
     invited = u.get("invited_by") or ""
-    if invited and not is_creator(steamid64):
+    inviter_client = False
+    if invited:
         r = conn.execute(
-            "SELECT steamid64, display_name, vanity FROM users WHERE steamid64=?", (invited,)
+            "SELECT steamid64, display_name, vanity, client_member FROM users WHERE steamid64=?", (invited,)
         ).fetchone()
         if r:
-            u["referredBy"] = {
-                "display_name": display_of(rowdict(r)),
-                "vanity": r["vanity"] or "",
-                "steamid64": r["steamid64"],
-            }
+            inviter_client = bool(r["client_member"])
+            if not is_creator(steamid64):
+                u["referredBy"] = {
+                    "display_name": display_of(rowdict(r)),
+                    "vanity": r["vanity"] or "",
+                    "steamid64": r["steamid64"],
+                }
+    u["clientInviteOk"] = (not invited) or is_founder(steamid64) or \
+        is_friend_of_creator(conn, steamid64) or inviter_client
     confirmed = conn.execute(
         """SELECT COUNT(*) FROM match_players mp JOIN matches m ON m.id=mp.match_id
            WHERE mp.steamid64=? AND mp.confirmed=1 AND m.mode='solo' AND m.state='finished'""",
@@ -325,6 +330,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         u["micMode"] = u.get("mic_mode") or "open"
         u["pttKey"] = u.get("ptt_key") or "KeyV"
         u["micDevice"] = u.get("mic_device") or ""
+        u["clientMember"] = bool(u.get("client_member"))
     u.pop("invite_code", None)
     u.pop("invited_by", None)
     u.pop("custom_name", None)
@@ -334,6 +340,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u.pop("mic_mode", None)
     u.pop("ptt_key", None)
     u.pop("mic_device", None)
+    u.pop("client_member", None)
     return u
 
 
@@ -2680,6 +2687,7 @@ class Handler(BaseHTTPRequestHandler):
             "UPDATE client_logins SET status='consumed', consumed_at=? WHERE device_code=?",
             (now(), device),
         )
+        conn.execute("UPDATE users SET client_member=1 WHERE steamid64=?", (row["steamid64"],))
         conn.commit()
         self.send_json({
             "status": "approved", "token": token,
@@ -2802,12 +2810,17 @@ class Handler(BaseHTTPRequestHandler):
         if not u["canMatchmake"]:
             self.send_json({"error": "Enter a referral code to download the client", "referralRequired": True}, 403)
             return
+        if not u["clientInviteOk"]:
+            self.send_json({"error": "Ask someone who already uses the client for a code", "clientInviteRequired": True}, 403)
+            return
         if not rate_ok(sid, "client-download", 5, 3600):
             self.send_json({"error": "Too many downloads. Try again later."}, 429)
             return
         if not CLIENT_INSTALLER.is_file():
             self.send_json({"error": "client is not published yet"}, 404)
             return
+        conn.execute("UPDATE users SET client_member=1 WHERE steamid64=?", (sid,))
+        conn.commit()
         size = CLIENT_INSTALLER.stat().st_size
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
