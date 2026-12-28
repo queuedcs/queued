@@ -380,11 +380,12 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .frame-void-glow {
   border-color: #000;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, .65), 0 0 22px rgba(0, 0, 0, .95);
+  border-width: 1px;
+  box-shadow: 0 0 14px rgba(0, 0, 0, .85);
   animation: voidPulse 3.5s ease-in-out infinite;
 }
 @keyframes voidPulse {
-  50% { box-shadow: 0 0 0 3px rgba(0, 0, 0, .8), 0 0 32px rgba(0, 0, 0, 1); }
+  50% { box-shadow: 0 0 22px rgba(0, 0, 0, .95); }
 }
 .frame-void { border-color: #000; box-shadow: none; }
 .frame-white { border-color: #fff; box-shadow: none; }
