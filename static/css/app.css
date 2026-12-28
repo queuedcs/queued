@@ -620,6 +620,16 @@ tbody tr:hover { background: var(--accent-soft); }
 .veto-map:not(:disabled):hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .connect-box { margin-top: 14px; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line-bright); border-radius: 8px; }
 .connect-box .mono { font-size: 16px; color: var(--accent); word-break: break-all; }
+.connect-hero {
+  margin-top: 20px; padding: 18px; border: 1px solid var(--accent); border-radius: 12px;
+  background: linear-gradient(120deg, var(--panel-2), var(--accent-soft));
+}
+.connect-addr { font-size: 22px; color: var(--accent); margin: 6px 0; word-break: break-all; }
+.connect-cmd {
+  padding: 10px 12px; background: var(--bg-2); border: 1px solid var(--line);
+  border-radius: 6px; color: var(--text); margin-bottom: 10px; word-break: break-all;
+}
+.connect-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .veto-log { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .veto-log-row { font-size: 12px; color: var(--text-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .duo-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--panel-2); margin-bottom: 10px; }

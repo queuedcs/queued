@@ -83,6 +83,24 @@
       '</div>';
   }
 
+  function connectPanel(m) {
+    if (!m.server_addr) return '';
+    const steam = m.connect_url && String(m.connect_url).indexOf('steam://') === 0
+      ? m.connect_url : 'steam://connect/' + m.server_addr;
+    return '<div class="connect-hero">' +
+      '<div class="eyebrow">Match ready</div><h3 style="margin-bottom:4px">Connect to your server</h3>' +
+      '<div class="connect-addr mono">' + Q.esc(m.server_addr) + '</div>' +
+      '<div class="connect-cmd mono" id="connect-cmd">connect ' + Q.esc(m.server_addr) + '</div>' +
+      '<div class="connect-actions">' +
+        '<button class="btn btn-primary" id="connect-match">Connect to match</button>' +
+        '<button class="btn" id="copy-connect">Copy console command</button>' +
+        '<button class="btn btn-ghost" id="copy-link">Copy Steam link</button>' +
+      '</div>' +
+      '<label class="check-row" style="margin-top:12px"><input type="checkbox" id="auto-connect"> Auto-connect when a match is ready (client only)</label>' +
+      '<div class="tiny muted" style="margin-top:4px">If your browser asks to open Steam links, choose Allow.</div>' +
+      '</div>';
+  }
+
   function schedule(state) {
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = null;
@@ -116,19 +134,12 @@
           '<h1 style="font-size:clamp(30px,5vw,48px)">Match room</h1></div>' +
           '<span class="pill">' + Q.esc(m.state) + '</span></div>' +
         scene(m, v, players) +
+        connectPanel(m) +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Server</h3>' +
           (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
           '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr) : 'Not assigned') + '</span></div>' +
           '<div class="kv"><span>Created</span><span>' + Q.timeAgo(m.created_at) + '</span></div>' +
-          (m.server_addr
-            ? '<div class="connect-box"><div class="tiny muted">CONSOLE COMMAND</div>' +
-              '<div class="mono" id="connect-cmd">connect ' + Q.esc(m.server_addr) + '</div>' +
-              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
-              '<button class="btn btn-sm" id="copy-connect">Copy command</button>' +
-              (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Open in Steam</a>' : '') +
-              '</div></div>'
-            : '') +
         '</div>' +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Scoreboard</h3><span class="pill pill-muted">' + players.length + ' player(s)</span></div>' +
         (players.length
@@ -168,10 +179,28 @@
           } catch (e) { Q.toast(e.message, true); }
         });
       });
-      const copyConnect = document.getElementById('copy-connect');
-      if (copyConnect) copyConnect.addEventListener('click', function () {
-        Q.copy(document.getElementById('connect-cmd').textContent, 'Connect command copied');
-      });
+      const connectBtn = document.getElementById('connect-match');
+      if (connectBtn) {
+        const steam = m.connect_url && String(m.connect_url).indexOf('steam://') === 0
+          ? m.connect_url : 'steam://connect/' + m.server_addr;
+        const go = function () { location.href = steam; };
+        connectBtn.addEventListener('click', go);
+        document.getElementById('copy-connect').addEventListener('click', function () {
+          Q.copy(document.getElementById('connect-cmd').textContent, 'Console command copied');
+        });
+        document.getElementById('copy-link').addEventListener('click', function () {
+          Q.copy(steam, 'Steam link copied');
+        });
+        const ac = document.getElementById('auto-connect');
+        try { ac.checked = localStorage.getItem('q_auto_connect') === '1'; } catch (_) {}
+        ac.addEventListener('change', function () {
+          try { localStorage.setItem('q_auto_connect', ac.checked ? '1' : '0'); } catch (_) {}
+        });
+        if (ac.checked && Q.isClient() && !window.__autoConnected) {
+          window.__autoConnected = true;
+          setTimeout(go, 1200);
+        }
+      }
       const form = document.getElementById('report-form');
       if (form) form.addEventListener('submit', async function (e) {
         e.preventDefault();

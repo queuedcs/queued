@@ -612,6 +612,16 @@ The 5v5 team rating model is still solo/duo only: team-mode events are stored bu
 | 3 | Wired vs Wi-Fi / exact ping | Not possible reliably | Browsers do not reliably expose the connection type or CS2 server ping. Region plus server load is the current proxy; real ping can come from each client later |
 | 4 | Verify | Done | `SERVER TEST: ALL PASS`, `smoke.py` ALL PASS |
 
+## Round 50: FACEIT-style connect panel
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | After veto, show a connect popup with the link/command | Done | Connect hero with server address, `connect IP:PORT`, and copy buttons |
+| 2 | Let people connect with one click | Done | "Connect to match" opens `steam://connect/...`; the browser asks to allow Steam links, the Electron client opens them externally |
+| 3 | Auto-connect in the client | Done (opt-in) | "Auto-connect when a match is ready (client only)" checkbox, saved locally; only fires in the client |
+| 4 | Integrate with veto and matchmaking | Done | The panel renders from the match server assigned when veto completes |
+| 5 | Verify | Done | Veto UI test: connect panel present, `connect 1.2.3.4:27015`, auto checkbox present, no overflow |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
