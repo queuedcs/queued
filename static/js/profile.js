@@ -600,9 +600,21 @@
       const d = await Q.get('/api/profile/' + encodeURIComponent(ident));
       render(d.profile);
     } catch (e) {
-      root.innerHTML = '<div class="empty"><strong>Profile not found</strong>' +
-        'No Queued account matches that SteamID64 or vanity URL.' +
-        '<div style="margin-top:16px"><a class="btn btn-sm" href="/lobby">Go to lobby</a></div></div>';
+      if (e.status === 401 || e.status === 403) {
+        root.innerHTML = '<div class="empty"><strong>Sign in to view this profile</strong>' +
+          'This page is private right now.' +
+          '<div style="margin-top:16px"><a class="btn btn-sm" href="/signin?next=' +
+          encodeURIComponent(location.pathname) + '">Sign in with Steam</a></div></div>';
+      } else if (e.status === 404) {
+        root.innerHTML = '<div class="empty"><strong>Profile not found</strong>' +
+          'No Queued account matches "' + Q.esc(ident) + '". Try their SteamID64 or exact vanity URL.' +
+          '<div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+          '<a class="btn btn-sm" href="/friends">Friends</a>' +
+          '<a class="btn btn-sm btn-ghost" href="/leaderboard">Rankings</a></div></div>';
+      } else {
+        root.innerHTML = '<div class="empty"><strong>Could not load this profile</strong>' +
+          Q.esc(e.message || 'Try again in a moment.') + '</div>';
+      }
     }
   }
   load();
