@@ -62,7 +62,7 @@ The new monthly Payment Link cannot attach a SteamID by itself, so it cannot cre
 Queued account. Either add a SteamID64 custom field to the link, or give me a restricted Stripe key
 and the price ID so `/api/checkout/plus` can attach it automatically.
 Do **not** reuse the ClearDesk `$149 every 6 months` Payment Link or product.
-1. In the existing Stripe account, create a product **Queued Plus** with a **$5/month recurring** price.
+1. In the existing Stripe account, create a product **Queued Plus** with a **$3.99/month recurring** price.
 2. Recommended: server-side Checkout (I build it) so the buyer's `steamid64` is attached automatically.
    That needs a restricted Stripe secret key and the price ID saved through the owner helper (never in chat).
    Alternatively a Payment Link can collect SteamID64 in a custom field, but the webhook then needs to read it.

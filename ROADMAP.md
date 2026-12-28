@@ -5,7 +5,7 @@
 - Play page: "Queue up" — your avatar, region, solo/duo, pointed-end slots, click friend slot → online friends popup, friends-online panel, live server state. Map veto + knife round belong on the game server at match start, not in web map picks.
 - Map photo library: 10 owner photos (Mirage, Inferno ×2, Nuke, Anubis, Ancient, Train, Dust II, Vertigo, Cache) optimized to web JPEGs, cycling on the home hero and selectable as profile banners.
 - Profile: inline .rip headline stats (public page, no key needed), 1–5 star community reputation with tags, badge shelf, accent presets, Plus tenure tier.
-- Plus: $5/mo target, cumulative paid-month tiers preserved across lapses, creator always upgraded, header shows "Upgraded" instead of an Upgrade button for Plus accounts.
+- Plus: $3.99/mo, cumulative paid-month tiers preserved across lapses, creator always upgraded, header shows "Upgraded" instead of an Upgrade button for Plus accounts.
 
 ## Launcher decision (later, optional)
 Ship a tiny optional desktop launcher only after the web flow is proven with real players.

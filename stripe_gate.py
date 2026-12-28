@@ -131,6 +131,14 @@ def handle_event(event: dict) -> tuple[str, int]:
     if isinstance(data.get("metadata"), dict):
         metadata.update(data["metadata"])
     custom = metadata.get("steamid64") or ""
+    if not custom and isinstance(data.get("custom_fields"), list):
+        # Payment Links can collect a SteamID64 custom field.
+        for f in data["custom_fields"]:
+            if str(f.get("key", "")).lower() in ("steamid64", "steamid", "steam_id"):
+                val = str((f.get("text") or {}).get("value", "")).strip()
+                if val.isdigit() and len(val) == 17:
+                    custom = val
+                break
     if not str(custom).isdigit() or len(str(custom)) != 17:
         custom = ""
     customer_id = str(data.get("customer", ""))
