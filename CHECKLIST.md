@@ -461,6 +461,18 @@ Final suites: `check.py`, `smoke.py`, `tests/test_separation.py`, `tests/test_fo
 
 `FRIENDS UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
 
+## Round 38: real Windows client installed
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Build and open the actual client | Done | Electron Windows zip built on the Linux box, installed to `%LOCALAPPDATA%\\QueuedClient`, launched (`Queued.exe`, 4 normal Electron processes), Desktop shortcut created |
+| 2 | Pin to taskbar | Attempted | Windows `taskbarpin` verb invoked; Windows 11 may still require right-click → Pin to taskbar |
+| 3 | Stay signed in | Done | `SESSION_DAYS` raised to 90 and Electron keeps its profile cookies between launches |
+| 4 | Tab icon matches the Queued logo | Done | 16/32/180 PNG favicons generated from the Q mark; `/assets/icon-32.png` returns 200 and `app.js` references it |
+| 5 | No start on boot | Done | Electron has no login item; no Queued Startup or Run entry |
+| 6 | Don't hurt game performance | Best effort | Background throttling and hidden-window polling pauses. Measured about 600 MB across Electron processes while open, so close it during a match for zero impact |
+| 7 | Stable URL for Steam login | Done | `PUBLIC_BASE=https://www.queuedcs.com`; Steam `return_to` verified to use that host |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

@@ -118,11 +118,21 @@
   async function initShell() {
     if (new URLSearchParams(location.search).get('app') === '1') document.body.classList.add('app-window');
     if (!document.querySelector('link[rel="icon"]')) {
-      const icon = document.createElement('link');
-      icon.rel = 'icon';
-      icon.type = 'image/svg+xml';
-      icon.href = '/favicon.svg';
-      document.head.appendChild(icon);
+      [['32x32', '/assets/icon-32.png'], ['16x16', '/assets/icon-16.png']].forEach(function (pair) {
+        const icon = document.createElement('link');
+        icon.rel = 'icon';
+        icon.type = 'image/png';
+        icon.sizes = pair[0];
+        icon.href = pair[1];
+        document.head.appendChild(icon);
+      });
+    }
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+      const apple = document.createElement('link');
+      apple.rel = 'apple-touch-icon';
+      apple.sizes = '180x180';
+      apple.href = '/assets/icon-180.png';
+      document.head.appendChild(apple);
     }
     if (!document.querySelector('link[rel="manifest"]')) {
       const man = document.createElement('link');

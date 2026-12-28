@@ -1,3 +1,4 @@
+const path = require('path');
 const { app, BrowserWindow, Menu, session, shell } = require('electron');
 
 const APP_URL = 'https://www.queuedcs.com';
@@ -19,6 +20,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
+  app.setAppUserModelId('com.queuedcs.client');
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
@@ -31,6 +33,7 @@ if (!app.requestSingleInstanceLock()) {
       minWidth: 900,
       minHeight: 600,
       autoHideMenuBar: true,
+      icon: path.join(__dirname, 'build', 'icon.ico'),
       backgroundColor: '#101722',
       webPreferences: {
         contextIsolation: true,
