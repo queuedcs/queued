@@ -41,7 +41,7 @@ DEFAULTS = {
     "PRIVATE_ACCESS_KEY": "",
     "CLIENT_SIGNING_SECRET": "",
     "CREATOR_STEAMID64": "",
-    "COFOUNDER_STEAMID64": "",
+    "STAFF_STEAMID64": "",
     "STAFF_TITLE": "Staff",
 }
 
@@ -82,6 +82,11 @@ def load_env() -> dict[str, str]:
                         cfg[key] = str(data[key]).strip()
         except Exception:
             pass
+    # Compatibility: older deployments used COFOUNDER_STEAMID64 for operations
+    # staff. Read it once and keep only the neutral STAFF_STEAMID64 key in CFG.
+    legacy_staff = cfg.pop("COFOUNDER_STEAMID64", "")
+    if not cfg.get("STAFF_STEAMID64") and legacy_staff:
+        cfg["STAFF_STEAMID64"] = legacy_staff
     for key in ("HOST", "PORT", "PUBLIC_BASE", "PRIVATE_ACCESS_KEY"):
         if key in os.environ:
             cfg[key] = os.environ[key]

@@ -75,7 +75,7 @@ td { vertical-align: middle; }
 .frame-opt-name { font-family: var(--font-display); letter-spacing: .06em; text-transform: uppercase; line-height: 1.1; text-align: center; }
 .brand small { font-family: var(--font-body); font-size: 10px; letter-spacing: .24em; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .creator-chip { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
-.cofounder-chip { color: #cfe6ff; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
+.staff-chip { color: #cfe6ff; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
 .ff-chip { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); background: color-mix(in srgb, var(--gold) 9%, transparent); }
 [data-theme="light"] .creator-chip,
 [data-theme="light"] .ach-badge.tone-gold,

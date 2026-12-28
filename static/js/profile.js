@@ -197,7 +197,7 @@
       '<span class="pill pill-muted">' + Q.esc(p.region) + '</span>' +
       Q.tierChip(p) +
       (p.isCreator ? Q.creatorBadge() : '') +
-      (p.isCofounder ? Q.staffBadge(p.staffTitle) : '') +
+      (p.isStaff ? Q.staffBadge(p.staffTitle) : '') +
       (p.isFounderFriend && !p.isCreator ? Q.founderFriendBadge() : '') +
       (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Referred by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
       (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
@@ -303,7 +303,7 @@
             '<div class="kv"><span>Membership</span><span>' +
               (p.tier ? 'Queued Plus · ' + Q.esc(p.tier.name) + ' (' + Q.esc(p.paidMonths || 0) + ' paid months)'
                 : p.isCreator ? 'Founder access'
-                  : p.isCofounder ? 'Staff access' + (p.staffTitle ? ' · ' + Q.esc(p.staffTitle) : '')
+                  : p.isStaff ? 'Staff access' + (p.staffTitle ? ' · ' + Q.esc(p.staffTitle) : '')
                     : p.hasPlus ? 'Plus (friend of founder)' : 'Free') + '</span></div>' +
             '<div class="kv"><span>Badges earned</span><span>' + Q.esc((p.badges || []).length) + ' / ' + Q.esc((p.badgeCatalog || []).length) + '</span></div>' +
           '</div>' +
@@ -388,9 +388,9 @@
     const s = p.socials || {};
     let cos = { cosmetics: [], owned: [] };
     try { cos = await Q.get('/api/cosmetics'); } catch (_) {}
-    const founder = !!(p.isCreator || p.isCofounder);
+    const fullAccess = !!(p.isCreator || p.isStaff);
     let bgs = [];
-    if (founder) {
+    if (fullAccess) {
       try { bgs = (await Q.get('/api/backgrounds')).backgrounds || []; } catch (_) {}
     }
     const ownedIds = cos.owned || [];
@@ -471,10 +471,10 @@
         '<div class="field"><label for="voice-device">Microphone</label>' +
           '<select id="voice-device"><option value="">Default</option></select></div>' +
       '</div>' +
-      (founder
+      (fullAccess
         ? '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
           '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
-          '<div class="tiny muted" id="bg-upload-msg">Founders only. Up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
+          '<div class="tiny muted" id="bg-upload-msg">Creator and staff only. Up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
           '</div>'
         : '') +
       '<div class="form-row">' +

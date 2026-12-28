@@ -18,8 +18,9 @@ app.BG_DIR.mkdir(parents=True, exist_ok=True)
 
 CREATOR = "76561199879732403"
 app.CFG["CREATOR_STEAMID64"] = CREATOR
-COFOUNDER = "76561198811753514"
-app.CFG["COFOUNDER_STEAMID64"] = COFOUNDER
+STAFF = "76561198811753514"
+app.CFG["STAFF_STEAMID64"] = STAFF
+app.CFG["STAFF_TITLE"] = "Director of Operations"
 NEW = "76561198000000090"
 now = db.now()
 
@@ -38,7 +39,7 @@ with db.connect() as conn:
     conn.execute("INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at) VALUES (?,?,?,?,?,?)",
                  (CREATOR, 1, "OWNER123", "Owner", now, now))
     conn.execute("INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at) VALUES (?,?,?,?,?,?)",
-                 (COFOUNDER, 2, "CO123456", "Co", now, now))
+                 (STAFF, 2, "STAFF001", "Staff", now, now))
     for i, cid in enumerate(("bg-grid", "frame-lumen-red", "badge-founder")):
         conn.execute("INSERT INTO cosmetics (id,name,kind,tier,active,sort_order) VALUES (?,?,?,?,1,?)",
                      (cid, cid, cid.split("-")[0], "paid", i))
@@ -94,14 +95,20 @@ with db.connect() as conn:
     assert captured.get("status") == 403
 
     captured.clear()
-    h.upload_background(conn, COFOUNDER, {"mime": "image/png", "data": png})
-    print("cofounder upload:", captured.get("status"))
+    h.upload_background(conn, STAFF, {"mime": "image/png", "data": png})
+    print("staff upload:", captured.get("status"))
     assert captured.get("status") == 200
 
-    cu = app.user_public(conn, COFOUNDER)
-    print("cofounder:", {k: cu[k] for k in ("isCofounder", "hasPlus")}, "owned:", len(cu["ownedCosmetics"]))
-    assert cu["isCofounder"] is True and cu["hasPlus"] is True
+    cu = app.user_public(conn, STAFF)
+    print("staff:", {k: cu[k] for k in ("isStaff", "staffTitle", "hasPlus")}, "owned:", len(cu["ownedCosmetics"]))
+    assert cu["isStaff"] is True and cu["hasPlus"] is True
+    assert cu["staffTitle"] == "Director of Operations"
+    assert "isCofounder" not in cu
     assert len(cu["ownedCosmetics"]) == len(app.all_cosmetic_ids(conn))
+    owner = app.user_public(conn, CREATOR)
+    assert owner["isCreator"] is True and owner["isStaff"] is False and owner["staffTitle"] == ""
+    assert app.agent_of(conn, STAFF)["isStaff"] is True
+    assert "isCofounder" not in app.agent_of(conn, STAFF)
 
     nu = app.user_public(conn, NEW)
     print("new user referredBy:", nu["referredBy"])
@@ -131,15 +138,15 @@ with db.connect() as conn:
     print("redacted log:", logbuf.getvalue().strip())
     assert "SUPERSECRET" not in logbuf.getvalue()
 
-    assert app.has_shared_match(conn, NEW, COFOUNDER) is False
+    assert app.has_shared_match(conn, NEW, STAFF) is False
     conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at) VALUES ('SH1','NA','solo','Mirage','finished',?)", (now,))
-    for s in (NEW, COFOUNDER):
+    for s in (NEW, STAFF):
         conn.execute("""INSERT INTO match_players
           (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
           VALUES ('SH1',?,'A','W',1000,1000,0,0,0,0,0,0,0,1)""", (s,))
     conn.commit()
-    print("shared match after:", app.has_shared_match(conn, NEW, COFOUNDER))
-    assert app.has_shared_match(conn, NEW, COFOUNDER) is True
+    print("shared match after:", app.has_shared_match(conn, NEW, STAFF))
+    assert app.has_shared_match(conn, NEW, STAFF) is True
 
     captured.clear()
     h.save_voice_settings(conn, NEW, {"micMode": "push", "pttKey": "Mouse5", "micDevice": "abc123"})
@@ -169,7 +176,7 @@ with db.connect() as conn:
         app.CFG["STRIPE_SECRET_KEY"] = ""
         app.CFG["STRIPE_PRICE_PLUS"] = ""
         captured.clear()
-        h.create_plus_checkout(COFOUNDER)
+        h.create_plus_checkout(STAFF)
         print("checkout unconfigured:", captured.get("status"), captured.get("obj"))
         assert captured.get("status") == 503
         app.CFG["STRIPE_SECRET_KEY"] = "sk_test_dummy"
@@ -181,7 +188,7 @@ with db.connect() as conn:
             def read(self, n=-1): return b'{"url":"https://checkout.stripe.com/c/pay/test"}'
 
         def fake(req, timeout=0):
-            assert b"price_test" in req.data and COFOUNDER.encode() in req.data
+            assert b"price_test" in req.data and STAFF.encode() in req.data
             assert b"metadata%5Bproduct%5D=duo" in req.data
             return FakeResp()
 
@@ -189,7 +196,7 @@ with db.connect() as conn:
         app.urllib.request.urlopen = fake
         try:
             captured.clear()
-            h.create_plus_checkout(COFOUNDER)
+            h.create_plus_checkout(STAFF)
             print("checkout configured:", captured.get("status"), captured.get("obj"))
             assert captured["obj"]["url"].startswith("https://checkout.stripe.com/")
         finally:

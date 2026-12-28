@@ -202,17 +202,19 @@ def is_creator(steamid64: str) -> bool:
     return bool(owner and steamid64 == owner)
 
 
-def is_cofounder(steamid64: str) -> bool:
-    ids = {x.strip() for x in CFG.get("COFOUNDER_STEAMID64", "").split(",") if x.strip()}
+def is_staff(steamid64: str) -> bool:
+    """Operations staff listed in STAFF_STEAMID64 (not the creator)."""
+    ids = {x.strip() for x in CFG.get("STAFF_STEAMID64", "").split(",") if x.strip()}
     return bool(steamid64 and steamid64 in ids)
 
 
-def is_founder(steamid64: str) -> bool:
-    return is_creator(steamid64) or is_cofounder(steamid64)
+def has_full_access(steamid64: str) -> bool:
+    """Creator or operations staff: free Plus, all cosmetics, background uploads."""
+    return is_creator(steamid64) or is_staff(steamid64)
 
 
 def staff_title(steamid64: str) -> str:
-    if not is_cofounder(steamid64):
+    if not is_staff(steamid64):
         return ""
     return (CFG.get("STAFF_TITLE") or "Staff").strip()[:40]
 
@@ -239,7 +241,7 @@ def tier_for(conn, steamid64: str, membership: str) -> dict | None:
 def has_plus(conn, steamid64: str, membership: str) -> bool:
     # Friends of the creator get Plus while the friendship is accepted; it is
     # recomputed on every request, so removing the friend revokes it.
-    return membership == "duo" or is_founder(steamid64) or is_friend_of_creator(conn, steamid64)
+    return membership == "duo" or has_full_access(steamid64) or is_friend_of_creator(conn, steamid64)
 
 
 def all_cosmetic_ids(conn) -> list[str]:
@@ -247,7 +249,7 @@ def all_cosmetic_ids(conn) -> list[str]:
 
 
 def owns_cosmetic(conn, sid: str, cosmetic_id: str) -> bool:
-    if is_founder(sid):
+    if has_full_access(sid):
         return bool(conn.execute("SELECT 1 FROM cosmetics WHERE id=? AND active=1", (cosmetic_id,)).fetchone())
     return bool(conn.execute(
         "SELECT 1 FROM user_cosmetics WHERE steamid64=? AND cosmetic_id=?", (sid, cosmetic_id)
@@ -320,17 +322,17 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u["rank"], u["rankColor"] = rank_for(u["elo"])
     u["qidLabel"] = qid_label(u.get("qid"))
     u["isCreator"] = is_creator(steamid64)
-    u["isCofounder"] = is_cofounder(steamid64)
+    u["isStaff"] = is_staff(steamid64)
     u["staffTitle"] = staff_title(steamid64)
     u["isFounderFriend"] = is_friend_of_creator(conn, steamid64)
     u["discordLinked"] = bool(u.get("discord_id"))
-    u["canMatchmake"] = bool(u.get("invited_by")) or is_founder(steamid64) or is_friend_of_creator(conn, steamid64)
+    u["canMatchmake"] = bool(u.get("invited_by")) or has_full_access(steamid64) or is_friend_of_creator(conn, steamid64)
     u["hasPlus"] = has_plus(conn, steamid64, u["membership"])
     u["tier"] = tier_for(conn, steamid64, u["membership"])
     u["paidMonths"] = paid_months_of(conn, steamid64)
     u["display_name"] = display_of(u)
     u["ownedCosmetics"] = (
-        all_cosmetic_ids(conn) if is_founder(steamid64)
+        all_cosmetic_ids(conn) if has_full_access(steamid64)
         else [r["cosmetic_id"] for r in conn.execute(
             "SELECT cosmetic_id FROM user_cosmetics WHERE steamid64=?", (steamid64,)
         )]
@@ -350,7 +352,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
                     "vanity": r["vanity"] or "",
                     "steamid64": r["steamid64"],
                 }
-    u["clientInviteOk"] = (not invited) or is_founder(steamid64) or \
+    u["clientInviteOk"] = (not invited) or has_full_access(steamid64) or \
         is_friend_of_creator(conn, steamid64) or inviter_client
     confirmed = conn.execute(
         """SELECT COUNT(*) FROM match_players mp JOIN matches m ON m.id=mp.match_id
@@ -664,7 +666,7 @@ def agent_of(conn, steamid64: str) -> dict:
     d["qidLabel"] = qid_label(d.get("qid"))
     d["display_name"] = display_of(d)
     d["isCreator"] = is_creator(steamid64)
-    d["isCofounder"] = is_cofounder(steamid64)
+    d["isStaff"] = is_staff(steamid64)
     d["staffTitle"] = staff_title(steamid64)
     d["isFounderFriend"] = is_friend_of_creator(conn, steamid64)
     d["hasPlus"] = has_plus(conn, steamid64, d["membership"])
@@ -1432,7 +1434,7 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT * FROM cosmetics WHERE active=1 ORDER BY sort_order"
                 ).fetchall()
                 owned = (
-                    all_cosmetic_ids(conn) if is_founder(sid)
+                    all_cosmetic_ids(conn) if has_full_access(sid)
                     else [r["cosmetic_id"] for r in conn.execute(
                         "SELECT cosmetic_id FROM user_cosmetics WHERE steamid64=?", (sid,)
                     )] if sid else []
@@ -3031,8 +3033,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def upload_background(self, conn, sid, data):
-        if not is_founder(sid):
-            self.send_json({"error": "Background uploads are limited to the founders"}, 403)
+        if not has_full_access(sid):
+            self.send_json({"error": "Background uploads are limited to the creator and staff"}, 403)
             return
         if not rate_ok(sid, "background-upload", 5, 3600):
             self.send_json({"error": "Too many uploads. Try again later."}, 429)

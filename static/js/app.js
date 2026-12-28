@@ -53,7 +53,7 @@
   Q.staffBadge = function (title) {
     const full = title || 'Staff';
     const short = full.split(/\s+/).map(function (w) { return w[0] || ''; }).join('').toUpperCase().slice(0, 4) || 'Staff';
-    return '<span class="pill cofounder-chip" title="' + Q.esc(full) + '" aria-label="' + Q.esc(full) + '">' +
+    return '<span class="pill staff-chip" title="' + Q.esc(full) + '" aria-label="' + Q.esc(full) + '">' +
       Q.esc(short) + '</span>';
   };
 
@@ -195,7 +195,7 @@
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +
             Q.avatarOf(user, 24) +
             '<span>' + Q.esc(Q.nameOf(user)) + '</span>' +
-            (user.isCreator ? ' ★' : '') + (user.isCofounder ? ' ✦' : '') +
+            (user.isCreator ? ' ★' : '') + (user.isStaff ? ' ✦' : '') +
             (user.isFounderFriend && !user.isCreator ? ' ❖' : '') +
           '</button>' +
           '<div class="account-dropdown" id="q-account-dropdown" hidden>' +

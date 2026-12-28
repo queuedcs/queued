@@ -15,8 +15,10 @@
     const u = Q.session.user, cfg = Q.session.config || {};
     const link = cfg.plusPaymentLink || cfg.duoPaymentLink || '';
     const paid = u ? (u.paidMonths || 0) : null;
-    const founder = !!(u && (u.isCreator || u.isCofounder));
-    const effective = founder ? 48 : paid;
+    const creator = !!(u && u.isCreator);
+    const staff = !!(u && u.isStaff);
+    const fullAccess = creator || staff;
+    const effective = fullAccess ? 48 : paid;
     let currentIdx = -1;
     if (effective !== null) TIERS.forEach(function (t, i) { if (effective >= t.months) currentIdx = i; });
     let cta;
@@ -42,7 +44,8 @@
       '</div>' +
       '<div class="panel tenure-panel" style="margin-top:20px"><div class="panel-head"><h3>Paid-tenure tiers</h3><span class="pill pill-muted">Cumulative months</span></div>' +
       '<div class="tiny muted" style="margin-bottom:12px">' +
-        (founder ? 'Founder access includes every tier.'
+        (creator ? 'Creator access includes every tier.'
+          : staff ? 'Staff access includes every tier.'
           : paid === null ? 'Sign in to see where you are.'
             : 'You have ' + paid + ' cumulative paid month(s).') + '</div>' +
       '<div class="tenure-ladder">' + TIERS.map(function (t, i) {

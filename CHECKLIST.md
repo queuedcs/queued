@@ -223,10 +223,10 @@ Root cause: the stage height was being driven by the slot height, so shrinking t
 |---|---------|--------|---------------------|
 | 1 | Steam sign-in must not create an account without an invite code | Done | New accounts need a valid code from an existing player. Isolated test: no code → `/signin?error=invite` and zero user rows; with the owner's code → account created with `invited_by` set; existing users still sign in normally |
 | 2 | Never bypass the gate through payments | Done | Stripe events no longer create users; an unknown SteamID is logged and ignored |
-| 3 | Co-founder badge for your boy | Done | `COFOUNDER_STEAMID64` set in owner env; profile shows one Co-founder chip, no Creator chip |
-| 4 | Give him all shop items to customize | Done | Founder access returns the whole cosmetic catalog; his profile reports `hasPlus: true` and every catalog item owned |
-| 5 | Only founders can upload backgrounds | Done | Server returns 403 for a regular account, 200 for the co-founder; the upload field is hidden for everyone else |
-| 6 | Show "referred by" user on the profile | Done | His profile shows "Referred by 𝙯𝙤𝙪". The owner's incorrect `invited_by` row was cleared and the co-founder's set to the owner |
+| 3 | Operations staff badge for your boy | Done | `STAFF_STEAMID64` set in owner env (old key `COFOUNDER_STEAMID64` still read as a fallback); profile shows the operations title chip, no Creator chip |
+| 4 | Give him all shop items to customize | Done | Staff access returns the whole cosmetic catalog; his profile reports `hasPlus: true` and every catalog item owned |
+| 5 | Only the creator and staff can upload backgrounds | Done | Server returns 403 for a regular account, 200 for operations staff; the upload field is hidden for everyone else |
+| 6 | Show "referred by" user on the profile | Done | His profile shows "Referred by 𝙯𝙤𝙪". The owner's incorrect `invited_by` row was cleared and the operations staff member's set to the owner |
 | 7 | Why his profile and skins were missing | Explained | His Steam profile was private, so no name/avatar could be read; it now resolves as "Milky". Skins still depend on his Steam inventory privacy |
 
 ## Round 21: free-plan duo invites
@@ -236,7 +236,7 @@ Root cause: the stage height was being driven by the slot height, so shrinking t
 | 1 | Leave the real buddy on the free plan | Done | No membership or subscription row was changed |
 | 2 | Make a mock free profile to test | Done in isolation only | A free test account was created in a temporary copy of the app, never in the live database (real-data rule) |
 | 3 | Free accounts must not invite each other | Confirmed | UI shows "Inviting a friend needs Queued Plus. See Plus"; server returns `403 {"upgrade": true}` |
-| 4 | Explain the invite your buddy sent | Explained | If that buddy is the co-founder, he has founder access without a paid subscription. A regular free account is blocked, as tested |
+| 4 | Explain the invite your buddy sent | Explained | If that buddy is operations staff, he has full access without a paid subscription. A regular free account is blocked, as tested |
 
 ## Round 22
 
@@ -247,7 +247,7 @@ Root cause: the stage height was being driven by the slot height, so shrinking t
 | 3 | Readying up should put players in queue ("Queued up") | Done | Ready toggles the slot to "Queued up"; when everyone is ready and a server is live, the lobby switches to `finding` automatically |
 | 4 | Before Season One, Ready up should shake and say it can't | Done | UI: shake animation + "Can't ready up right now. Season One hasn't started." Server: `409 Season One has not started yet` |
 | 5 | Light mode should be cream, not harsh white | Done | Light palette is now warm cream surfaces with the existing blue accents; checked in a light-mode screenshot |
-| 6 | Co-founder emblems | Already done | He has the Co-founder chip and the full cosmetic catalog from Round 20 |
+| 6 | Staff emblem | Already done | He has the operations title chip and the full cosmetic catalog from Round 20 |
 
 ## Round 23: all 29 audit items
 
@@ -293,7 +293,7 @@ Residual notes are recorded in items 1, 3 and 19; none of them hides a broken us
 |---|---------|--------|---------------------|
 | 1 | Friends of the creator get the subscription free | Done | Accepted friends get `hasPlus`; it is recomputed live. Test: friend `hasPlus: True`, after unfriend `False` |
 | 2 | Founders Friend badge shown | Done | New "Founder's Friend" chip on profile, header and friends list |
-| 3 | Milky in the subscription for free | Already covered | Milky is co-founder, so he has full access without paying. No Stripe subscription was changed |
+| 3 | Milky in the subscription for free | Already covered | Milky is operations staff, so he has full access without paying. No Stripe subscription was changed |
 | 4 | New monthly Stripe link / wrong company | Needs owner action | The link cannot attach a SteamID, and the Stripe account is ClearDesk Automation. Use the price ID + restricted key with `/api/checkout/plus`, or add a SteamID custom field |
 | 5 | queuedcs.com setup | Needs owner action | Domain is registered at Squarespace. Move nameservers to Cloudflare for the tunnel. Do not build a Squarespace site or use Paylinks |
 
@@ -430,7 +430,7 @@ The Electron installer cannot be built in this environment (no Node/Rust toolcha
 | 14 | Zero-match players ranked | Fixed | Solo ladder requires a confirmed solo match. Test asserts zero-match player excluded. |
 | 15 | Silent ticket email failure | Fixed | Two retries, then a `ticket-email-failed` audit row. Tested. |
 | 16 | Duo region filter | Fixed | Matches either pair member's region. |
-| 17 | Co-founder "Free" label | Fixed | Shows Founder access. |
+| 17 | Staff "Free" label | Fixed | Shows Staff access. |
 | 18 | Stale README | Fixed | Rewritten for the current product. |
 | 19 | Dead sign-in branch | Fixed | Removed. |
 | 20 | Half-star rounding | Fixed | Renders `½` instead of rounding up. |
@@ -510,7 +510,7 @@ Final suites: `check.py`, `smoke.py`, separation, founder, Stripe and device-log
 | # | Request | Status | How it was verified |
 |---|---------|--------|---------------------|
 | 1 | Show photos of the top-10 reward skins wherever the rewards are listed | Done | Pulled the real Steam item art for all 10 skins, stored under `static/assets/rewards`, and wired each reward entry. All 10 return HTTP 200 with real image sizes. |
-| 2 | Milky is not a co-founder; give him an operations/oversight title but keep free access | Done | `STAFF_TITLE=Director of Operations`; the Co-founder chip is replaced by that title on profile, account and friends. Founder access, free Plus and all cosmetics are unchanged (`staffTitle: Director of Operations`, `hasPlus: True`). |
+| 2 | Milky is not a co-founder; give him an operations/oversight title but keep free access | Done | `STAFF_TITLE=Director of Operations`; the operations title chip is shown on profile, account and friends. Staff access, free Plus and all cosmetics are unchanged (`staffTitle: Director of Operations`, `hasPlus: True`). Internal naming was neutralized to `STAFF_STEAMID64` / `isStaff` in Wave 3. |
 | 3 | Verify | Done | `FOUNDER TEST: ALL PASS`, reward image check 10/10, `check.py` + `smoke.py` ALL PASS. |
 
 ## Round 43: shop pricing and the 25-item audit
@@ -538,7 +538,7 @@ Audit status:
 18 ✅ mail subject is sanitized
 19 ✅ only the team captain can ban
 20 ✅ veto polling pauses when hidden
-21 ⚠️ preload IPC still exists but is unused; internal "cofounder" naming remains
+21 ✅ preload IPC removed and internal naming neutralized to `STAFF_STEAMID64` / `isStaff` (Wave 3)
 22 ✅ CI now runs the live smoke test
 23 ✅ housekeeping clears expired client logins
 24 ✅ docs point at www until root DNS is fixed
@@ -655,7 +655,24 @@ Also fixed a startup-order schema bug where an index referenced a migrated colum
 | 3 | Clear region guidance at accept and connect | Done | Accept overlay names the match region and reminds you to switch; match connect banner shows the match region with a one-click "Set my queue region" button |
 | 4 | Verify | Done | `REGION UI TEST: ALL PASS`, `MATCHMAKING TEST: ALL PASS` (NA/EU/Asia isolated), `smoke.py` ALL PASS |
 
+## Wave 2: security audit fixes (items 1, 4, 8, 9)
+
+| Item | Change | Verified |
+|------|--------|----------|
+| 1 | Duo queue temporarily disabled; solo 5v5 only | `lobby_create` returns 403 `duoDisabled`; plus copy no longer promises duo matchmaking |
+| 4 | Server-signed `q_client` marker bound to session + `client_bound` column; `/api/me` returns `isClient`; `Q.isClient()` requires signed marker and Electron bridge | `test_wave2.py`: forged cookie/query/marker rejected; genuine handshake accepted |
+| 8 | `subscriptions` keyed by `stripe_subscription_id`; membership derived from active rows; price + `usd` currency enforced for paid products; tenure sums across subscriptions | `test_stripe.py`: multiple subscriptions coexist, guards reject bad price/currency, refunds recompute membership; legacy table migration tested |
+| 9 | Device codes expire in 300s; random `clientSecret` required to poll; approval needs signed session-bound nonce and warns "Queued Windows client"; persistent SQLite rate limiter in `data/rate_limits.db` | `test_wave2.py`: no-secret/wrong-secret polling, replayed/expired codes, foreign nonce rejected; limiter persists across restarts |
+
+## Wave 3: item 10 naming cleanup and IPC removal
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Staff naming | `COFOUNDER_STEAMID64` → `STAFF_STEAMID64` (legacy env still mapped on load); `is_cofounder`/`is_founder` → `is_staff`/`has_full_access`; API `isCofounder` → `isStaff`; CSS `.cofounder-chip` → `.staff-chip`; UI copy says creator and staff | `test_wave3.py` + `test_founders.py`: staff keeps Plus, full catalog and uploads; no stale naming in runtime code/static assets |
+| Unused IPC removed | Deleted `queued:browser-login` handler (Electron `main.js`) and `browserLogin` preload bridge; `preload.js` exposes only the static `queuedClient` marker; dropped `ipcMain`/`net` imports and `?client=1` start param | Node syntax checks; `test_wave3.py` static audit; client sign-in uses the signed web handshake from Wave 2 |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
-- Real data only: 1 real Steam user, 0 matches, verified revenue $0.00.
+- Real data only: 2 real Steam users, 0 matches, verified revenue $0.00.
+- Client EXE must be rebuilt after Wave 2/3 to pick up the signed handshake and removed IPC; existing sessions sign in once more.

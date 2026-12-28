@@ -37,6 +37,7 @@ Also set `PUBLIC_BASE` in `~/queued/owner/queued.env` to the exact public HTTPS 
 - `STEAM_API_KEY`: optional enrichment from Steam Web API (country + profile URL).
   Public Steam profile XML already provides the real display name and avatar with no key.
 - `CREATOR_STEAMID64`: creator's real SteamID64 for the gold Creator badge only.
+- `STAFF_STEAMID64`: comma-separated SteamID64s for operations staff (free Plus, full cosmetic catalog, background uploads). `STAFF_TITLE` sets their public title (for example `Director of Operations`, shown as `DOO` with the full title on hover). Older deployments using `COFOUNDER_STEAMID64` still load it as `STAFF_STEAMID64`.
 - `owner/cosmetic_links.json` (optional): per-item Stripe Payment Links, for example
   `{"frame-lumen-blue": "https://buy.stripe.com/..."}`. Without a link the shop shows
   the price and "not on sale yet". Nothing can be bought until the owner creates the links.

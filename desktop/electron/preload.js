@@ -1,5 +1,5 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge } = require('electron');
 
-contextBridge.exposeInMainWorld('queuedClient', {
-  browserLogin: () => ipcRenderer.invoke('queued:browser-login'),
-});
+// Static renderer marker only. Client sign-in runs through the signed web
+// handshake, so no IPC surface is exposed to the page.
+contextBridge.exposeInMainWorld('queuedClient', Object.freeze({ isQueuedClient: true }));
