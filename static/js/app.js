@@ -3,10 +3,15 @@
   'use strict';
   const Q = window.Q;
 
-  function applyTheme(t) {
+  function applyTheme(t, persist) {
     const v = t === 'light' ? 'light' : t === 'black' ? 'black' : 'dark';
     document.documentElement.setAttribute('data-theme', v);
     try { localStorage.setItem('q-theme', v); } catch (_) {}
+    if (persist && Q.session && Q.session.user) {
+      Q.post('/api/profile', { theme: v }).then(function (d) {
+        if (d && d.user) Q.session.user = d.user;
+      }).catch(function () {});
+    }
   }
   Q.applyTheme = applyTheme;
 
@@ -209,7 +214,7 @@
     const tbtn = document.getElementById('q-theme-btn');
     if (tbtn) tbtn.addEventListener('click', function () {
       const cur = document.documentElement.getAttribute('data-theme');
-      applyTheme(cur === 'dark' ? 'light' : cur === 'light' ? 'black' : 'dark');
+      applyTheme(cur === 'dark' ? 'light' : cur === 'light' ? 'black' : 'dark', true);
     });
     const nt = document.getElementById('q-nav-toggle');
     const navLinks = document.getElementById('q-nav-links');

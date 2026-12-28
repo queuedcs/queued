@@ -56,23 +56,15 @@
     }
 
     const slides = document.getElementById('hero-slides');
-    const dots = document.getElementById('hero-dots');
     const shots = (cfg.backdrops || []).filter(function (b) { return b.image; });
     if (slides && shots.length) {
       let cur = 0;
       slides.innerHTML = shots.map(function (b, i) {
         return '<div class="hero-slide' + (i === 0 ? ' active' : '') + '"><img src="' + Q.esc(b.image) + '" alt=""></div>';
       }).join('');
-      if (dots) {
-        dots.innerHTML = shots.map(function (b, i) { return '<button data-i="' + i + '" class="' + (i === 0 ? 'active' : '') + '" aria-label="' + Q.esc(b.city) + '"></button>'; }).join('');
-        dots.querySelectorAll('button').forEach(function (btn) {
-          btn.addEventListener('click', function () { showShot(Number(btn.dataset.i)); });
-        });
-      }
       function showShot(i) {
         cur = i;
         slides.querySelectorAll('.hero-slide').forEach(function (el, j) { el.classList.toggle('active', j === cur); });
-        if (dots) dots.querySelectorAll('button').forEach(function (el, j) { el.classList.toggle('active', j === cur); });
       }
       if (shots.length > 1) setInterval(function () {
         if (document.visibilityState === 'hidden') return;

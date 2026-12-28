@@ -442,6 +442,16 @@ The Electron installer cannot be built in this environment (no Node/Rust toolcha
 
 Final suites: `check.py`, `smoke.py`, `tests/test_separation.py`, `tests/test_founders.py`, `tests/test_stripe.py`, gate, sign-in, veto and voice tests all pass.
 
+## Round 36: saved theme and slideshow
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Theme saves to the account and persists across pages | Done | Header toggle now posts the theme to the profile. Test: dark → light saved on the server, light survived a page change, then black saved and survived another page. |
+| 2 | Remove the slideshow dots | Done | DOM has 0 `.hero-dots`, CSS removed. |
+| 3 | Make the slideshow a bit bigger | Done | 340 → 400px on desktop, 240 → 300px on phones. |
+
+`THEME UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS.
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

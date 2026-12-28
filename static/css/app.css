@@ -335,14 +335,12 @@ tbody tr:hover { background: var(--accent-soft); }
   position: relative; overflow: hidden;
 }
 .backdrop-img { width:100%;height:100%;object-fit:cover;display:block; }
-.hero-slides { position:relative;min-height:340px;border:1px solid var(--line-bright);border-radius:12px;overflow:hidden;background:var(--panel-2); }
+.hero-slides { position:relative;min-height:400px;border:1px solid var(--line-bright);border-radius:12px;overflow:hidden;background:var(--panel-2); }
 .hero-slide { position:absolute;inset:0;opacity:0;transition:opacity 1s ease; }
 .hero-slide.active { opacity:1; }
 .hero-slide img { width:100%;height:100%;object-fit:cover;display:block; }
 .hero-slide-cap { position:absolute;left:14px;bottom:12px;padding:5px 10px;background:rgba(10,18,30,.72);color:#e6edf7;border:1px solid rgba(230,237,247,.25);border-radius:5px;font-family:var(--font-display);font-size:12px;letter-spacing:.14em;text-transform:uppercase; }
-.hero-dots { display:flex;gap:6px;justify-content:center;margin-top:10px; }
-.hero-dots button { width:9px;height:9px;border-radius:50%;border:1px solid var(--line-bright);background:transparent;padding:0; }
-.hero-dots button.active { background:var(--accent);border-color:var(--accent); }
+
 .bg-grid { background:
   linear-gradient(var(--grid) 1px, transparent 1px) 0 0/32px 32px,
   linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/32px 32px,
@@ -776,7 +774,7 @@ tbody tr:hover { background: var(--accent-soft); }
   .reward-row { flex-wrap: wrap; }
   .stage { padding: 16px; }
   .hero { padding-top: 26px; }
-  .hero-slides { min-height: 240px; }
+  .hero-slides { min-height: 300px; }
   .q-emblem { width: 170px; height: 170px; }
   .q-emblem span { font-size: 86px; }
   .toast-wrap { max-width: calc(100vw - 36px); }
