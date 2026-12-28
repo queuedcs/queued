@@ -24,6 +24,7 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId('com.queuedcs.client');
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    try { await session.defaultSession.clearCache(); } catch (_) {}
     try {
       await session.defaultSession.cookies.set({
         url: APP_URL, name: 'q_client', value: '1', path: '/', secure: true, sameSite: 'lax',

@@ -733,7 +733,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "page not built"}, 404)
             return
         body = path.read_bytes()
-        self.send_bytes(body, status, "text/html; charset=utf-8", {"Cache-Control": "no-cache"})
+        self.send_bytes(body, status, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
 
     def send_redirect(self, location: str, headers: dict | None = None):
         self.send_response(303)
@@ -754,7 +754,8 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "application/manifest+json"
         if ctype.startswith("text/") or "javascript" in ctype:
             ctype += "; charset=utf-8"
-        self.send_bytes(path.read_bytes(), 200, ctype, {"Cache-Control": "no-cache"})
+        cache = "no-store" if str(path).endswith((".js", ".css", ".webmanifest")) else "public, max-age=3600"
+        self.send_bytes(path.read_bytes(), 200, ctype, {"Cache-Control": cache})
 
     def read_json(self, limit: int = MAX_JSON_BODY) -> dict:
         try:
