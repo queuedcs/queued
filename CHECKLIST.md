@@ -496,6 +496,15 @@ Final suites: `check.py`, `smoke.py`, separation, founder, Stripe and device-log
 | 3 | Voice settings in profile customization for web and client | Done | Customize now has mic mode, push-to-talk key capture and microphone picker; saves through the account voice settings. Duo test: `voice: True` in the customize modal |
 | 4 | Verify | Done | `CLIENT UI TEST`, duo UI test, `check.py` and `smoke.py` all pass |
 
+## Round 41: one-click EXE and reliable client detection
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Download should be a runnable EXE, not a zip | Done | Built an 81 MB NSIS installer with the Queued icon, hosted it, verified the full 84,808,227-byte download through Cloudflare, and installed it silently on the PC |
+| 2 | No download button inside the client | Done | Client is detected three ways: `?client=1` + sessionStorage, `q_client` cookie, and a `QueuedClient` user agent. Browser test: marker set, header download gone, still gone after navigating to another page |
+| 3 | Steam sign-in must open outside the client | Done | The device code is created before the click, so `window.open` happens synchronously (no popup block). The client sign-in page shows "Sign in in your browser" and is enabled once the code is ready. `/client-auth` sets the session cookie |
+| 4 | Verify | Done | `CLIENT UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

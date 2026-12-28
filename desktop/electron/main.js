@@ -2,6 +2,7 @@ const path = require('path');
 const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('electron');
 
 const APP_URL = 'https://www.queuedcs.com';
+app.userAgentFallback = app.userAgentFallback + ' QueuedClient/1.0';
 const SITE_ORIGINS = ['https://queuedcs.com', 'https://www.queuedcs.com'];
 const NAV_HOSTS = ['queuedcs.com', 'steamcommunity.com', 'checkout.stripe.com', 'buy.stripe.com', 'discord.com', 'discordapp.com'];
 let win = null;
@@ -21,8 +22,13 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.setAppUserModelId('com.queuedcs.client');
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    try {
+      await session.defaultSession.cookies.set({
+        url: APP_URL, name: 'q_client', value: '1', path: '/', secure: true, sameSite: 'lax',
+      });
+    } catch (_) {}
     ipcMain.handle('queued:browser-login', async () => {
       const dev = await net.fetch(APP_URL + '/api/client/device', {
         method: 'POST',
@@ -78,7 +84,7 @@ if (!app.requestSingleInstanceLock()) {
         preload: path.join(__dirname, 'preload.js'),
       },
     });
-    win.loadURL(APP_URL);
+    win.loadURL(APP_URL + '?client=1');
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('https://')) shell.openExternal(url);
       return { action: 'deny' };

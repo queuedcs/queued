@@ -176,9 +176,15 @@
     const upgrade = user && user.hasPlus
       ? '<span class="pill" title="Queued Plus is active on this account">◆ Upgraded</span>'
       : '<a class="btn btn-sm btn-upgrade" href="/upgrade">Upgrade</a>';
-    const inClient = !!window.queuedClient || new URLSearchParams(location.search).get('app') === '1';
+    let storedClient = false;
+    try {
+      if (new URLSearchParams(location.search).get('client') === '1') sessionStorage.setItem('q_client', '1');
+      storedClient = sessionStorage.getItem('q_client') === '1';
+    } catch (_) {}
+    const inClient = storedClient || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
+      document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
     const navExtra = upgrade + (inClient ? '' :
-      '<a class="btn btn-sm btn-ghost" href="/assets/downloads/Queued-Client-win.zip" download title="Download the Queued client" aria-label="Download the Queued client">⤓</a>');
+      '<a class="btn btn-sm btn-ghost" href="/assets/downloads/Queued-Client-win.exe" download title="Download the Queued client" aria-label="Download the Queued client">⤓</a>');
     const account = user
       ? '<div class="account-menu">' +
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +
@@ -218,6 +224,10 @@
       '<div class="footer-links"><a href="/">Home</a><a href="/lobby">Play</a><a href="/leaderboard">Rankings</a><a href="/compare">Compare</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a><a href="/client">Client</a></div>' +
       '</div>';
     document.body.appendChild(footer);
+    if (inClient) {
+      const clientLink = footer.querySelector('a[href="/client"]');
+      if (clientLink) clientLink.remove();
+    }
 
     const toastWrap = document.createElement('div');
     toastWrap.className = 'toast-wrap';

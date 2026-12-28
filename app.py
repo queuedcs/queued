@@ -845,6 +845,22 @@ class Handler(BaseHTTPRequestHandler):
         )
         self.send_bytes(html.encode("utf-8"), 200, "text/html; charset=utf-8")
 
+    def client_auth(self, q: dict):
+        token = (q.get("token") or [""])[0]
+        row = None
+        if token:
+            with connect() as conn:
+                row = conn.execute(
+                    "SELECT steamid64, expires_at FROM sessions WHERE token_hash=?",
+                    (hash_token(token),),
+                ).fetchone()
+        if not row or row["expires_at"] < now():
+            self.send_redirect("/signin?error=steam")
+            return
+        self.send_redirect("/", {
+            "Set-Cookie": cookie_header(token, row["expires_at"] - now(), SECURE_COOKIE)
+        })
+
     def enter_site(self, q: dict):
         key = CFG.get("PRIVATE_ACCESS_KEY", "").strip()
         if not key:
@@ -871,6 +887,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.access_ok() and not (path == "/favicon.svg" or path.startswith(("/assets/", "/css/", "/js/"))):
             self.send_gate(403, False, self.path)
+            return
+        if path == "/client-auth":
+            self.client_auth(q)
             return
         if path == "/api/auth/steam/callback":
             self.steam_callback(q)

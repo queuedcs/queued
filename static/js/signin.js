@@ -5,6 +5,10 @@
   Q.ready.then(function () {
     const params = new URLSearchParams(location.search);
     const next = params.get('next') || '/lobby';
+    let inClient = false;
+    try { inClient = sessionStorage.getItem('q_client') === '1'; } catch (_) {}
+    inClient = inClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
+      document.cookie.indexOf('q_client=1') >= 0;
     if (params.get('error') === 'invite') {
       Q.toast('Queued is invite-only. Use a valid invite code from an existing player.', true);
     } else if (params.get('error')) {
@@ -30,23 +34,45 @@
         try { await Q.post('/api/auth/logout', {}); } catch (_) {}
         location.href = '/';
       });
-    } else if (window.queuedClient && window.queuedClient.browserLogin) {
+    } else if (inClient) {
       cta.innerHTML =
-        '<button class="btn btn-steam btn-lg" id="browser-login">' +
+        '<button class="btn btn-steam btn-lg" id="browser-login" disabled>' +
         '<img src="/assets/steam.svg" alt="" width="22" height="22"><span>Sign in in your browser</span></button>' +
-        '<div class="tiny muted" id="browser-login-status" style="margin-top:10px">Your browser opens, you sign in there, and this window updates.</div>';
-      document.getElementById('browser-login').addEventListener('click', async function () {
-        const b = this;
-        const s = document.getElementById('browser-login-status');
-        b.disabled = true;
-        s.textContent = 'Opening your browser…';
+        '<div class="tiny muted" id="browser-login-status" style="margin-top:10px">Preparing…</div>';
+      const btn = document.getElementById('browser-login');
+      const status = document.getElementById('browser-login-status');
+      let device = null;
+      const prep = async function () {
         try {
-          await window.queuedClient.browserLogin();
-          s.textContent = 'Waiting for approval in your browser…';
+          device = await Q.post('/api/client/device', {});
+          btn.disabled = false;
+          status.textContent = 'Ready. This opens your browser.';
         } catch (e) {
-          s.textContent = 'Browser sign-in did not finish. Try again.';
-          b.disabled = false;
+          status.textContent = 'Could not prepare browser sign-in.';
         }
+      };
+      prep();
+      btn.addEventListener('click', async function () {
+        if (!device) return;
+        // Open synchronously inside the click so the popup is never blocked.
+        window.open(device.verifyUrl, '_blank');
+        btn.disabled = true;
+        status.textContent = 'Waiting for approval in your browser…';
+        const deadline = Date.now() + (device.expiresIn || 600) * 1000;
+        while (Date.now() < deadline) {
+          await new Promise(function (r) { setTimeout(r, (device.interval || 2) * 1000); });
+          let t;
+          try { t = await Q.post('/api/client/token', { deviceCode: device.deviceCode }); } catch (_) { continue; }
+          if (t.status === 'approved' && t.token) {
+            location.href = '/client-auth?token=' + encodeURIComponent(t.token);
+            return;
+          }
+          if (['expired', 'used', 'invalid'].indexOf(t.status) >= 0) break;
+        }
+        status.textContent = 'Sign-in expired. Preparing a new code…';
+        btn.disabled = true;
+        device = null;
+        prep();
       });
     } else {
       cta.innerHTML = Q.steamButton('Sign in through Steam', next, true, true);

@@ -4,7 +4,10 @@
 
   async function init() {
     await Q.ready;
-    const inClient = !!window.queuedClient || new URLSearchParams(location.search).get('app') === '1';
+    let storedClient = false;
+    try { storedClient = sessionStorage.getItem('q_client') === '1'; } catch (_) {}
+    const inClient = storedClient || !!window.queuedClient || /Electron|QueuedClient/i.test(navigator.userAgent) ||
+      document.cookie.indexOf('q_client=1') >= 0 || new URLSearchParams(location.search).get('app') === '1';
     if (inClient) {
       document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
       const st = document.getElementById('client-state');
