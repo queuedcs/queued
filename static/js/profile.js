@@ -197,7 +197,7 @@
       '<span class="pill pill-muted">' + Q.esc(p.region) + '</span>' +
       Q.tierChip(p) +
       (p.isCreator ? Q.creatorBadge() : '') +
-      (p.isCofounder ? Q.cofounderBadge() : '') +
+      (p.isCofounder ? Q.staffBadge(p.staffTitle) : '') +
       (p.isFounderFriend && !p.isCreator ? Q.founderFriendBadge() : '') +
       (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Referred by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
       (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
@@ -302,8 +302,9 @@
             '<div class="kv"><span>Badge</span><span>' + Q.esc(String(p.badge).replace('badge-', '')) + '</span></div>' +
             '<div class="kv"><span>Membership</span><span>' +
               (p.tier ? 'Queued Plus · ' + Q.esc(p.tier.name) + ' (' + Q.esc(p.paidMonths || 0) + ' paid months)'
-                : (p.isCreator || p.isCofounder) ? 'Founder access'
-                  : p.hasPlus ? 'Plus (friend of founder)' : 'Free') + '</span></div>' +
+                : p.isCreator ? 'Founder access'
+                  : p.isCofounder ? 'Staff access' + (p.staffTitle ? ' · ' + Q.esc(p.staffTitle) : '')
+                    : p.hasPlus ? 'Plus (friend of founder)' : 'Free') + '</span></div>' +
             '<div class="kv"><span>Badges earned</span><span>' + Q.esc((p.badges || []).length) + ' / ' + Q.esc((p.badgeCatalog || []).length) + '</span></div>' +
           '</div>' +
         '</div>' +

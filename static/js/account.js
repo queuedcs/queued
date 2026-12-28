@@ -9,7 +9,8 @@
     const u = Q.session.user, cfg = Q.session.config || {};
     root.innerHTML =
       '<div class="section-head"><div><div class="eyebrow">Account</div><h1 style="font-size:clamp(30px,5vw,48px)">' +
-      Q.avatarOf(u, 38) + ' ' + Q.esc(Q.nameOf(u)) + (u.isCreator ? ' ' + Q.creatorBadge() : '') + '</h1></div>' +
+      Q.avatarOf(u, 38) + ' ' + Q.esc(Q.nameOf(u)) + (u.isCreator ? ' ' + Q.creatorBadge() : '') +
+      (u.staffTitle ? ' ' + Q.staffBadge(u.staffTitle) : '') + '</h1></div>' +
       '<button class="btn btn-sm btn-ghost" id="account-logout">Sign out</button></div>' +
       '<div class="panel" style="margin-bottom:20px">' +
         '<div class="panel-head"><h3>Steam identity</h3><span class="pill">Verified via OpenID</span></div>' +

@@ -37,6 +37,7 @@ DEFAULTS = {
     "PRIVATE_ACCESS_KEY": "",
     "CREATOR_STEAMID64": "",
     "COFOUNDER_STEAMID64": "",
+    "STAFF_TITLE": "Staff",
 }
 
 
@@ -118,16 +119,16 @@ REWARD_FILE = OWNER / "rewards.json"
 # ladder descends realistically from ~$21 to ~$2. Values are snapshots, not
 # live quotes: the owner rechecks the real price before awarding at season end.
 DEFAULT_REWARDS = [
-    {"place": 1, "skin": "Glock-18 | Water Elemental (FT)", "value": "~$21"},
-    {"place": 2, "skin": "Desert Eagle | Kumicho Dragon (FT)", "value": "~$18"},
-    {"place": 3, "skin": "AK-47 | Frontside Misty (FT)", "value": "~$16"},
-    {"place": 4, "skin": "M4A4 | Desolate Space (FT)", "value": "~$15"},
-    {"place": 5, "skin": "AK-47 | Point Disarray (FT)", "value": "~$13"},
-    {"place": 6, "skin": "AWP | Fever Dream (FT)", "value": "~$12"},
-    {"place": 7, "skin": "M4A1-S | Nightmare (FT)", "value": "~$10"},
-    {"place": 8, "skin": "AK-47 | Phantom Disruptor (FT)", "value": "~$6"},
-    {"place": 9, "skin": "AK-47 | Slate (FT)", "value": "~$5"},
-    {"place": 10, "skin": "AWP | Worm God (FT)", "value": "~$2"},
+    {"place": 1, "skin": "Glock-18 | Water Elemental (FT)", "value": "~$21", "image": "/assets/rewards/glock-water-elemental.png"},
+    {"place": 2, "skin": "Desert Eagle | Kumicho Dragon (FT)", "value": "~$18", "image": "/assets/rewards/deagle-kumicho-dragon.png"},
+    {"place": 3, "skin": "AK-47 | Frontside Misty (FT)", "value": "~$16", "image": "/assets/rewards/ak-frontside-misty.png"},
+    {"place": 4, "skin": "M4A4 | Desolate Space (FT)", "value": "~$15", "image": "/assets/rewards/m4a4-desolate-space.png"},
+    {"place": 5, "skin": "AK-47 | Point Disarray (FT)", "value": "~$13", "image": "/assets/rewards/ak-point-disarray.png"},
+    {"place": 6, "skin": "AWP | Fever Dream (FT)", "value": "~$12", "image": "/assets/rewards/awp-fever-dream.png"},
+    {"place": 7, "skin": "M4A1-S | Nightmare (FT)", "value": "~$10", "image": "/assets/rewards/m4a1s-nightmare.png"},
+    {"place": 8, "skin": "AK-47 | Phantom Disruptor (FT)", "value": "~$6", "image": "/assets/rewards/ak-phantom-disruptor.png"},
+    {"place": 9, "skin": "AK-47 | Slate (FT)", "value": "~$5", "image": "/assets/rewards/ak-slate.png"},
+    {"place": 10, "skin": "AWP | Worm God (FT)", "value": "~$2", "image": "/assets/rewards/awp-worm-god.png"},
 ]
 
 

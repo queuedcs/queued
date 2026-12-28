@@ -14,7 +14,11 @@
 .lb-agent { display: inline-flex; align-items: center; gap: 9px; vertical-align: middle; }
 .lb-agent img { flex: none; border-radius: 4px; object-fit: cover; }
 td { vertical-align: middle; }
-.reward-img { width: 72px; height: 54px; object-fit: contain; flex: none; }
+.reward-img {
+  width: 92px; height: 64px; object-fit: contain; flex: none; border-radius: 8px;
+  background: radial-gradient(circle at 50% 50%, var(--panel-3), transparent 72%);
+}
+.reward-row:hover .reward-img { background: radial-gradient(circle at 50% 50%, var(--accent-soft), transparent 72%); }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); font-family: var(--font-display); font-weight: 700; font-size: 25px; letter-spacing: .1em; text-transform: uppercase; }
 .brand:hover { color: var(--text); }
 .brand-mark {

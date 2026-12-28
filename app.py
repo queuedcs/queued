@@ -154,6 +154,12 @@ def is_founder(steamid64: str) -> bool:
     return is_creator(steamid64) or is_cofounder(steamid64)
 
 
+def staff_title(steamid64: str) -> str:
+    if not is_cofounder(steamid64):
+        return ""
+    return (CFG.get("STAFF_TITLE") or "Staff").strip()[:40]
+
+
 def is_friend_of_creator(conn, steamid64: str) -> bool:
     owner = CFG.get("CREATOR_STEAMID64", "").strip()
     if not owner or not steamid64 or steamid64 == owner:
@@ -257,6 +263,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u["qidLabel"] = qid_label(u.get("qid"))
     u["isCreator"] = is_creator(steamid64)
     u["isCofounder"] = is_cofounder(steamid64)
+    u["staffTitle"] = staff_title(steamid64)
     u["isFounderFriend"] = is_friend_of_creator(conn, steamid64)
     u["discordLinked"] = bool(u.get("discord_id"))
     u["canMatchmake"] = bool(u.get("invited_by")) or is_founder(steamid64) or is_friend_of_creator(conn, steamid64)
@@ -569,6 +576,7 @@ def agent_of(conn, steamid64: str) -> dict:
     d["display_name"] = display_of(d)
     d["isCreator"] = is_creator(steamid64)
     d["isCofounder"] = is_cofounder(steamid64)
+    d["staffTitle"] = staff_title(steamid64)
     d["isFounderFriend"] = is_friend_of_creator(conn, steamid64)
     d["hasPlus"] = has_plus(conn, steamid64, d["membership"])
     d["tier"] = tier_for(conn, steamid64, d["membership"])

@@ -42,8 +42,8 @@
     return '<span class="pill creator-chip" title="Queued creator">Creator</span>';
   };
 
-  Q.cofounderBadge = function () {
-    return '<span class="pill cofounder-chip" title="Queued co-founder">Co-founder</span>';
+  Q.staffBadge = function (title) {
+    return '<span class="pill cofounder-chip" title="Queued staff">' + Q.esc(title || 'Staff') + '</span>';
   };
 
   Q.founderFriendBadge = function () {

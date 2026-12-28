@@ -505,6 +505,14 @@ Final suites: `check.py`, `smoke.py`, separation, founder, Stripe and device-log
 | 3 | Steam sign-in must open outside the client | Done | The device code is created before the click, so `window.open` happens synchronously (no popup block). The client sign-in page shows "Sign in in your browser" and is enabled once the code is ready. `/client-auth` sets the session cookie |
 | 4 | Verify | Done | `CLIENT UI TEST: ALL PASS`; `check.py` + `smoke.py` ALL PASS |
 
+## Round 42: reward skin images and staff role
+
+| # | Request | Status | How it was verified |
+|---|---------|--------|---------------------|
+| 1 | Show photos of the top-10 reward skins wherever the rewards are listed | Done | Pulled the real Steam item art for all 10 skins, stored under `static/assets/rewards`, and wired each reward entry. All 10 return HTTP 200 with real image sizes. |
+| 2 | Milky is not a co-founder; give him an operations/oversight title but keep free access | Done | `STAFF_TITLE=Director of Operations`; the Co-founder chip is replaced by that title on profile, account and friends. Founder access, free Plus and all cosmetics are unchanged (`staffTitle: Director of Operations`, `hasPlus: True`). |
+| 3 | Verify | Done | `FOUNDER TEST: ALL PASS`, reward image check 10/10, `check.py` + `smoke.py` ALL PASS. |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
