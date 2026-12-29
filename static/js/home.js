@@ -102,7 +102,7 @@
             '<td><span class="lb-agent" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(p.display_name || '') + '">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="" style="width:26px;height:26px">' : '') +
             '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
             (p.isCreator ? '<span class="pill creator-chip">Creator</span>' : '') + '</span></td>' +
-            '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
+            '<td>' + Q.rankBadge(p) + '</td>' +
             '<td>' + Q.fmt(p.elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '/' + (p.matches - p.wins) + '</td>' +
             '<td>' + p.winrate + '%</td><td>' + (p.reward ? Q.esc(p.reward) : 'None') + '</td></tr>';
         }).join('') + '</tbody></table>';

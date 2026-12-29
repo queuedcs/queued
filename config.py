@@ -200,15 +200,37 @@ def rank_rewards() -> list[dict]:
     return out
 
 
-# Tiers are computed from real platform matches only.
+# ---- ELO rules (single source of truth for server, UI and owner console) ----
+ELO_START = 1000            # every account starts at 1,000 ELO (Tier 1)
+ELO_FLOOR = 100             # ELO can never drop below 100
+ELO_RANGE = 3000            # queue only matches individuals within 3,000 ELO of each other
+SOLO_WIN = 35               # solo queue: flat +35 win / -35 loss, regardless of opponent ELO
+SOLO_LOSS = -35
+DUO_WIN = 20                # duo-queued matches: flat +20 win / -50 loss
+DUO_LOSS = -50
+STREAK_MIN = 3              # wins or losses in a row before a profile streak is shown
+RANK_STEP = 1000            # rank design advances every 1,000 ELO
+RANK_TIERS = 15             # 15 tiers: 1K .. 15K (one design per 1,000 ELO)
+
+# Rank designs are computed from live ELO at read time. One design per 1,000 ELO
+# from 1,000 (Tier 1) through 15,000 (Tier 15); below 1,000 is Unranked.
 RANKS = [
     (0, "Unranked", "#7f95b3"),
     (1000, "Recruit", "#8ea9c9"),
-    (1150, "Contender", "#6cb4ff"),
-    (1300, "Challenger", "#4da3ff"),
-    (1500, "Elite", "#38d0ff"),
-    (1750, "Master", "#7be0ff"),
-    (2000, "Apex", "#cceeff"),
+    (2000, "Contender", "#6cb4ff"),
+    (3000, "Challenger", "#4da3ff"),
+    (4000, "Elite", "#38d0ff"),
+    (5000, "Master", "#3fe0c5"),
+    (6000, "Apex", "#6ee7a0"),
+    (7000, "Veteran", "#a3e66b"),
+    (8000, "Vanguard", "#e8d76a"),
+    (9000, "Legend", "#f5c451"),
+    (10000, "Mythic", "#f59e4a"),
+    (11000, "Ascendant", "#f07b4f"),
+    (12000, "Immortal", "#f25f6b"),
+    (13000, "Paragon", "#e0559b"),
+    (14000, "Sovereign", "#b47cf5"),
+    (15000, "Supreme", "#f3e8c8"),
 ]
 
 
@@ -281,9 +303,37 @@ def backdrops() -> list[dict]:
     return out
 
 
+def rank_index(elo) -> int:
+    """Tier index for an ELO value: 0 = Unranked, 1..15 = one design per 1,000 ELO (1K..15K)."""
+    try:
+        value = float(elo or 0)
+    except (TypeError, ValueError):
+        value = 0.0
+    tier = 0
+    for i, (threshold, _label, _tint) in enumerate(RANKS):
+        if value >= threshold:
+            tier = i
+    return tier
+
+
 def rank_for(elo: int) -> tuple[str, str]:
-    name, color = "Unranked", "#7f95b3"
-    for threshold, label, tint in RANKS:
-        if elo >= threshold:
-            name, color = label, tint
+    _threshold, name, color = RANKS[rank_index(elo)]
     return name, color
+
+
+def rank_ladder() -> list[dict]:
+    """Public rank ladder (tier 0 = Unranked, tiers 1..15 at 1,000 ELO steps up to 15,000)."""
+    return [
+        {"tier": i, "threshold": threshold, "name": label, "color": tint}
+        for i, (threshold, label, tint) in enumerate(RANKS)
+    ]
+
+
+def elo_delta(mode: str, result: str) -> int:
+    """Flat ELO movement for a confirmed result: solo +35/-35, duo-queued +20/-50, draw 0."""
+    res = str(result or "").upper()
+    if res == "W":
+        return DUO_WIN if mode == "duo" else SOLO_WIN
+    if res == "L":
+        return DUO_LOSS if mode == "duo" else SOLO_LOSS
+    return 0

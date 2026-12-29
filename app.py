@@ -25,7 +25,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from badges import BADGES, compute_badges, paid_months_of, subscription_tier
-from config import CFG, MAP_POOL, MODES, PLAY_REGIONS, REGIONS, backdrops, cosmetic_links, cosmetic_prices, rank_for, rank_rewards, season_info
+from config import (
+    CFG, DUO_LOSS, DUO_WIN, ELO_FLOOR, ELO_RANGE, ELO_START, MAP_POOL, MODES, PLAY_REGIONS,
+    REGIONS, SOLO_LOSS, SOLO_WIN, STREAK_MIN, backdrops, cosmetic_links, cosmetic_prices,
+    elo_delta, rank_for, rank_index, rank_ladder, rank_rewards, season_info,
+)
 import db as dbmod
 import locations
 from db import DATA, connect, init_db, now, rowdict
@@ -479,6 +483,12 @@ def public_config(conn, private: bool = False) -> dict:
             "online": online,
         },
         "backdrops": backdrops(),
+        "ranks": rank_ladder(),
+        "eloRules": {
+            "start": ELO_START, "floor": ELO_FLOOR, "range": ELO_RANGE,
+            "soloWin": SOLO_WIN, "soloLoss": SOLO_LOSS,
+            "duoWin": DUO_WIN, "duoLoss": DUO_LOSS, "streakMin": STREAK_MIN,
+        },
         "season": season,
         "duoPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_DUO", "") if (private and stripe_ready) else "",
         "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if (private and stripe_ready) else "",
@@ -521,6 +531,8 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         if conn.execute("SELECT 1 FROM profile_backgrounds WHERE id=? AND steamid64=?", (bid, steamid64)).fetchone():
             u["backgroundUrl"] = "/api/backgrounds/" + bid
     u["rank"], u["rankColor"] = rank_for(u["elo"])
+    u["rankTier"] = rank_index(u["elo"])
+    u["streak"], u["streakDelta"] = solo_streak(conn, steamid64)
     u["qidLabel"] = qid_label(u.get("qid"))
     u["isCreator"] = is_creator(steamid64)
     u["isStaff"] = is_staff(steamid64)
@@ -609,12 +621,44 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     return u
 
 
+def current_streak(results_desc: list[str], win_step: int, loss_step: int) -> tuple[int, int]:
+    """Consecutive W/L run from the most recent result plus its net ELO swing.
+
+    Positive streak = wins in a row, negative = losses in a row. Draws or the other
+    result end the run. ELO movement is flat, so the streak's ELO total is exact.
+    """
+    streak = 0
+    for res in results_desc:
+        if res == "W" and streak >= 0:
+            streak += 1
+        elif res == "L" and streak <= 0:
+            streak -= 1
+        else:
+            break
+    if streak > 0:
+        return streak, streak * win_step
+    if streak < 0:
+        return streak, streak * abs(loss_step)
+    return 0, 0
+
+
+def solo_streak(conn, steamid64: str) -> tuple[int, int]:
+    """Current run of confirmed finished solo matches (win/loss streak + ELO swing)."""
+    rows = conn.execute(
+        """SELECT mp.result FROM match_players mp JOIN matches m ON m.id=mp.match_id
+           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode='solo'
+           ORDER BY m.ended_at DESC, m.created_at DESC, mp.rowid DESC""",
+        (steamid64,),
+    ).fetchall()
+    return current_streak([r["result"] for r in rows], SOLO_WIN, SOLO_LOSS)
+
+
 def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
     rows = conn.execute(
         """SELECT mp.*, m.map, m.mode, m.region, m.ended_at
            FROM match_players mp JOIN matches m ON m.id=mp.match_id
            WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode=?
-           ORDER BY m.ended_at DESC""",
+           ORDER BY m.ended_at DESC, m.created_at DESC, mp.rowid DESC""",
         (steamid64, mode),
     ).fetchall()
     matches = [rowdict(r) for r in rows]
@@ -624,7 +668,7 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
             "matches": 0, "wins": 0, "losses": 0, "draws": 0, "winrate": 0,
             "kills": 0, "deaths": 0, "assists": 0, "kd": 0, "adr": 0,
             "hs_pct": 0, "kast": 0, "rating": 0, "kastKnown": False, "ratingKnown": False,
-            "kastMatches": 0, "ratingMatches": 0, "streak": 0,
+            "kastMatches": 0, "ratingMatches": 0, "streak": 0, "streakDelta": 0,
             "bestMap": "", "recent": [],
         }
     wins = sum(1 for m in matches if m["result"] == "W")
@@ -632,14 +676,7 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
     draws = n - wins - losses
     kills = sum(m["kills"] for m in matches)
     deaths = sum(m["deaths"] for m in matches)
-    streak = 0
-    for m in matches:
-        if m["result"] == "W" and streak >= 0:
-            streak += 1
-        elif m["result"] == "L" and streak <= 0:
-            streak -= 1
-        else:
-            break
+    streak, streak_delta = current_streak([m["result"] for m in matches], SOLO_WIN, SOLO_LOSS)
     map_counts: dict[str, int] = {}
     for m in matches:
         if m["map"]:
@@ -667,6 +704,7 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
         "kastMatches": len(kast_vals),
         "ratingMatches": len(rating_vals),
         "streak": streak,
+        "streakDelta": streak_delta,
         "bestMap": best_map,
         "recent": matches[:25],
     }
@@ -679,7 +717,7 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
            FROM matches m JOIN match_players mp ON mp.match_id=m.id AND mp.steamid64=?
            WHERE m.state='finished' AND m.mode='duo' AND mp.confirmed=1
              AND (m.pair_key LIKE ? OR m.pair_key LIKE ?)
-           ORDER BY m.ended_at DESC""",
+           ORDER BY m.ended_at DESC, m.created_at DESC, m.rowid DESC""",
         (steamid64, steamid64 + ":%", "%:" + steamid64),
     ).fetchall()
     if not rows:
@@ -714,10 +752,12 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
         d = pairs.setdefault(partner, {
             "matches": 0, "wins": 0, "losses": 0, "kills": 0, "deaths": 0, "assists": 0,
             "adr": 0.0, "hs": 0.0, "kast": 0.0, "rating": 0.0, "kast_n": 0, "rating_n": 0, "lastPlayed": 0,
+            "results": [],
         })
         d["matches"] += 1
         pair_team = me.get("team") or r["pair_key"]
         pair_result = agreed.get((r["match_id"], pair_team), me["result"])
+        d["results"].append(pair_result)
         if pair_result == "W":
             d["wins"] += 1
         elif pair_result == "L":
@@ -743,6 +783,7 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
         elo = pr["elo"] if pr else 1000
         peak = pr["peak_elo"] if pr else 1000
         rank, color = rank_for(elo)
+        duo_streak, duo_streak_delta = current_streak(d["results"], DUO_WIN, DUO_LOSS)
         ag = agent_of(conn, partner)
         if not ag:
             continue
@@ -766,6 +807,9 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
             "peak_elo": peak,
             "rank": rank,
             "rankColor": color,
+            "rankTier": rank_index(elo),
+            "streak": duo_streak,
+            "streakDelta": duo_streak_delta,
             "lastPlayed": d["lastPlayed"],
         })
     out.sort(key=lambda x: (x["matches"], x["elo"]), reverse=True)
@@ -1086,6 +1130,7 @@ def agent_of(conn, steamid64: str) -> dict:
         return {}
     d = rowdict(row)
     d["rank"], d["rankColor"] = rank_for(d["elo"])
+    d["rankTier"] = rank_index(d["elo"])
     d["qidLabel"] = qid_label(d.get("qid"))
     d["display_name"] = display_of(d)
     d["isCreator"] = is_creator(steamid64)
@@ -2187,6 +2232,7 @@ class Handler(BaseHTTPRequestHandler):
                             "winrate": round(wins / matches * 100, 1) if matches else 0,
                         }
                         d["rank"], d["rankColor"] = rank_for(d["elo"])
+                        d["rankTier"] = rank_index(d["elo"])
                         out.append(d)
                     self.send_json({"region": region, "mode": "duo", "pairs": out, "rewards": []})
                     return
@@ -2228,6 +2274,7 @@ class Handler(BaseHTTPRequestHandler):
                     d["wins"] = d["wins"] or 0
                     d["winrate"] = round(d["wins"] / d["matches"] * 100, 1) if d["matches"] else 0
                     d["rank"], d["rankColor"] = rank_for(d["elo"])
+                    d["rankTier"] = rank_index(d["elo"])
                     d["place"] = i + 1
                     d["qidLabel"] = qid_label(d.get("qid"))
                     d["display_name"] = display_of(d)
@@ -4628,8 +4675,8 @@ class Handler(BaseHTTPRequestHandler):
             result = server_results.get(match["pair_key"]) or server_results.get(rows[0]["team"] or "")
             if result not in ("W", "L", "D"):
                 result = rows[0]["result"]
-            delta = 18 if result == "W" else (-16 if result == "L" else 0)
-            after = max(100, before + delta)
+            delta = elo_delta("duo", result)
+            after = max(ELO_FLOOR, before + delta)
             if pr:
                 conn.execute(
                     "UPDATE duo_pairs SET elo=?, peak_elo=?, updated_at=? WHERE a=? AND b=?",
@@ -4657,8 +4704,8 @@ class Handler(BaseHTTPRequestHandler):
                 ).fetchone()
                 if not before:
                     continue
-                delta = 18 if r["result"] == "W" else (-16 if r["result"] == "L" else 0)
-                after = max(100, before["elo"] + delta)
+                delta = elo_delta("solo", r["result"])
+                after = max(ELO_FLOOR, before["elo"] + delta)
                 conn.execute(
                     "UPDATE users SET elo=?, peak_elo=?, last_seen_at=? WHERE steamid64=?",
                     (after, max(before["peak_elo"], after), st, r["steamid64"]),

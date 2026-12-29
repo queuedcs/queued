@@ -83,21 +83,21 @@ with db.connect() as conn:
     h.finalize_match(conn, "solo1")
     elo_after_solo = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (A,)).fetchone()
     print("after solo finalize:", dict(elo_after_solo))
-    assert elo_after_solo["elo"] == 1018
+    assert elo_after_solo["elo"] == 1035
     h.finalize_match(conn, "duo1")
     elo_after_duo = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
     pair = conn.execute("SELECT * FROM duo_pairs").fetchone()
     print("after duo finalize: user elo", elo_after_duo, "pair", dict(pair))
-    assert elo_after_duo == 1018
-    assert pair["elo"] == 1018
+    assert elo_after_duo == 1035
+    assert pair["elo"] == 1020
 
     # Double-finalize is a no-op: ELO and history do not move twice.
     hist_before = conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0]
     h.finalize_match(conn, "solo1")
     h.finalize_match(conn, "duo1")
     assert conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0] == hist_before
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1018
-    assert conn.execute("SELECT elo FROM duo_pairs").fetchone()["elo"] == 1018
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1035
+    assert conn.execute("SELECT elo FROM duo_pairs").fetchone()["elo"] == 1020
     print("double finalize: no extra ELO")
 
     h.api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["duo"]})
@@ -245,7 +245,7 @@ with db.connect() as conn:
     state = conn.execute("SELECT state FROM matches WHERE id='M1'").fetchone()["state"]
     print("server result:", msg, status, "state", state, "elo", elo_a, elo_b)
     assert status == 200 and state == "finished"
-    assert elo_a == elo_before_report + 18 and elo_b == 984
+    assert elo_a == elo_before_report + 35 and elo_b == 965
 
     # A repeated server result cannot finalize twice.
     msg2, status2 = h3.apply_server_result(conn, "M1", {
@@ -292,7 +292,7 @@ with db.connect() as conn:
     h.finalize_match(conn, "DUO-M")
     pair_cd = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([C, D]))).fetchone()
     print("manual duo server result:", dict(pair_cd) if pair_cd else None)
-    assert pair_cd and pair_cd["elo"] == 1018
+    assert pair_cd and pair_cd["elo"] == 1020
 
     # A late player report completes a match when the server result is ready
     # for every team and the late report matches its team result.

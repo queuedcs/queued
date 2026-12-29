@@ -133,7 +133,7 @@ try:
         assert all(e["processed"] == 1 for e in ev)
         elo = {u["steamid64"]: u["elo"] for u in users}
         print("elo:", elo)
-        assert elo[A] == 1018 and elo[B] == 984
+        assert elo[A] == 1035 and elo[B] == 965
 
     # 4. A duplicate report does not replay ELO or create duplicate results.
     captured.clear()
@@ -141,7 +141,7 @@ try:
     print("duplicate response:", captured)
     assert captured["status"] == 200 and captured["obj"]["result"] == "already finished"
     with db.connect() as conn:
-        assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1018
+        assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1035
         assert conn.execute("SELECT COUNT(*) FROM match_results WHERE match_id=?", (MID,)).fetchone()[0] == 2
 
     # 5. The app sends the starting match id to the official server over RCON.

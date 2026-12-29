@@ -150,6 +150,40 @@
       Q.esc(short) + '</span>';
   };
 
+  // Rank design badge: 15 designs, one per 1,000 ELO from 1,000 to 15,000 (tier 0 = Unranked).
+  Q.rankBadge = function (p) {
+    p = p || {};
+    const name = p.rank || 'Unranked';
+    const color = p.rankColor || '#7f95b3';
+    const elo = Number(p.elo || 0);
+    let tier = Number(p.rankTier);
+    if (p.rankTier == null || !isFinite(tier) || tier < 0) {
+      tier = Math.max(0, Math.min(15, Math.floor(elo / 1000)));
+    }
+    tier = Math.max(0, Math.min(15, Math.round(tier)));
+    const title = tier
+      ? name + ' · Tier ' + tier + '/15 · ' + (tier * 1000).toLocaleString() + '+ ELO'
+      : name + ' · below 1,000 ELO';
+    return '<span class="rank-badge rank-t' + tier + '" style="--rank-color:' + Q.esc(color) + '" title="' + Q.esc(title) + '">' +
+      '<span class="rank-dot"></span>' + Q.esc(name) + '</span>';
+  };
+
+  // Profile streak chip: only shows for runs of STREAK_MIN+ consecutive wins or losses.
+  // label = current ELO run total (e.g. +105 for 3 solo wins, -150 for 3 duo losses).
+  Q.eloStreak = function (streak, delta) {
+    const n = Number(streak) || 0;
+    const cfg = (Q.session && Q.session.config) || {};
+    const min = Number((cfg.eloRules && cfg.eloRules.streakMin) || 3);
+    if (Math.abs(n) < min) return '';
+    let points = Number(delta);
+    if (!isFinite(points)) points = 0;
+    const sign = points > 0 ? '+' : points < 0 ? '−' : '';
+    const label = sign + Math.abs(points) + ' · ' + Math.abs(n) + (n > 0 ? 'W' : 'L') + ' streak';
+    const title = 'Current ' + Math.abs(n) + '-game ' + (n > 0 ? 'win' : 'loss') + ' streak · ' +
+      (points > 0 ? '+' : points < 0 ? '−' : '') + Math.abs(points) + ' ELO';
+    return '<span class="streak-chip ' + (n > 0 ? 'win' : 'loss') + '" title="' + Q.esc(title) + '">' + Q.esc(label) + '</span>';
+  };
+
   Q.founderFriendBadge = function () {
     return '<span class="pill ff-chip" title="Friend of the founder">Founder\'s Friend</span>';
   };

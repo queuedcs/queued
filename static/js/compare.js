@@ -41,7 +41,7 @@
     return '<div class="panel" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' +
       '<div class="panel-head"><h3>' + Q.avatarOf(p, 28) + ' ' + Q.esc(Q.nameOf(p)) +
       (p.isCreator ? ' <span class="pill creator-chip">Creator</span>' : '') +
-      '</h3><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></div>' +
+      '</h3>' + Q.rankBadge(p) + '</div>' +
       '<div class="stat-grid">' +
       '<div class="stat"><div class="k">Solo ELO</div><div class="v">' + Q.fmt(p.elo) + '</div></div>' +
       '<div class="stat"><div class="k">Matches</div><div class="v">' + Q.fmt(s.matches) + '</div></div>' +

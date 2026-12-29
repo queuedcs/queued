@@ -6,6 +6,7 @@ import time
 
 import cs2_rcon
 import locations
+from config import ELO_RANGE
 from db import connect, now
 
 ACCEPT_WINDOW = 30
@@ -93,6 +94,10 @@ def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
         if u:
             players.append(dict(u))
     if len(players) < 10:
+        return ""
+    # Queue rule: every individual in a match must be within 3,000 ELO of each other.
+    elos = [int(p.get("elo") or 0) for p in players]
+    if max(elos) - min(elos) > ELO_RANGE:
         return ""
     t1, t2 = balance_teams(players)
     mid = secrets.token_hex(8)
@@ -254,14 +259,29 @@ def blocked_pairs(conn) -> set[tuple[str, str]]:
     return out
 
 
-def pick_compatible(candidates: list, bad: set[tuple[str, str]], need: int = 10) -> list:
-    """Pick the earliest compatible group of `need` searching lobbies (no blocked pairs)."""
-    for start in range(0, max(0, len(candidates) - need + 1)):
-        group = [candidates[start]]
-        for row in candidates[start + 1:]:
+def pick_compatible(candidates: list, bad: set[tuple[str, str]], need: int = 10,
+                    elo_range: int = ELO_RANGE) -> list:
+    """Pick the earliest compatible group of `need` searching lobbies.
+
+    Rules: no blocked pairs, and every player in the match must be within
+    `elo_range` ELO of each other (highest ELO minus lowest ELO <= elo_range;
+    3,000 by default). Candidates are ordered by queue wait time and each row
+    carries its host's current ELO as `host_elo` (fallback `elo`/1,000).
+    """
+    rows = [r if isinstance(r, dict) else dict(r) for r in candidates]
+    for start in range(0, max(0, len(rows) - need + 1)):
+        anchor = rows[start]
+        group = [anchor]
+        lo = hi = int(anchor.get("host_elo", anchor.get("elo", 1000)) or 0)
+        for row in rows[start + 1:]:
+            elo = int(row.get("host_elo", row.get("elo", 1000)) or 0)
+            nlo, nhi = min(lo, elo), max(hi, elo)
+            if nhi - nlo > elo_range:
+                continue
             host = row["host"]
             if all((host, g["host"]) not in bad for g in group):
                 group.append(row)
+                lo, hi = nlo, nhi
                 if len(group) == need:
                     return group
     return []
@@ -293,15 +313,16 @@ def form_matches(conn) -> list[str]:
             except Exception:
                 pass
             candidates = conn.execute(
-                """SELECT * FROM lobbies
-                   WHERE state='finding' AND guest IS NULL AND mode='solo' AND region=?
+                """SELECT l.*, u.elo AS host_elo FROM lobbies l
+                   JOIN users u ON u.steamid64=l.host
+                   WHERE l.state='finding' AND l.guest IS NULL AND l.mode='solo' AND l.region=?
                      AND NOT EXISTS (SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id
-                                     WHERE mp.steamid64=lobbies.host
+                                     WHERE mp.steamid64=l.host
                                        AND m.state IN ('accepting','scheduled','veto','active'))
-                   ORDER BY COALESCE(search_started_at, created_at) ASC, created_at ASC LIMIT 400""",
+                   ORDER BY COALESCE(l.search_started_at, l.created_at) ASC, l.created_at ASC LIMIT 400""",
                 (region,),
             ).fetchall()
-            rows = pick_compatible(candidates, blocked_pairs(conn), 10)
+            rows = pick_compatible(candidates, blocked_pairs(conn), 10, ELO_RANGE)
             if len(rows) < 10:
                 conn.commit()
                 break

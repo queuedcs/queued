@@ -1,0 +1,438 @@
+"""ELO rules: flat deltas (+35/-35 solo, +20/-50 duo), 15 rank designs per 1K up to 15K,
+3,000 ELO queue window, and 3+ game win/loss streaks with ELO totals on profiles."""
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import app  # noqa: E402
+import badges  # noqa: E402
+import config  # noqa: E402
+import db  # noqa: E402
+import matchmaker  # noqa: E402
+from db import rowdict  # noqa: E402
+
+# ---------- 1. Constants + rank ladder (15 designs, one per 1,000 ELO up to 15,000) ----------
+assert (config.ELO_START, config.ELO_FLOOR, config.ELO_RANGE) == (1000, 100, 3000)
+assert (config.SOLO_WIN, config.SOLO_LOSS, config.DUO_WIN, config.DUO_LOSS) == (35, -35, 20, -50)
+assert config.STREAK_MIN == 3 and config.RANK_STEP == 1000 and config.RANK_TIERS == 15
+tiers = config.RANKS[1:]
+assert len(tiers) == 15, len(tiers)
+assert [t[0] for t in tiers] == [1000 * i for i in range(1, 16)], [t[0] for t in tiers]
+assert len({t[1] for t in tiers}) == 15, "rank names must be distinct"
+assert len({t[2] for t in tiers}) == 15, "rank tint colours must be distinct"
+assert config.rank_for(0)[0] == "Unranked" and config.rank_index(0) == 0
+assert config.rank_for(999)[0] == "Unranked" and config.rank_index(999) == 0
+for i, (threshold, label, color) in enumerate(tiers, 1):
+    for elo in (threshold, threshold + 1, threshold + 999):
+        assert config.rank_for(elo) == (label, color), (elo, config.rank_for(elo))
+        assert config.rank_index(elo) == i, (elo, config.rank_index(elo))
+    if i < 15:
+        next_threshold = tiers[i][0]
+        assert config.rank_for(next_threshold - 1)[0] == label
+        assert config.rank_for(next_threshold)[0] == tiers[i][1]
+assert config.rank_for(15000)[0] == "Supreme" and config.rank_index(15000) == 15
+assert config.rank_for(99999)[0] == "Supreme" and config.rank_index(99999) == 15
+ladder = config.rank_ladder()
+assert len(ladder) == 16 and ladder[0]["tier"] == 0 and ladder[0]["threshold"] == 0
+assert ladder[15] == {"tier": 15, "threshold": 15000, "name": "Supreme", "color": tiers[14][2]}
+for mode, result, want in (("solo", "W", 35), ("solo", "L", -35), ("solo", "D", 0),
+                           ("duo", "W", 20), ("duo", "L", -50), ("duo", "D", 0),
+                           ("solo", "w", 35), ("duo", "l", -50)):
+    assert config.elo_delta(mode, result) == want, (mode, result, config.elo_delta(mode, result))
+print("rank designs 1K..15K + flat ELO constants: ok")
+
+TMP = Path("/tmp/qelorulestest")
+shutil.rmtree(TMP, ignore_errors=True)
+TMP.mkdir(parents=True)
+db.DB_FILE = TMP / "queued.db"
+now = db.now()
+QID = [0]
+
+
+def add_user(conn, sid, name, elo=1000, peak=None, region="NA", show_stats=1, invited_by=""):
+    QID[0] += 1
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,invited_by,display_name,created_at,last_seen_at,region,elo,peak_elo,show_stats) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (sid, QID[0], f"ELO{QID[0]:05d}", invited_by, name, now, now, region, elo,
+         elo if peak is None else peak, show_stats),
+    )
+    return sid
+
+
+def finalize_solo(conn, h, mid, winners, losers, res_w="W", res_l="L"):
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at,ended_at) VALUES (?, 'NA','solo','Mirage','active',?,0)", (mid, now))
+    for sid in winners:
+        conn.execute(
+            "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,'T1',?,0,0,1)",
+            (mid, sid, res_w),
+        )
+    for sid in losers:
+        conn.execute(
+            "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,'T2',?,0,0,1)",
+            (mid, sid, res_l),
+        )
+    conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES (?, 'T1', ?, 'server', ?)", (mid, res_w, now))
+    conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES (?, 'T2', ?, 'server', ?)", (mid, res_l, now))
+    conn.commit()
+    h.finalize_match(conn, mid)
+
+
+def finalize_duo(conn, h, mid, a, b, result):
+    pk = ":".join(sorted([a, b]))
+    conn.execute("INSERT INTO matches (id,region,mode,pair_key,map,state,created_at,ended_at) VALUES (?, 'NA','duo',?,'Nuke','active',?,0)", (mid, pk, now))
+    for sid in (a, b):
+        conn.execute(
+            "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,?,?,0,0,1)",
+            (mid, sid, pk, result),
+        )
+    conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES (?,?,?,'server',?)", (mid, pk, result, now))
+    conn.commit()
+    h.finalize_match(conn, mid)
+
+
+with db.connect() as conn:
+    conn.executescript(db.SCHEMA)
+    db.migrate(conn)
+    h = object.__new__(app.Handler)
+
+    # ---------- 2. Solo ELO: flat +35 win / -35 loss, floor 100, draws 0 ----------
+    W1, W2 = "76561198001000001", "76561198001000002"
+    L1, L2 = "76561198001000003", "76561198001000004"
+    LOW = "76561198001000005"
+    for sid, name, elo in ((W1, "W1", 1000), (W2, "W2", 2500), (L1, "L1", 1000), (L2, "L2", 4500), (LOW, "Low", 120)):
+        add_user(conn, sid, name, elo=elo, peak=elo)
+    conn.commit()
+    finalize_solo(conn, h, "solo-win", [W1, W2], [L1, L2])
+    got = {r["steamid64"]: rowdict(r) for r in conn.execute("SELECT steamid64, elo, peak_elo FROM users")}
+    print("solo win deltas:", {s: (got[s]["elo"], got[s]["peak_elo"]) for s in (W1, W2, L1, L2)})
+    assert got[W1]["elo"] == 1035 and got[W2]["elo"] == 2535 and got[W2]["peak_elo"] == 2535
+    assert got[L1]["elo"] == 965 and got[L2]["elo"] == 4465 and got[L2]["peak_elo"] == 4500
+    mp = {r["steamid64"]: rowdict(r) for r in conn.execute("SELECT * FROM match_players WHERE match_id='solo-win'")}
+    assert mp[W1]["elo_before"] == 1000 and mp[W1]["elo_after"] == 1035
+    assert mp[L1]["elo_before"] == 1000 and mp[L1]["elo_after"] == 965
+    # Loss at low ELO hits the 100 floor; never negative.
+    finalize_solo(conn, h, "solo-low", [W1], [LOW])
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (LOW,)).fetchone()["elo"] == 100
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (W1,)).fetchone()["elo"] == 1070
+    # Draw: 0 ELO movement for both sides, still recorded in history.
+    before_draw = {r["steamid64"]: r["elo"] for r in conn.execute("SELECT steamid64, elo FROM users")}
+    finalize_solo(conn, h, "solo-draw", [W1], [L1], res_w="D", res_l="D")
+    after_draw = {r["steamid64"]: r["elo"] for r in conn.execute("SELECT steamid64, elo FROM users")}
+    assert after_draw == before_draw
+    hist = conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0]
+    assert hist == 8, hist  # 4 players (win) + 2 (low loss) + 2 (draw)
+    print("solo flat +35/-35, floor 100, draw 0: ok")
+
+    # ---------- 3. Duo-queued ELO: flat +20 win / -50 loss on the pair ladder ----------
+    DA, DBB = "76561198001000011", "76561198001000012"
+    for sid, name in ((DA, "DuoA"), (DBB, "DuoB")):
+        add_user(conn, sid, name, elo=1000, peak=1000)
+    conn.commit()
+    finalize_duo(conn, h, "duo-w", DA, DBB, "W")
+    pk = ":".join(sorted([DA, DBB]))
+    pair = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()
+    assert pair["elo"] == 1020 and pair["peak_elo"] == 1020, dict(pair)
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 1000
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DBB,)).fetchone()["elo"] == 1000
+    finalize_duo(conn, h, "duo-l1", DA, DBB, "L")
+    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()["elo"] == 970
+    finalize_duo(conn, h, "duo-l2", DA, DBB, "L")
+    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()["elo"] == 920
+    # Duo floor: 120 - 50 = 70 -> 100 floor.
+    conn.execute("UPDATE duo_pairs SET elo=120 WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB)))
+    conn.commit()
+    finalize_duo(conn, h, "duo-floor", DA, DBB, "L")
+    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()["elo"] == 100
+    # Users' solo ELO remains untouched by duo matches.
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 1000
+    duo_hist = conn.execute("SELECT COUNT(*) FROM elo_history WHERE mode='duo' AND pair_key=?", (pk,)).fetchone()[0]
+    assert duo_hist == 8, duo_hist  # 4 matches, one history row per pair member
+    print("duo-queued +20/-50 on pair ladder, solo ELO separate, floor 100: ok")
+
+    # ---------- 4. Streak computation (3+ consecutive wins/losses) ----------
+    def add_finished_solo(conn, sid, results, start_ts, prefix):
+        for i, res in enumerate(results):
+            mid = f"{prefix}-{i}"
+            ts = start_ts + i * 60
+            conn.execute(
+                "INSERT INTO matches (id,region,mode,map,state,created_at,ended_at) VALUES (?, 'NA','solo','Mirage','finished',?,?)",
+                (mid, ts - 100, ts),
+            )
+            conn.execute(
+                "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,'T1',?,1000,1000,1)",
+                (mid, sid, res),
+            )
+
+    STREAK_WIN = "76561198001000021"
+    STREAK_LOSS = "76561198001000022"
+    STREAK_TWO = "76561198001000023"
+    STREAK_DRAW = "76561198001000024"
+    STREAK_HIDDEN = "76561198001000025"
+    STREAK_LONG = "76561198001000026"
+    for sid, name, st in ((STREAK_WIN, "Three Wins", 1), (STREAK_LOSS, "Three Losses", 1), (STREAK_TWO, "Two Wins", 1),
+                          (STREAK_DRAW, "Draw Break", 1), (STREAK_HIDDEN, "Private Stats", 0), (STREAK_LONG, "Long Run", 1)):
+        add_user(conn, sid, name, show_stats=st)
+    base = now - 50000
+    # Oldest -> newest
+    add_finished_solo(conn, STREAK_WIN, ["L", "W", "W", "W"], base, "sw")
+    add_finished_solo(conn, STREAK_LOSS, ["W", "L", "L", "L"], base + 1000, "sl")
+    add_finished_solo(conn, STREAK_TWO, ["W", "W"], base + 2000, "s2")
+    add_finished_solo(conn, STREAK_DRAW, ["W", "W", "W", "D"], base + 3000, "sd")
+    add_finished_solo(conn, STREAK_HIDDEN, ["W", "W", "W", "W"], base + 4000, "sh")
+    add_finished_solo(conn, STREAK_LONG, ["W", "W", "W", "W", "W", "L", "W", "W", "W", "W"], base + 5000, "sx")
+    conn.commit()
+
+    def stats_of(sid):
+        return app.player_stats(conn, sid, "solo")
+
+    s = stats_of(STREAK_WIN)
+    assert s["streak"] == 3 and s["streakDelta"] == 105, (s["streak"], s["streakDelta"])
+    s = stats_of(STREAK_LOSS)
+    assert s["streak"] == -3 and s["streakDelta"] == -105, (s["streak"], s["streakDelta"])
+    s = stats_of(STREAK_TWO)
+    assert s["streak"] == 2 and s["streakDelta"] == 70
+    s = stats_of(STREAK_DRAW)
+    assert s["streak"] == 0 and s["streakDelta"] == 0, "a draw must end the streak"
+    s = stats_of(STREAK_HIDDEN)
+    assert s["streak"] == 4 and s["streakDelta"] == 140
+    s = stats_of(STREAK_LONG)
+    assert s["streak"] == 4 and s["streakDelta"] == 140, (s["streak"], s["streakDelta"])
+
+    # Profile payload carries streak info for the header chip even when stats are private.
+    for sid, want_streak, want_delta in ((STREAK_WIN, 3, 105), (STREAK_LOSS, -3, -105), (STREAK_TWO, 2, 70),
+                                         (STREAK_DRAW, 0, 0), (STREAK_HIDDEN, 4, 140), (STREAK_LONG, 4, 140)):
+        up = app.user_public(conn, sid)
+        assert up["streak"] == want_streak and up["streakDelta"] == want_delta, (sid, up["streak"], up["streakDelta"])
+    assert app.user_public(conn, STREAK_HIDDEN)["show_stats"] == 0
+    # Current tier is exposed with every profile/agent payload.
+    up15000 = add_user(conn, "76561198001000027", "Top Tier", elo=15000, peak=15000)
+    conn.commit()
+    top_public = app.user_public(conn, up15000)
+    assert top_public["rank"] == "Supreme" and top_public["rankTier"] == 15 and top_public["rankColor"] == tiers[14][2]
+    mid_public = app.user_public(conn, STREAK_WIN)
+    assert mid_public["rank"] == "Recruit" and mid_public["rankTier"] == 1
+    print("profile streak (3+ wins/losses, ELO total, draws break, private stats): ok")
+
+    # ---------- 5. Duo partnership streak uses +20/-50 ----------
+    DS = [f"765611980010001{i:02d}" for i in range(1, 5)]
+    for i, sid in enumerate(DS):
+        add_user(conn, sid, f"DuoStreak{i}", elo=1000)
+    conn.commit()
+    dsa, dsb = DS[0], DS[1]
+    pk2 = ":".join(sorted([dsa, dsb]))
+
+    def add_finished_duo(conn, a, b, results, start_ts, prefix):
+        pk = ":".join(sorted([a, b]))
+        for i, res in enumerate(results):
+            mid = f"{prefix}-{i}"
+            ts = start_ts + i * 60
+            conn.execute(
+                "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at,ended_at) VALUES (?, 'NA','duo',?,'Nuke','finished',?,?)",
+                (mid, pk, ts - 100, ts),
+            )
+            for sid in (a, b):
+                conn.execute(
+                    "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,?,?,1000,1000,1)",
+                    (mid, sid, pk, res),
+                )
+
+    add_finished_duo(conn, dsa, dsb, ["W", "W", "W", "L", "L", "L"], now - 20000, "dsl")
+    conn.commit()
+    partners = app.duo_partnerships(conn, dsa)
+    partner_b = [p for p in partners if p["partner"]["steamid64"] == dsb][0]
+    assert partner_b["streak"] == -3 and partner_b["streakDelta"] == -150, (partner_b["streak"], partner_b["streakDelta"])
+    # A winning duo run: 3 wins = +60.
+    dsc, dsd = DS[2], DS[3]
+    add_finished_duo(conn, dsc, dsd, ["W", "W", "W"], now - 10000, "dsw")
+    conn.commit()
+    partner_d = [p for p in app.duo_partnerships(conn, dsc) if p["partner"]["steamid64"] == dsd][0]
+    assert partner_d["streak"] == 3 and partner_d["streakDelta"] == 60, (partner_d["streak"], partner_d["streakDelta"])
+    print("duo partnership streak with +20/-50 totals: ok")
+
+    # ---------- 6. Badges follow the new 1K..15K rank milestones ----------
+    badge_ids = [b["id"] for b in badges.BADGES]
+    for old in ("elo-1150", "elo-1300", "elo-1500", "elo-1750"):
+        assert old not in badge_ids, old
+    for want in ("elo-2000", "elo-4000", "elo-8000", "elo-12000", "elo-15000"):
+        assert want in badge_ids, want
+    top_badges = {b["id"]: b["earned"] for b in badges.compute_badges(conn, up15000)}
+    for want in ("elo-2000", "elo-4000", "elo-8000", "elo-12000", "elo-15000"):
+        assert top_badges[want] is True, want
+    low_badges = {b["id"]: b["earned"] for b in badges.compute_badges(conn, W1)}
+    assert low_badges["elo-2000"] is False and low_badges["elo-15000"] is False
+    print("ELO milestone badges aligned to 2K/4K/8K/12K/15K: ok")
+
+    # ---------- 7. Public config exposes rank ladder + ELO rules ----------
+    cfg = app.public_config(conn, False)
+    assert len(cfg["ranks"]) == 16 and cfg["ranks"][15]["name"] == "Supreme"
+    assert cfg["eloRules"] == {"start": 1000, "floor": 100, "range": 3000, "soloWin": 35, "soloLoss": -35,
+                               "duoWin": 20, "duoLoss": -50, "streakMin": 3}
+    print("public config rank ladder + eloRules: ok")
+
+    # ---------- 8. Matchmaker: only players within 3,000 ELO of each other ----------
+    conn.execute("DELETE FROM match_results")
+    conn.execute("DELETE FROM match_players")
+    conn.execute("DELETE FROM matches")
+    conn.execute("DELETE FROM lobbies")
+    conn.execute("DELETE FROM elo_history")
+    conn.execute("DELETE FROM duo_pairs")
+    conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('matchmaking_open','1')")
+    conn.execute(
+        "INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+        "VALUES ('srv-elo','ELO NA','NA','manual','','203.0.113.50:27015','127.0.0.1:27015','steam://connect/203.0.113.50:27015','online',100,?,?)",
+        (now, now),
+    )
+    conn.commit()
+    SC = [0]
+
+    def queue_players(conn, elos, region="NA"):
+        SC[0] += 1
+        tag = f"q{SC[0]:02d}"
+        sids = []
+        for i, elo in enumerate(elos):
+            sid = f"765611980020{SC[0]:02d}{i:03d}"
+            add_user(conn, sid, f"{tag}-{i}", elo=elo, region=region, invited_by="creator")
+            conn.execute(
+                "INSERT INTO lobbies (id,code,region,mode,host,state,map_prefs,host_ready,guest_ready,search_started_at,created_at,updated_at) "
+                "VALUES (?,?,?,'solo',?,'finding','[]',1,0,?,?,?)",
+                (f"L{tag}{i}", f"C{tag}{i}", region, sid, now + i + SC[0] * 1000, now + i + SC[0] * 1000, now + i + SC[0] * 1000),
+            )
+            sids.append(sid)
+        conn.commit()
+        return sids
+
+    def reset_play(conn):
+        conn.execute("DELETE FROM match_results")
+        conn.execute("DELETE FROM match_players")
+        conn.execute("DELETE FROM matches")
+        conn.execute("DELETE FROM lobbies")
+        conn.commit()
+
+    def match_elos(conn, mid):
+        return [r["elo"] for r in conn.execute(
+            "SELECT u.elo FROM match_players mp JOIN users u ON u.steamid64=mp.steamid64 WHERE mp.match_id=?", (mid,)
+        )]
+
+    # 8a. In range (500 apart) -> match.
+    sids = queue_players(conn, [1000] * 5 + [1500] * 5)
+    made = matchmaker.form_matches(conn)
+    assert len(made) == 1, made
+    m1_players = {r[0] for r in conn.execute("SELECT steamid64 FROM match_players WHERE match_id=?", (made[0],))}
+    assert m1_players == set(sids)
+    assert max(match_elos(conn, made[0])) - min(match_elos(conn, made[0])) <= 3000
+    print("queue in-range group forms:", len(made))
+
+    # 8b. Exactly 3,000 apart -> allowed.
+    reset_play(conn)
+    sids = queue_players(conn, [1000] * 5 + [4000] * 5)
+    made = matchmaker.form_matches(conn)
+    assert len(made) == 1, made
+    elos = match_elos(conn, made[0])
+    assert max(elos) - min(elos) == 3000
+    print("queue boundary exactly 3,000 apart: allowed")
+
+    # 8c. 3,001 apart -> no match; lobbies keep searching.
+    reset_play(conn)
+    sids = queue_players(conn, [1000] * 5 + [4001] * 5)
+    made = matchmaker.form_matches(conn)
+    assert made == [], made
+    finding = conn.execute("SELECT COUNT(*) FROM lobbies WHERE state='finding'").fetchone()[0]
+    assert finding == 10, finding
+    # Adding 5 more low players lets the 10 low players match while the 5 highs keep waiting.
+    extra = queue_players(conn, [1000] * 5)
+    made = matchmaker.form_matches(conn)
+    print("3,001 apart rejected; compatible subset forms after extra lows join:", len(made))
+    assert len(made) == 1, made
+    low_elos = match_elos(conn, made[0])
+    assert max(low_elos) == 1000 and min(low_elos) == 1000, low_elos
+    low_ids = set(sids[:5] + extra)
+    matched_ids = {r[0] for r in conn.execute("SELECT steamid64 FROM match_players WHERE match_id=?", (made[0],))}
+    assert matched_ids == low_ids, (len(matched_ids), len(low_ids))
+    still = conn.execute("SELECT COUNT(*) FROM lobbies WHERE host IN ({}) AND state='finding'".format(",".join("?" for _ in sids[5:])), sids[5:]).fetchone()[0]
+    assert still == 5, still
+    # Earliest lone high cannot pull in lows; the low group still forms.
+    reset_play(conn)
+    high_first = queue_players(conn, [7000] + [1000] * 10)
+    made = matchmaker.form_matches(conn)
+    assert len(made) == 1, made
+    matched_ids = {r[0] for r in conn.execute("SELECT steamid64 FROM match_players WHERE match_id=?", (made[0],))}
+    assert high_first[0] not in matched_ids and len(matched_ids) == 10
+    assert conn.execute("SELECT state FROM lobbies WHERE host=?", (high_first[0],)).fetchone()["state"] == "finding"
+    print("earliest out-of-range lobby stays waiting, compatible 10 form: ok")
+
+    # 8d. make_match defense in depth: direct call with spread > 3000 returns "".
+    reset_play(conn)
+    direct = []
+    for i in range(10):
+        sid = f"765611980030000{i:02d}"
+        add_user(conn, sid, f"direct{i}", elo=1000 + i * 400)
+        direct.append({"id": f"Ldirect{i}", "host": sid})
+    conn.commit()
+    assert matchmaker.make_match(conn, "NA", direct, "srv-elo") == ""
+    # Direct spread of 3,001 also rejects (9 at 1000, 1 at 4001).
+    direct2 = []
+    for i in range(10):
+        sid = f"765611980030001{i:02d}"
+        add_user(conn, sid, f"directb{i}", elo=1000 if i < 9 else 4001)
+        direct2.append({"id": f"Ldirectb{i}", "host": sid})
+    conn.commit()
+    assert matchmaker.make_match(conn, "NA", direct2, "srv-elo") == ""
+    # Direct spread of exactly 3,000 builds a match.
+    direct3 = []
+    for i in range(10):
+        sid = f"765611980030002{i:02d}"
+        add_user(conn, sid, f"directc{i}", elo=1000 if i < 9 else 4000)
+        direct3.append({"id": f"Ldirectc{i}", "host": sid})
+    conn.commit()
+    assert matchmaker.make_match(conn, "NA", direct3, "srv-elo") != ""
+    print("make_match enforces the 3,000 ELO window directly: ok")
+    conn.commit()
+
+# ---------- 9. Static wiring (server + UI) ----------
+def text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+app_py = text("app.py")
+for needle in ('elo_delta("duo", result)', 'elo_delta("solo", r["result"])', "ELO_FLOOR", "rank_index(",
+               '"ranks": rank_ladder()', '"streakDelta": streak_delta', "def current_streak", "def solo_streak",
+               "solo_streak(conn, steamid64)"):
+    assert needle in app_py, "app.py missing ELO wiring " + needle
+assert "18 if result" not in app_py and "-16 if" not in app_py, "old variable ELO deltas still in app.py"
+mm_py = text("matchmaker.py")
+for needle in ("from config import ELO_RANGE", "host_elo", "nhi - nlo > elo_range", "max(elos) - min(elos) > ELO_RANGE",
+               "pick_compatible(candidates, blocked_pairs(conn), 10, ELO_RANGE)"):
+    assert needle in mm_py, "matchmaker.py missing ELO window wiring " + needle
+cfg_py = text("config.py")
+for needle in ("SOLO_WIN = 35", "SOLO_LOSS = -35", "DUO_WIN = 20", "DUO_LOSS = -50", "ELO_RANGE = 3000",
+               "RANK_TIERS = 15", '"Supreme"', "def rank_index", "def rank_ladder", "def elo_delta"):
+    assert needle in cfg_py, "config.py missing " + needle
+app_js = text("static/js/app.js")
+for needle in ("Q.rankBadge = function", "Q.eloStreak = function", "rank-badge rank-t", "streak-chip",
+               "eloRules", "streakMin", "W' : 'L') + ' streak'"):
+    assert needle in app_js, "app.js missing rank/streak helper " + needle
+profile_js = text("static/js/profile.js")
+for needle in ("Q.rankBadge(p)", "Q.eloStreak(p.streak, p.streakDelta)", "Q.eloStreak(d.streak, d.streakDelta)"):
+    assert needle in profile_js, "profile.js missing " + needle
+lb_js = text("static/js/leaderboard.js")
+for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO rank designs", "Q.rankBadge({ rank: r.name"):
+    assert needle in lb_js, "leaderboard.js missing " + needle
+assert 'id="rank-ladder"' in text("static/leaderboard.html")
+for rel in ("static/js/home.js", "static/js/compare.js"):
+    assert "Q.rankBadge(p)" in text(rel), rel + " should use Q.rankBadge"
+css = text("static/css/app.css")
+for needle in (".rank-badge.rank-t15", ".rank-badge.rank-t10", ".streak-chip.win", ".streak-chip.loss",
+               ".rank-ladder-item", "color-mix(in srgb"):
+    assert needle in css, "app.css missing " + needle
+for needle in ("+35", "−35", "+20", "−50", "3,000 ELO", "15,000"):
+    assert needle in text("static/how-it-works.html"), "how-it-works missing ELO rule copy " + needle
+    assert needle in text("static/index.html"), "index missing ELO rule copy " + needle
+assert "within 3,000 ELO" in text("static/lobby.html")
+badges_py = text("badges.py")
+for needle in ('"elo-2000"', '"elo-4000"', '"elo-8000"', '"elo-12000"', '"elo-15000"', "15,000 peak ELO"):
+    assert needle in badges_py, "badges.py missing " + needle
+print("ELO static wiring (ui, copy, matchmaker, badges): ok")
+print("ELO RULES TEST: ALL PASS")

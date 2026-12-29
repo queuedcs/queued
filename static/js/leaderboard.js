@@ -27,7 +27,7 @@
           return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
             '<td><span class="lb-agent" data-player-id="' + Q.esc(a.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(a)) + '">' + Q.avatarOf(a, 24) + '<a href="/u/' + encodeURIComponent(a.vanity || a.steamid64) + '">' + Q.esc(Q.nameOf(a)) + '</a>' +
             '<span class="tiny muted">+</span>' + Q.avatarOf(b, 24) + '<a href="/u/' + encodeURIComponent(b.vanity || b.steamid64) + '" data-player-id="' + Q.esc(b.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(b)) + '">' + Q.esc(Q.nameOf(b)) + '</a></span></td>' +
-            '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
+            '<td>' + Q.rankBadge(p) + '</td>' +
             '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td><td>' + p.winrate + '%</td></tr>';
         }).join('') + '</tbody></table>';
       return;
@@ -48,7 +48,7 @@
         return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
           '<td><span class="lb-agent" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' + Q.avatarOf(p, 26) + '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
           (p.isCreator ? '<span class="pill creator-chip">Creator</span>' : '') + '</span></td>' +
-          '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
+          '<td>' + Q.rankBadge(p) + '</td>' +
           '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td>' +
           '<td>' + p.winrate + '%</td><td>' + (p.tier ? Q.tierChip(p) : 'Free') + '</td>' +
           '<td>' + (p.reward ? Q.esc(p.reward) : 'None') + '</td></tr>';
@@ -67,6 +67,28 @@
           (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') + '</div>';
       }).join('') +
       '<p class="tiny muted" style="margin:10px 0 0">Solo ladder rewards. Duo pairs have their own ladder and are not mixed in.</p></div>';
+  }
+
+  function renderRankLadder() {
+    const el = document.getElementById('rank-ladder');
+    if (!el) return;
+    const cfg = (Q.session && Q.session.config) || {};
+    const ranks = cfg.ranks || [];
+    const rules = cfg.eloRules || {};
+    if (!ranks.length) { el.innerHTML = ''; return; }
+    const abs = function (v, fallback) { const n = Number(v); return isFinite(n) ? Math.abs(n) : fallback; };
+    el.innerHTML = '<div class="panel"><div class="panel-head"><h3>ELO rank designs</h3>' +
+      '<span class="pill pill-muted">1000 → 15K · every 1,000 ELO</span></div>' +
+      '<p class="tiny muted" style="margin:0 0 12px">Every player starts at ' + Q.fmt(isFinite(Number(rules.start)) ? Number(rules.start) : 1000) +
+      ' ELO. Solo wins are +' + abs(rules.soloWin, 35) + ' and losses −' + abs(rules.soloLoss, 35) +
+      '; duo-queued wins are +' + abs(rules.duoWin, 20) + ' and losses −' + abs(rules.duoLoss, 50) +
+      '. Queue only matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 3000) +
+      ' ELO of each other. Win or loss streaks of ' + (Number(rules.streakMin) || 3) +
+      '+ games show on the player profile with the streak\'s ELO total.</p>' +
+      '<div class="rank-ladder">' + ranks.map(function (r) {
+        return '<div class="rank-ladder-item">' + Q.rankBadge({ rank: r.name, rankColor: r.color, rankTier: r.tier, elo: r.threshold }) +
+          '<span class="tiny muted">' + Q.fmt(r.threshold) + ' ELO</span></div>';
+      }).join('') + '</div></div>';
   }
 
   async function load() {
@@ -96,6 +118,7 @@
   (async function () {
     await Q.ready;
     renderSeason();
+    renderRankLadder();
     load();
   })();
 

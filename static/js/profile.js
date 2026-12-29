@@ -69,10 +69,12 @@
       const kv = function (k, v) {
         return '<div class="duo-stat"><div class="k">' + Q.esc(k) + '</div><div class="v">' + Q.esc(v) + '</div></div>';
       };
+      const duoStreak = Q.eloStreak(d.streak, d.streakDelta);
       return '<div class="duo-card" data-player-id="' + Q.esc(pt.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(pt)) + '">' +
         '<div class="duo-head">' + Q.avatarOf(pt, 40) +
           '<div style="flex:1;min-width:0"><a href="' + Q.esc(url) + '"><strong>' + Q.esc(Q.nameOf(pt)) + '</strong></a>' +
-          '<div class="tiny muted">' + Q.esc(d.rank) + ' · ' + Q.fmt(d.elo) + ' duo ELO · ' + d.matches + ' matches together</div></div>' +
+          '<div class="tiny muted">' + Q.esc(d.rank) + ' · ' + Q.fmt(d.elo) + ' duo ELO · ' + d.matches + ' matches together</div>' +
+          (duoStreak ? '<div style="margin-top:5px">' + duoStreak + '</div>' : '') + '</div>' +
           '<span class="pill">' + Q.esc(d.winrate) + '% win</span>' +
         '</div>' +
         '<div class="duo-grid">' +
@@ -228,8 +230,9 @@
     const showStats = !!p.show_stats || !!p.isOwn;
     document.title = name + ' · Queued';
     const earnedBadges = (p.badges || []).filter(function (b) { return b.id !== 'creator' && b.id !== 'plus-active'; });
+    const streakChip = Q.eloStreak(p.streak, p.streakDelta);
     const chipsHtml =
-      '<span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span>' +
+      Q.rankBadge(p) +
       '<span class="pill pill-muted">' + Q.esc(p.region) + '</span>' +
       Q.tierChip(p) +
       (p.isCreator ? Q.creatorBadge() : '') +
@@ -253,7 +256,8 @@
         '<div class="profile-meta">' +
           '<h1>' + Q.esc(name) +
             (p.title ? ' <span class="eyebrow" style="font-size:14px">· ' + Q.esc(p.title) + '</span>' : '') + '</h1>' +
-          '<div class="profile-subline">Solo ELO <strong>' + Q.fmt(p.elo) + '</strong> · Peak ' + Q.fmt(p.peak_elo) +
+          '<div class="profile-subline">Solo ELO <strong>' + Q.fmt(p.elo) + '</strong>' + (streakChip ? ' ' + streakChip : '') +
+            ' · Peak ' + Q.fmt(p.peak_elo) +
             ' · SteamID <span class="mono">' + Q.esc(p.steamid64) + '</span> · Joined ' + Q.timeAgo(p.created_at) + '</div>' +
           '<div class="socials">' + socialHtml(p.socials) +
             (p.steam_profile_url ? '<a class="social-link" href="' + Q.esc(p.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Steam profile ↗</a>' : '') +
