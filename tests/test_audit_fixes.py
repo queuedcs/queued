@@ -107,7 +107,8 @@ with db.connect() as conn:
     )
     conn.commit()
     assert app.public_config(conn, False)["serverMode"] == "mixed"
-    assert "serverMode" in text("static/js/lobby.js") and "serverMode" in text("static/js/home.js")
+    assert "serverMode" in text("static/js/lobby.js")
+    assert "srv-state" not in text("static/js/home.js") and "live-strip" not in text("static/index.html")
     conn.execute("DELETE FROM servers WHERE id IN ('dh-na','man-na')")
     conn.commit()
     print("L5 serverMode: ok")

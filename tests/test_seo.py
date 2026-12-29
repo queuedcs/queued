@@ -78,7 +78,9 @@ assert home_cards.count('class="stat') == 3, "home should have 3 stat containers
 assert "Active lobbies" not in home_cards, "Active lobbies stat card must be removed"
 for needle in ('id="top-stat"', 'id="top-player"', 'id="top-sub"', 'class="top-medal"', 'class="top-tag"', "Ranked #1"):
     assert needle in home_cards, "home top-stat missing " + needle
-assert 'data-count="lobbies"' in home, "top live strip lobby counter should stay"
+for gone in ('id="live-strip"', "Server state:", "Online now:", "Active lobbies:"):
+    assert gone not in home, "home live state strip should be removed: " + gone
+assert 'data-count="lobbies"' not in home, "removed home live strip should not keep lobby counter"
 home_js = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
 assert "topCard" in home_js and "classList.add('has-player')" in home_js and "classList.remove('has-player')" in home_js
 home_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
