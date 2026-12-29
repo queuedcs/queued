@@ -91,15 +91,18 @@
     try {
       const data = await Q.get('/api/leaderboard?region=ALL');
       const players = data.players || [];
+      const topCard = document.getElementById('top-stat');
       const topName = document.getElementById('top-player');
       const topSub = document.getElementById('top-sub');
       if (topName) {
         if (players.length) {
           const top = players[0];
+          if (topCard) topCard.classList.add('has-player');
           topName.innerHTML = (top.avatar ? '<img src="' + Q.esc(top.avatar) + '" alt="">' : '') +
             '<a href="/u/' + encodeURIComponent(top.vanity || top.steamid64) + '">' + Q.esc(top.display_name) + '</a>';
           topSub.textContent = top.rank + ' · ' + Q.fmt(top.elo) + ' ELO';
         } else {
+          if (topCard) topCard.classList.remove('has-player');
           topName.textContent = 'Open';
           topSub.textContent = 'No ranked players yet';
         }

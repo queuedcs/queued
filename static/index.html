@@ -64,8 +64,14 @@
       <div class="stat-grid" id="live-counts">
         <div class="stat"><div class="k">Verified players</div><div class="v" data-count="players">0</div></div>
         <div class="stat"><div class="k">Matches played</div><div class="v" data-count="matches">0</div></div>
-        <div class="stat"><div class="k">Active lobbies</div><div class="v" data-count="lobbies">0</div></div>
-        <div class="stat top-stat" id="top-stat"><div class="k">Ranked #1</div><div class="v" id="top-player">Open</div><div class="sub" id="top-sub">No ranked players yet</div></div>
+        <div class="stat top-stat" id="top-stat">
+          <span class="top-medal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 7.6l5 3.5L12 4l4 7.1 5-3.5-1.7 10.4H4.7L3 7.6Zm2.8 12.1h12.4v1.8H5.8v-1.8Z"/></svg></span>
+          <div class="top-copy">
+            <div class="k">Ranked #1 <span class="top-tag">Top rank</span></div>
+            <div class="v" id="top-player">Open</div>
+            <div class="sub" id="top-sub">No ranked players yet</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>

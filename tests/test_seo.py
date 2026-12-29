@@ -70,6 +70,27 @@ og_script = ROOT / "tools" / "make_og_image.py"
 assert og_script.is_file() and "og-card.jpg" in og_script.read_text(encoding="utf-8")
 print("home OG/Twitter/FAQ + og image: ok", og.stat().st_size)
 
+# Home stat cards: three containers (Verified players, Matches played, Ranked #1);
+# the Active lobbies card is gone (the top live strip still shows the lobby count),
+# and Ranked #1 is the exclusive gold champion card.
+home_cards = home[home.index('id="live-counts"'):home.index('</section>', home.index('id="live-counts"'))]
+assert home_cards.count('class="stat') == 3, "home should have 3 stat containers"
+assert "Active lobbies" not in home_cards, "Active lobbies stat card must be removed"
+for needle in ('id="top-stat"', 'id="top-player"', 'id="top-sub"', 'class="top-medal"', 'class="top-tag"', "Ranked #1"):
+    assert needle in home_cards, "home top-stat missing " + needle
+assert 'data-count="lobbies"' in home, "top live strip lobby counter should stay"
+home_js = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
+assert "topCard" in home_js and "classList.add('has-player')" in home_js and "classList.remove('has-player')" in home_js
+home_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+for needle in (
+    "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr);",
+    "#live-counts .stat.top-stat", "#live-counts .top-medal", "#live-counts .top-tag",
+    "@keyframes topRankSheen", "@keyframes topMedalGlow", "top-stat:not(.has-player) .v",
+    "top-stat.has-player .v", "grid-column: 1 / -1",
+):
+    assert needle in home_css, "app.css missing top-rank champion card style " + needle
+print("home 3 stat cards + exclusive top-rank champion card: ok")
+
 # 2. Public content pages have their own metadata; app pages are noindex.
 hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
