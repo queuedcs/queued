@@ -234,6 +234,15 @@ assert "function lobbyVoicePeer(l)" in lobby_js and "Q.syncVoicePeers([target.st
 assert "Q.playTestTone" in voice_js
 for needle in (".voice-setup", ".voice-meter", ".voice-setup-panel", ".voice-setup[hidden]"):
     assert needle in css, "app.css missing " + needle
+# Compact gate popup (~70% desktop scale): fits a 1366x768 browser window without scrolling.
+for needle in (
+    ".voice-setup-panel {\n  width: min(580px, 100%);",
+    "padding: 15px 18px; box-shadow: 0 0 34px",
+    "font-size: clamp(20px, 2.5vw, 26px);",
+    ".voice-setup-panel .btn { padding: 6px 12px; min-height: 33px; font-size: 12px;",
+    ".voice-setup .form-row { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }",
+):
+    assert needle in css, "app.css missing compact voice-setup size " + needle
 print("Play voice setup gate (mic + headset + check before Play): ok")
 
 # Automatic lobby voice, pre-game all-talk -> active teammates-only, and black speaking mic icon.
