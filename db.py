@@ -230,6 +230,10 @@ CREATE TABLE IF NOT EXISTS match_players (
     rating_known INTEGER NOT NULL DEFAULT 1,
     confirmed INTEGER NOT NULL DEFAULT 0,
     accepted INTEGER NOT NULL DEFAULT 0,
+    queue_mode TEXT NOT NULL DEFAULT '',
+    pair_key TEXT NOT NULL DEFAULT '',
+    elo_win INTEGER NOT NULL DEFAULT 0,
+    elo_loss INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (match_id, steamid64)
 );
 
@@ -587,6 +591,16 @@ def migrate(conn) -> None:
     for col in ("kast_known", "rating_known"):
         if col not in mp_cols:
             conn.execute(f"ALTER TABLE match_players ADD COLUMN {col} INTEGER NOT NULL DEFAULT 1")
+    # Pre-match ELO registration: each player's queue type (solo/duo), duo pair,
+    # and locked win/loss deltas so finalization applies the right rule and amounts.
+    for col, decl in {
+        "queue_mode": "TEXT NOT NULL DEFAULT ''",
+        "pair_key": "TEXT NOT NULL DEFAULT ''",
+        "elo_win": "INTEGER NOT NULL DEFAULT 0",
+        "elo_loss": "INTEGER NOT NULL DEFAULT 0",
+    }.items():
+        if col not in mp_cols:
+            conn.execute(f"ALTER TABLE match_players ADD COLUMN {col} {decl}")
     elo_cols = {r["name"] for r in conn.execute("PRAGMA table_info(elo_history)")}
     for col, decl in {"mode": "TEXT NOT NULL DEFAULT 'solo'", "pair_key": "TEXT NOT NULL DEFAULT ''"}.items():
         if col not in elo_cols:

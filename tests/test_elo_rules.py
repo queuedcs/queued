@@ -397,7 +397,8 @@ def text(rel):
 
 
 app_py = text("app.py")
-for needle in ('elo_delta("duo", result)', 'elo_delta("solo", r["result"])', "ELO_FLOOR", "rank_index(",
+for needle in ('match_player_deltas(members[0], "duo")', 'match_player_deltas(r, "solo")',
+               "def match_player_elo_mode", "def match_player_deltas", "ELO_FLOOR", "rank_index(",
                '"ranks": rank_ladder()', '"streakDelta": streak_delta', "def current_streak", "def solo_streak",
                "solo_streak(conn, steamid64)"):
     assert needle in app_py, "app.py missing ELO wiring " + needle

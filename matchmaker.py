@@ -8,6 +8,7 @@ import cs2_rcon
 import locations
 from config import ELO_RANGE
 from db import connect, now
+from match_elo import register_match
 
 ACCEPT_WINDOW = 30
 VETO_WINDOW = 600          # 10 minutes to finish map veto (6 bans + final map pick)
@@ -115,6 +116,8 @@ def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
                    VALUES (?,?,?,'',1000,1000,0,0,0,0,0,0,0,0)""",
                 (mid, p["steamid64"], team),
             )
+    # Pre-match ELO registration: every matchmade player is solo queued (+35/-35).
+    register_match(conn, mid, "solo", "", [p["steamid64"] for p in players])
     for r in rows:
         conn.execute(
             "UPDATE lobbies SET state='found', match_id=?, updated_at=? WHERE id=?",

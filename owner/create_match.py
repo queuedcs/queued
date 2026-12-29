@@ -22,7 +22,7 @@ def main():
     ap.add_argument("--mode", default="solo", choices=["solo", "duo", "team"])
     ap.add_argument("--map", default="")
     ap.add_argument("--state", default="veto")
-    ap.add_argument("--pair-key", default="")
+    ap.add_argument("--pair-key", default="", help="duo pair(s): steamidA:steamidB (comma-separated for several pairs); all other players are solo")
     args = ap.parse_args()
     t1 = [x.strip() for x in args.team1.split(",") if x.strip()]
     t2 = [x.strip() for x in args.team2.split(",") if x.strip()]

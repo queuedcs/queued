@@ -28,7 +28,7 @@ from badges import BADGES, compute_badges, paid_months_of, subscription_tier
 from config import (
     CFG, DUO_LOSS, DUO_WIN, ELO_FLOOR, ELO_RANGE, ELO_START, MAP_POOL, MODES, PLAY_REGIONS,
     REGIONS, SOLO_LOSS, SOLO_WIN, STREAK_MIN, backdrops, cosmetic_links, cosmetic_prices,
-    elo_delta, rank_for, rank_index, rank_ladder, rank_rewards, season_info,
+    rank_for, rank_index, rank_ladder, rank_rewards, season_info,
 )
 import db as dbmod
 import locations
@@ -651,6 +651,54 @@ def solo_streak(conn, steamid64: str) -> tuple[int, int]:
         (steamid64,),
     ).fetchall()
     return current_streak([r["result"] for r in rows], SOLO_WIN, SOLO_LOSS)
+
+
+def _row_val(row, key: str, default=None):
+    try:
+        value = row[key]
+    except (IndexError, KeyError):
+        return default
+    return default if value is None else value
+
+
+def match_player_elo_mode(row, match) -> tuple[str, str]:
+    """Queue type + duo pair for a match_players row.
+
+    Prefers the pre-match registration written at match creation
+    (match_players.queue_mode / pair_key). Legacy rows created before
+    registration fall back to the match-level mode/pair_key: a legacy
+    mode='duo' match with one pair key marks only that pair as duo, and
+    mode='duo' without a pair key stays unrated.
+    """
+    qm = str(_row_val(row, "queue_mode", "") or "").strip()
+    pk = str(_row_val(row, "pair_key", "") or "").strip()
+    if qm in ("solo", "duo"):
+        return qm, (pk if qm == "duo" else "")
+    if match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:
+        parts = match["pair_key"].split(":", 1)
+        if row["steamid64"] in parts:
+            return "duo", match["pair_key"]
+        return "solo", ""
+    if match["mode"] == "duo":
+        return "", ""
+    return "solo", ""
+
+
+def match_player_deltas(row, queue_mode: str) -> tuple[int, int]:
+    """Locked (win, loss) ELO deltas from pre-match registration.
+
+    Uses the registered values only when they match the rule for that queue
+    type; legacy rows or tampered values fall back to the canonical rule.
+    """
+    want_win, want_loss = (DUO_WIN, DUO_LOSS) if queue_mode == "duo" else (SOLO_WIN, SOLO_LOSS)
+    try:
+        ew = int(_row_val(row, "elo_win", 0) or 0)
+        el = int(_row_val(row, "elo_loss", 0) or 0)
+    except (TypeError, ValueError):
+        ew = el = 0
+    if (ew, el) == (want_win, want_loss):
+        return ew, el
+    return want_win, want_loss
 
 
 def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
@@ -3917,7 +3965,9 @@ class Handler(BaseHTTPRequestHandler):
                 res = str(p.get("result", "")).upper()
                 if res not in ("W", "L", "D"):
                     continue
-            team = mp["team"] or (match["pair_key"] if match["mode"] == "duo" else "player:" + sid)
+            team = mp["team"] or (mp["pair_key"] or "") or (
+                match["pair_key"] if match["mode"] == "duo" else "player:" + sid
+            )
             if team_results.get(team, res) != res:
                 return "team result conflict", 409
             team_results[team] = res
@@ -4598,7 +4648,7 @@ class Handler(BaseHTTPRequestHandler):
         if res not in ("W", "L", "D"):
             self.send_json({"error": "result must be W, L or D"}, 400)
             return
-        team = mp["team"] or (
+        team = mp["team"] or (mp["pair_key"] or "") or (
             row["pair_key"] if row["mode"] == "duo" and row["pair_key"] else "player:" + sid
         )
         # Player reports are stat claims only. They never write team results or
@@ -4645,12 +4695,12 @@ class Handler(BaseHTTPRequestHandler):
         if not server_results:
             return
         for r in rows:
-            key = r["team"] or (
-                match["pair_key"] if match["mode"] == "duo" and match["pair_key"] else "player:" + r["steamid64"]
-            )
-            expected = server_results.get(match["pair_key"]) if (
-                match["mode"] == "duo" and match["pair_key"] in server_results
-            ) else server_results.get(key)
+            qm, pk = match_player_elo_mode(r, match)
+            pair_key = pk if qm == "duo" else ""
+            if qm == "" and match["mode"] == "duo" and match["pair_key"]:
+                pair_key = match["pair_key"]
+            key = r["team"] or pair_key or ("player:" + r["steamid64"])
+            expected = server_results.get(pair_key) if (pair_key and pair_key in server_results) else server_results.get(key)
             if expected != r["result"]:
                 return
         st = now()
@@ -4665,17 +4715,36 @@ class Handler(BaseHTTPRequestHandler):
         # The match is over: release formed lobbies so players can queue again cleanly.
         import matchmaker
         matchmaker.release_lobbies(conn, mid)
-        if match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:
-            a, b = match["pair_key"].split(":", 1)
+
+        # Pre-match registration decides which ladder each player moves:
+        #   duo-registered pair -> duo_pairs.elo only (+20 / -50), never users.elo
+        #   solo-registered player -> that player's users.elo only (+35 / -35)
+        # A duo pair's movement never touches the rest of the lobby, and other
+        # lobby players never touch the duo ladder.
+        modes = {r["steamid64"]: match_player_elo_mode(r, match) for r in rows}
+        duo_groups: dict[str, list] = {}
+        for r in rows:
+            qm, pk = modes[r["steamid64"]]
+            if qm == "duo" and pk:
+                duo_groups.setdefault(pk, []).append(r)
+        duo_members_done: set[str] = set()
+        for pk, members in sorted(duo_groups.items()):
+            parts = pk.split(":")
+            sids = {m["steamid64"] for m in members}
+            # Only a complete, registered two-player duo pair moves its duo ladder.
+            if len(parts) != 2 or parts[0] == parts[1] or sids != set(parts):
+                continue
+            if len({m["result"] for m in members}) != 1:
+                continue
+            result = members[0]["result"]
+            if result not in ("W", "L", "D"):
+                continue
+            a, b = sorted(parts)
             pr = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (a, b)).fetchone()
             before = pr["elo"] if pr else 1000
             peak = pr["peak_elo"] if pr else 1000
-            # Use the server result for the pair key or for the players' team
-            # label (manual duo matches use T1/T2 instead of the pair key).
-            result = server_results.get(match["pair_key"]) or server_results.get(rows[0]["team"] or "")
-            if result not in ("W", "L", "D"):
-                result = rows[0]["result"]
-            delta = elo_delta("duo", result)
+            win_delta, loss_delta = match_player_deltas(members[0], "duo")
+            delta = win_delta if result == "W" else (loss_delta if result == "L" else 0)
             after = max(ELO_FLOOR, before + delta)
             if pr:
                 conn.execute(
@@ -4687,37 +4756,48 @@ class Handler(BaseHTTPRequestHandler):
                     "INSERT INTO duo_pairs (a,b,elo,peak_elo,created_at,updated_at) VALUES (?,?,?,?,?,?)",
                     (a, b, after, max(peak, after), st, st),
                 )
-            for r in rows:
+            for m in members:
+                sid = m["steamid64"]
                 conn.execute(
                     "UPDATE match_players SET elo_before=?, elo_after=? WHERE match_id=? AND steamid64=?",
-                    (before, after, mid, r["steamid64"]),
+                    (before, after, mid, sid),
                 )
                 conn.execute(
                     "INSERT INTO elo_history (steamid64, match_id, mode, pair_key, elo, recorded_at) "
                     "VALUES (?,?,'duo',?,?,?)",
-                    (r["steamid64"], mid, match["pair_key"], after, st),
+                    (sid, mid, pk, after, st),
                 )
-        elif match["mode"] == "solo":
-            for r in rows:
-                before = conn.execute(
-                    "SELECT elo, peak_elo FROM users WHERE steamid64=?", (r["steamid64"],)
-                ).fetchone()
-                if not before:
-                    continue
-                delta = elo_delta("solo", r["result"])
-                after = max(ELO_FLOOR, before["elo"] + delta)
-                conn.execute(
-                    "UPDATE users SET elo=?, peak_elo=?, last_seen_at=? WHERE steamid64=?",
-                    (after, max(before["peak_elo"], after), st, r["steamid64"]),
-                )
-                conn.execute(
-                    "UPDATE match_players SET elo_before=?, elo_after=? WHERE match_id=? AND steamid64=?",
-                    (before["elo"], after, mid, r["steamid64"]),
-                )
-                conn.execute(
-                    "INSERT INTO elo_history (steamid64, match_id, mode, elo, recorded_at) VALUES (?,?,'solo',?,?)",
-                    (r["steamid64"], mid, after, st),
-                )
+                duo_members_done.add(sid)
+        for r in rows:
+            sid = r["steamid64"]
+            if sid in duo_members_done:
+                continue
+            qm, _pk = modes[sid]
+            if qm != "solo":
+                # Unregistered legacy duo matches stay unrated; an invalid duo
+                # registration never spills onto solo ELO or another pair.
+                continue
+            before = conn.execute(
+                "SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)
+            ).fetchone()
+            if not before:
+                continue
+            win_delta, loss_delta = match_player_deltas(r, "solo")
+            result = r["result"]
+            delta = win_delta if result == "W" else (loss_delta if result == "L" else 0)
+            after = max(ELO_FLOOR, before["elo"] + delta)
+            conn.execute(
+                "UPDATE users SET elo=?, peak_elo=?, last_seen_at=? WHERE steamid64=?",
+                (after, max(before["peak_elo"], after), st, sid),
+            )
+            conn.execute(
+                "UPDATE match_players SET elo_before=?, elo_after=? WHERE match_id=? AND steamid64=?",
+                (before["elo"], after, mid, sid),
+            )
+            conn.execute(
+                "INSERT INTO elo_history (steamid64, match_id, mode, elo, recorded_at) VALUES (?,?,'solo',?,?)",
+                (sid, mid, after, st),
+            )
         conn.execute(
             "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
             ("system", "match-finalized", mid + " mode=" + (match["mode"] or ""), st),
