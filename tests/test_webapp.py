@@ -254,6 +254,22 @@ lobby_notes = app_js + lobby_html + lobby_js
 for bad in ("Queued-Client", "Queued-App-Window", "manifest.webmanifest", "/sw.js", "/api/client/"):
     assert bad not in lobby_notes, "stale client reference: " + bad
 
+# Light theme colours: container outlines are dark steel-blue, not gold/beige;
+# server status keeps its red/green colours with darker readable tones.
+theme_css = text("static/css/theme.css")
+light_block = theme_css[theme_css.index('[data-theme="light"]'):]
+for needle in ("--bg: #f6f2e9;", "--line: #9db4cd;", "--line-bright: #587796;", "--gold: #8a6a22;"):
+    assert needle in light_block, "theme.css light palette missing " + needle
+for needle in (
+    '[data-theme="light"] .server-status-card.off', '[data-theme="light"] .server-status-card.on',
+    '[data-theme="light"] .server-status-card.off .eyebrow { color: #a9272e; }',
+    '[data-theme="light"] .server-status-card.on .eyebrow { color: #147445; }',
+    'serverPulseLight', '[data-theme="light"] #live-counts .stat.top-stat',
+    '[data-theme="light"] .tenure-card.tone-silver', '[data-theme="light"] .staff-chip',
+    '[data-theme="light"] .match-ready-stamp',
+):
+    assert needle in css, "app.css missing light theme colour polish " + needle
+
 # Site-wide auto-hiding custom scrollbar: hidden by default, shown while scrolling.
 for needle in ("initScrollFeel", "q-scrolling", "HIDE_MS = 900", "pointermove", "'scroll'", "{ passive: true }"):
     assert needle in app_js, "app.js missing auto-hide scrollbar " + needle
