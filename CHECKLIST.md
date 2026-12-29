@@ -774,6 +774,14 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Docs/tests | Added `tests/test_queue_ux.py` to README + GitHub workflow; updated access/SEO/service copy and env docs | full 16-suite run + `check.py` on staging; live smoke after deploy |
 | Leave queue gating | **Leave queue is hidden and disabled unless the player is actually queued** (`QUEUED` state); once queued it appears/enables so they can leave. Paused duo lobby shows `Leave lobby`. Backend rejects `leave` when not queued with 409 `notQueued` (except exiting a duo lobby) | `test_queue_ux.py` (UI strings + 409 notQueued + allowed while finding), `test_audit_fixes.py` (H3/H4) |
 
+## Round 63: DatHost live setup
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Template creation | Live DatHost rejects CS2 server create without `cs2_settings.rcon` (returns HTTP 200 text/plain error). `owner/dathost_setup.py` now generates an RCON password for the stopped template | live setup created template `6b3351677cb71759da0ec0bd`, `on:false`, `deletion_protection:true`; credits unchanged `$12` |
+| API error handling | `dathost._request` now raises `DatHostError` on non-JSON 200 responses instead of treating them as `{}` success; fake API enforces rcon + plain-text error path in `tests/test_dathost.py` | `test_dathost.py` passes; live `dathost_setup.py` completed and restarted `queued.service` |
+| Pools/live state | Registered `dathost-na` (dallas), `dathost-eu` (dusseldorf), `dathost-asia` (singapore), each max 25; live `/api/config` shows `serverMode:"dathost"`, `matchmakingOpen:false`, `openRegions:[]` until owner opens trigger | live `dathost_setup.py --show`, `/api/config` check; only template server exists and is stopped |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

@@ -138,6 +138,14 @@ def make_handler(fake: FakeDatHost):
             self.end_headers()
             self.wfile.write(raw)
 
+        def _send_text(self, text, status=200):
+            raw = str(text).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "text/plain;charset=UTF-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
         def _auth_ok(self) -> bool:
             want = "Basic " + base64.b64encode((EMAIL + ":" + PASSWORD).encode()).decode()
             return self.headers.get("Authorization", "") == want
@@ -171,6 +179,10 @@ def make_handler(fake: FakeDatHost):
                     fields = parse_multipart(self.headers, raw)
                     if fields.get("game") != "cs2":
                         self._send({"error": "game required"}, 400)
+                        return
+                    # Live DatHost returns HTTP 200 text/plain for this validation error.
+                    if not fields.get("cs2_settings.rcon"):
+                        self._send_text("cs2_settings.rcon needs to be set")
                         return
                     s = fake.make_server(
                         id=fake._id("tmpl"), game=fields["game"], name=fields.get("name", ""),
@@ -387,6 +399,12 @@ try:
     with db.connect() as conn:
         conn.executescript(db.SCHEMA)
         db.migrate(conn)
+    # A plain-text HTTP 200 error must raise rather than look like an empty success.
+    try:
+        dathost.create_server({"game": "cs2", "name": "no-rcon"})
+        raise AssertionError("expected plain-text DatHost error")
+    except dathost.DatHostError as exc:
+        assert exc.status == 200 and "rcon" in exc.message
     tid, created = setup_mod.ensure_template()
     assert created and tid == fake.template_id
     t = fake.servers[tid]

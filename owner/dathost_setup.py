@@ -12,6 +12,7 @@ duplicated from the template and deleted by the app after every match.
 from __future__ import annotations
 
 import argparse
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -53,6 +54,8 @@ def ensure_template() -> tuple[str, bool]:
         "cs2_settings.game_mode": "competitive",
         "cs2_settings.disable_bots": "true",
         "cs2_settings.enable_gotv": "false",
+        # Live DatHost rejects a CS2 server create without an RCON password.
+        "cs2_settings.rcon": secrets.token_hex(16),
     }
     if not template:
         fields = dict(settings)

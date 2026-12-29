@@ -135,7 +135,11 @@ def _request(method: str, path: str, *, fields: dict | None = None, json_body=No
             try:
                 return json.loads(raw.decode("utf-8"))
             except Exception:
-                return {}
+                # DatHost can return plain-text errors with HTTP 200; never treat them as success.
+                detail = " ".join(raw.decode("utf-8", "replace").split())[:300]
+                raise DatHostError(resp.status, detail or "DatHost returned a non-JSON response") from None
+    except DatHostError:
+        raise
     except urllib.error.HTTPError as exc:
         try:
             detail = exc.read(600).decode("utf-8", "replace")
