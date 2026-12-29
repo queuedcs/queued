@@ -189,11 +189,13 @@ assert "webapp" not in app_py.lower(), "backend should not special-case webapp p
 lobby_html = text("static/lobby.html")
 for needle in (
     "play-top-row", "server-status-card", "server-status-text",
-    "Matchmaking opens when the Queued game server is live.",
+    "Queueing is closed.",
     "Use the web app for matchmaking", "open-webapp-btn", "webapp-note", "webapp-status",
     "webapp-actions",
 ):
     assert needle in lobby_html, "lobby.html missing " + needle
+for old in ("Matchmaking opens when the Queued game server is live.", "The owner opens it when servers are live."):
+    assert old not in lobby_html, "lobby.html still has old server status copy: " + old
 
 app_js = text("static/js/app.js")
 for needle in (
@@ -210,7 +212,9 @@ for needle in (
     "Web app window active", "webapp-note", "any browser",
 ):
     assert needle in lobby_js, "lobby.js missing " + needle
-assert "Matchmaking opens when the Queued game server is live." in lobby_js
+assert "live ? 'Queueing is open.' : 'Queueing is closed.'" in lobby_js
+for old in ("Matchmaking opens when the Queued game server is live.", "The owner opens it when servers are live.", "Click Queue up to enter the ladder."):
+    assert old not in lobby_js, "lobby.js still has old server status copy: " + old
 assert "notice('Matchmaking opens" not in lobby_js
 assert "'Chrome:'" not in lobby_js and "'Edge:'" not in lobby_js and "'Firefox:'" not in lobby_js
 assert "browserKind" not in lobby_js
@@ -237,7 +241,7 @@ assert 'class="play-head-side"' in head_html and 'id="region-seg"' in head_html 
 assert head_html.index('id="region-seg"') < head_html.index('id="server-status-card"')
 assert 'id="server-status-card"' not in row_html
 for needle in ("classList.toggle('on', live)", "classList.toggle('off', !live)",
-               "Queueing is closed. The owner opens it when servers are live."):
+               "live ? 'Queueing is open.' : 'Queueing is closed.'"):
     assert needle in lobby_js, "lobby.js missing server status state " + needle
 for needle in (".server-status-card", ".server-status-card.on", ".server-status-card.off", ".server-status-dot",
                "@keyframes serverPulse", "animation: serverPulse", "#season-play .season-banner",
@@ -276,6 +280,25 @@ for needle in ("initScrollFeel", "q-scrolling", "HIDE_MS = 900", "pointermove", 
 for needle in ("::-webkit-scrollbar", "::-webkit-scrollbar-thumb", ".q-scrolling::-webkit-scrollbar-thumb",
                "background-clip: padding-box", "not selector(::-webkit-scrollbar)", "scrollbar-color: transparent transparent"):
     assert needle in css, "app.css missing auto-hide scrollbar style " + needle
+
+# Play Friends List: WHO'S AROUND / Friends online text removed, renamed Friends List,
+# shows the full friends list with green dots for online and red dots for offline users.
+assert "WHO'S AROUND" not in lobby_html and "Friends online" not in lobby_html
+assert '<h3>Friends List</h3>' in lobby_html and 'id="play-friends-card"' in lobby_html and 'id="play-friends"' in lobby_html
+for needle in ("friend-presence-dot", "friend-state", "online ? 'online' : 'offline'", "loadFriends();"):
+    assert needle in lobby_js, "lobby.js missing friends list presence " + needle
+for needle in ("#play-friends-card h3", ".friend-presence-dot", ".friend-presence-dot.online", ".friend-presence-dot.offline",
+               ".friend-state.online", ".friend-state.offline", '[data-theme="light"] .friend-presence-dot.online'):
+    assert needle in css, "app.css missing friends list presence style " + needle
+
+# Default match alert is the 30s queue-pop mp3 (8s alert / 2s gap x3); Test alert plays/stops it.
+for needle in ("DEFAULT_ALERT_SRC = '/assets/audio/match-alert.mp3'", "ALERT_DURATION_MS = 30000",
+               "ensureAlertAudio", "customAlertSrc", "state.alertStopTimer"):
+    assert needle in lobby_js, "lobby.js missing default match alert " + needle
+alert_mp3 = ROOT / "static" / "assets" / "audio" / "match-alert.mp3"
+assert alert_mp3.is_file() and alert_mp3.stat().st_size > 100000, "default match alert mp3 missing"
+head = alert_mp3.read_bytes()[:3]
+assert head == b"ID3" or head[:2] == b"\xff\xfb", "default match alert is not an MP3"
 
 app.season_info = real_season
 print("WEB APP TEST: ALL PASS")

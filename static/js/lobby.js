@@ -25,6 +25,9 @@
   };
   let ensuringLobby = null;
 
+  const DEFAULT_ALERT_SRC = '/assets/audio/match-alert.mp3';
+  const ALERT_DURATION_MS = 30000;
+
   function initAudio() {
     try {
       if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -48,26 +51,39 @@
     });
   }
 
+  function customAlertSrc() {
+    try { return localStorage.getItem('q-alert-sound') || ''; } catch (_) { return ''; }
+  }
+
+  function ensureAlertAudio(src) {
+    if (!state.alertAudio) {
+      state.alertAudio = new Audio();
+      state.alertAudio.preload = 'auto';
+    }
+    if (src && state.alertAudio.getAttribute('src') !== src) state.alertAudio.src = src;
+    return state.alertAudio;
+  }
+
   function playAlert() {
     try { if (localStorage.getItem('q-alert-muted') === '1') return; } catch (_) {}
-    const custom = (function () { try { return localStorage.getItem('q-alert-sound') || ''; } catch (_) { return ''; } })();
-    if (custom) {
-      try {
-        if (!state.alertAudio) state.alertAudio = new Audio();
-        state.alertAudio.src = custom;
-        state.alertAudio.currentTime = 0;
-        state.alertAudio.play().catch(function () {});
-        return;
-      } catch (_) {}
-    }
-    beep();
+    const custom = customAlertSrc();
+    const src = custom || DEFAULT_ALERT_SRC;
+    try {
+      const au = ensureAlertAudio(src);
+      try { au.currentTime = 0; } catch (_) {}
+      const p = au.play();
+      if (p && p.catch) p.catch(function () { if (!custom) beep(); });
+      return;
+    } catch (_) {}
+    if (!custom) beep();
   }
 
   function startAlert() {
     stopAlert();
     playAlert();
-    state.alertTimer = setInterval(playAlert, 2500);
-    state.alertStopTimer = setTimeout(stopAlert, 30000);
+    // Default alert is a 30s track (8s alert / 2s gap, three pulses); custom clips still repeat every 2.5s.
+    if (customAlertSrc()) state.alertTimer = setInterval(playAlert, 2500);
+    state.alertStopTimer = setTimeout(stopAlert, ALERT_DURATION_MS);
   }
 
   function stopAlert() {
@@ -75,7 +91,10 @@
     state.alertTimer = null;
     if (state.alertStopTimer) clearTimeout(state.alertStopTimer);
     state.alertStopTimer = null;
-    if (state.alertAudio) { try { state.alertAudio.pause(); } catch (_) {} }
+    if (state.alertAudio) {
+      try { state.alertAudio.pause(); } catch (_) {}
+      try { state.alertAudio.currentTime = 0; } catch (_) {}
+    }
   }
 
   function regionLabel(code) {
@@ -235,9 +254,12 @@
       return;
     }
     box.innerHTML = state.friends.map(function (f) {
+      const online = !!f.online;
+      const label = online ? 'Online' : 'Offline';
       return '<div class="friend-row">' + Q.voiceAvatar(Q.avatarOf(f, 32), f.steamid64, 'sm') +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
-        '<span class="tiny muted"><span class="' + (f.online ? 'state-online' : '') + '">' + Q.esc(f.state || 'Offline') + '</span></span></div></div>';
+        '<span class="tiny muted"><span class="friend-state ' + (online ? 'online' : 'offline') + '">' + Q.esc(f.state || label) + '</span></span></div>' +
+        '<span class="friend-presence-dot ' + (online ? 'online' : 'offline') + '" title="' + label + '" aria-label="' + label + '"></span></div>';
     }).join('');
   }
 
@@ -411,14 +433,7 @@
       card.classList.toggle('off', !live);
       card.setAttribute('aria-label', 'Server status: ' + (live ? 'live, queueing open' : 'offline, queueing closed'));
     }
-    if (live) {
-      const where = openRegions.length ? ' for ' + openRegions.join(', ') : '';
-      if (text) text.textContent = 'Queueing is open' + where + '. Click Queue up to enter the ladder.';
-    } else if (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed') {
-      if (text) text.textContent = 'Queueing is closed. The owner opens it when servers are live.';
-    } else {
-      if (text) text.textContent = 'Matchmaking opens when the Queued game server is live.';
-    }
+    if (text) text.textContent = live ? 'Queueing is open.' : 'Queueing is closed.';
     const mm = $('mm-open');
     if (mm) {
       mm.textContent = live
@@ -708,7 +723,9 @@
       }
     });
     $('alert-test').addEventListener('click', function () {
-      initAudio(); playAlert(); setTimeout(stopAlert, 1200);
+      initAudio();
+      if (state.alertStopTimer) { stopAlert(); return; }
+      startAlert();
     });
     const mute = $('alert-mute');
     if (mute) {
@@ -848,12 +865,17 @@
     $('referral-box').hidden = !locked;
     if (locked) loadVouchers();
     initControls();
+    try { ensureAlertAudio(customAlertSrc() || DEFAULT_ALERT_SRC); } catch (_) {}
     await loadFriends();
     await loadLobby(true);
     // One button flow: the lobby exists up front, and the main button is Queue up -> QUEUED.
     if (!locked && !state.lobby) await ensureLobby();
     if (!locked) runPingTest(false);
-    setInterval(function () { if (document.visibilityState === 'visible') loadLobby(true); }, 4000);
+    setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      loadLobby(true);
+      loadFriends();
+    }, 4000);
   }
   init();
 })();

@@ -32,6 +32,7 @@ PAGES = [
     "/", "/signin", "/lobby", "/lobby?webapp=1", "/leaderboard", "/compare", "/friends", "/forum",
     "/how-it-works", "/robots.txt", "/sitemap.xml", "/assets/og-card.jpg",
     "/assets/backdrops/cache-b.jpg", "/assets/backdrops/cobblestone-yard.jpg",
+    "/assets/audio/match-alert.mp3",
     "/shop", "/upgrade", "/account", "/support", "/favicon.svg", "/assets/steam.svg",
     "/css/theme.css", "/css/app.css",
     "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js", "/js/ping.js", "/js/voice-setup.js",

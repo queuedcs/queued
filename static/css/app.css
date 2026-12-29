@@ -822,6 +822,16 @@ tbody tr:hover { background: var(--accent-soft); }
 .friend-main strong, .thread-main strong { display: block; color: var(--text); }
 .friend-actions, .thread-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .state-online { color: var(--accent); }
+#play-friends-card h3 { margin-top: 0; }
+.friend-presence-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-left: auto; }
+.friend-presence-dot.online { background: #3ddc84; box-shadow: 0 0 0 3px rgba(61, 220, 132, .18); }
+.friend-presence-dot.offline { background: #ff5c5c; box-shadow: 0 0 0 3px rgba(255, 92, 92, .18); }
+.friend-state.online { color: #3ddc84; }
+.friend-state.offline { color: #ff6b6b; }
+[data-theme="light"] .friend-presence-dot.online { background: #1f9d5c; }
+[data-theme="light"] .friend-presence-dot.offline { background: #d9363e; }
+[data-theme="light"] .friend-state.online { color: #147445; }
+[data-theme="light"] .friend-state.offline { color: #a9272e; }
 .chat-box { height: 260px; overflow-y: auto; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
 .chat-msg { margin-bottom: 10px; }
 .chat-msg .who { font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
