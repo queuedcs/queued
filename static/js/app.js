@@ -26,6 +26,41 @@
       '<span>' + Q.esc(label || 'Sign in through Steam') + '</span></a>';
   };
 
+  Q.browserKind = function () {
+    const ua = navigator.userAgent || '';
+    if (/Edg\//.test(ua)) return 'edge';
+    if (/OPR\//.test(ua)) return 'other';
+    if (/Firefox\//.test(ua)) return 'firefox';
+    if (/Chrome\//.test(ua)) return 'chrome';
+    if (/Safari\//.test(ua)) return 'safari';
+    return 'other';
+  };
+
+  Q.isWebAppWindow = function () {
+    try { return new URLSearchParams(location.search).get('webapp') === '1'; } catch (_) { return false; }
+  };
+
+  // Same-origin popup window: identical session, cookies, sign-in and access-code gate.
+  Q.openWebApp = function () {
+    if (Q.isWebAppWindow()) {
+      try { window.focus(); } catch (_) {}
+      return null;
+    }
+    const w = 1280;
+    const h = 860;
+    const left = Math.max(0, Math.round(((window.screen && screen.availWidth) || w) / 2 - w / 2));
+    const top = Math.max(0, Math.round(((window.screen && screen.availHeight) || h) / 2 - h / 2));
+    const features = 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top + ',resizable=yes,scrollbars=yes';
+    let win = null;
+    try { win = window.open('/lobby?webapp=1', 'queued-webapp', features); } catch (_) {}
+    if (win) {
+      try { win.focus(); } catch (_) {}
+      return win;
+    }
+    Q.toast('Pop-up blocked — allow pop-ups for Queued, then try Open web app again.', true);
+    return null;
+  };
+
   Q.nameOf = function (u) {
     if (!u) return 'Player';
     return u.display_name || 'Player';
@@ -149,6 +184,7 @@
   };
 
   async function initShell() {
+    if (Q.isWebAppWindow()) document.body.classList.add('webapp-window');
     if (!document.querySelector('link[rel="icon"]')) {
       [['32x32', '/assets/icon-32.png'], ['16x16', '/assets/icon-16.png']].forEach(function (pair) {
         const icon = document.createElement('link');

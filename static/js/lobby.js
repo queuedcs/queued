@@ -337,6 +337,43 @@
     }
   }
 
+  function renderMatchStatus() {
+    const text = $('server-status-text');
+    if (!text) return;
+    const cfg = state.config || {};
+    if (cfg.matchmakingOpen) {
+      text.textContent = 'Matchmaking is live. The Queued game server is up — queue up when ready.';
+    } else if (cfg.serverAddr) {
+      text.textContent = 'Game server configured · queue paused until matchmaking opens.';
+    } else {
+      text.textContent = 'Matchmaking opens when the Queued game server is live.';
+    }
+  }
+
+  function renderWebAppCard() {
+    const note = $('webapp-note');
+    const btn = $('open-webapp-btn');
+    const status = $('webapp-status');
+    if (Q.isWebAppWindow && Q.isWebAppWindow()) {
+      if (note) note.textContent = 'You are in the Queued web app window. The same Steam sign-in and access-code gate apply.';
+      if (btn) btn.hidden = true;
+      if (status) status.textContent = 'Web app window active';
+      return;
+    }
+    const kind = Q.browserKind ? Q.browserKind() : 'other';
+    const line = kind === 'chrome'
+      ? 'Chrome: opens its own pop-up window. You can also install from the address bar.'
+      : kind === 'edge'
+        ? 'Edge: opens its own pop-up window. You can also install from the address bar.'
+        : kind === 'firefox'
+          ? 'Firefox: opens a pop-up window. Firefox has no install prompt, so this is the web app.'
+          : kind === 'safari'
+            ? 'Safari: opens a pop-up window, or use Share > Add to Home Screen.'
+            : 'Opens in its own browser window. Works in Chrome, Edge and Firefox.';
+    if (note) note.textContent = 'No download, no install, no EXE. Same Steam sign-in and access-code gate. ' + line;
+    if (status) status.textContent = '';
+  }
+
   function renderRegion() {
     const el = $('my-region');
     if (!el) return;
@@ -561,6 +598,10 @@
     state.config = Q.session.config || {};
     state.region = (state.user && state.user.region) || 'NA';
     renderRegion();
+    renderMatchStatus();
+    renderWebAppCard();
+    const webAppBtn = $('open-webapp-btn');
+    if (webAppBtn) webAppBtn.addEventListener('click', function () { if (Q.openWebApp) Q.openWebApp(); });
     Q.seasonBanner($('season-play'), { hype: 'Warm up in the lobby' });
     $('mic-banner').hidden = !!Q.micStream;
     $('mic-enable-banner').addEventListener('click', async function () {
@@ -589,9 +630,6 @@
     $('queue-btn').disabled = locked;
     if (locked) loadVouchers();
     initControls();
-    if (!state.config.matchmakingOpen) {
-      notice('Matchmaking opens when the Queued game server is live.');
-    }
     await Promise.all([loadFriends(), loadLobby(true)]);
     setInterval(function () { if (document.visibilityState === 'visible') loadLobby(true); }, 5000);
   }

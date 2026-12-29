@@ -711,6 +711,16 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Saved player mutes | `voice_mutes` table; `/api/voice/mute` toggles per-player mute for the signed-in user, returned privately as `voiceMutes`. Muting sets that peer's gain to 0, hides their speaking badge, and persists across reloads. UI: lobby `Mute/Unmute <friend>` button, match teammate mute list; account reload keeps state | `test_voice.py`: save/list/remove, self 400, unknown 404, public payload has no mutes; Node mock: pre-muted peer gain 0, toggle sets gain 0 + POST, unmute restores output volume |
 | UI integration | Play bar sliders + mute button; match team voice panel sliders + mute rows; profile customize Voice section sliders; shared `Q.voiceAvatar`/`Q.voiceMicIcon` in `app.js`; CSS for overlay badge, ring, volume controls, mute rows | Node `--check`, Python suites, `check.py`, live `smoke.py` |
 
+## Round 57: Play status + web app popup + backend gate audit
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Play top row | Above the two player slots, server/matchmaking status now sits in a half-width card ("Matchmaking opens when the Queued game server is live." when unconfigured, live/paused copy when configured) beside a matching half-width **Web app** card ("Use the web app for matchmaking") with **Open web app** button and browser-aware note (Chrome / Edge / Firefox) | `test_webapp.py` static audit, `smoke.py` `/lobby?webapp=1` 200, all suites |
+| Web app popup | `Q.openWebApp()` opens the same-origin `/lobby?webapp=1` in a centered `1280x860` popup named `queued-webapp`; reuses/focuses it; popup-blocked shows a toast and never navigates into a trapped view. `?webapp=1` only adds a CSS shell class hiding header/footer; inside the popup the card reads "Web app window active" | Node `--check`, `test_webapp.py` static audit; no manifest/sw/launchers/client page returned |
+| No auth loophole | Backend has zero `webapp` special-casing: `/lobby?webapp=1` is the same private route (`PRIVATE_ACCESS_KEY` gate enforced), same Steam session, same access-code queue gate. Requests carrying `webapp/client/verified/ready` flags are ignored; locked users still get 403 `accessRequired` on queue, ready, start, invite and accept-invite | `test_webapp.py`: locked Plus account with a ready voucher friend blocked on all paths; private `/lobby?webapp=1` gate returns 403 without access; after valid code redemption normal flow works |
+| Backend audit | Added defense-in-depth `has_queue_access` check to lobby `invite` action (host can only invite while verified); safe `.get("canMatchmake")`; added `X-Frame-Options: DENY`, `Permissions-Policy: microphone=(self), camera=(), geolocation=()`, CSP `object-src 'none'` + `form-action 'self'`; existing CSP/XCTO/Referrer-Policy kept | `test_webapp.py` header assertions + invite/ready/start/accept gates; live `smoke.py` checks headers |
+| Focus | Main priority remains browser-only web app experience; no EXE/client/PWA-install/download artifacts restored | `check.py`, `test_wave3.py`, `test_webapp.py` |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

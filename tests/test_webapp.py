@@ -1,0 +1,233 @@
+"""Web app popup UI + backend queue-gate/security audit (no EXE, no auth bypass)."""
+import io
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import db  # noqa: E402
+import app  # noqa: E402
+
+TMP = Path("/tmp/qwebapptest")
+shutil.rmtree(TMP, ignore_errors=True)
+TMP.mkdir(parents=True)
+db.DB_FILE = TMP / "queued.db"
+app.BG_DIR = TMP / "backgrounds"
+app.BG_DIR.mkdir(parents=True, exist_ok=True)
+
+CREATOR = "76561199879732403"
+STAFF = "76561198811753514"
+LOCKED = "76561198000003001"
+HELPER = "76561198000003002"
+
+app.CFG["CREATOR_STEAMID64"] = CREATOR
+app.CFG["STAFF_STEAMID64"] = STAFF
+app.CFG["STAFF_TITLE"] = "Director of Operations"
+now = db.now()
+real_season = app.season_info
+app.season_info = lambda: {"state": "active", "name": "Webapp Test Season"}
+captured = {}
+
+
+def add_user(conn, sid, qid, code, name, invited_by=None, readied_at=0, membership="free"):
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,membership,invited_by,readied_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+        (sid, qid, code, name, now, now, membership, invited_by, readied_at),
+    )
+
+
+def call(method, *args):
+    captured.clear()
+    h = object.__new__(app.Handler)
+    h.headers = {"Cookie": ""}
+    h.client_address = ("127.0.0.1", 12345)
+    h.send_json = lambda obj, status=200, headers=None: captured.update(obj=obj, status=status)
+    h.send_gate = lambda status=403, wrong=False, next_path="/": captured.update(gate=status)
+    h.send_html = lambda name, status=200: captured.update(page=name, status=status)
+    getattr(h, method)(*args)
+    body = captured.get("obj") if "obj" in captured else captured
+    return captured.get("status"), body
+
+
+with db.connect() as conn:
+    conn.executescript(db.SCHEMA)
+    db.migrate(conn)
+    add_user(conn, CREATOR, 1, "WEBOWN01", "Owner")
+    add_user(conn, STAFF, 2, "WEBSTF01", "Milky")
+    # LOCKED has Plus membership and an accepted friend, but no access code redeemed.
+    add_user(conn, LOCKED, 3, "WEBLCK01", "Locked Plus", membership="duo")
+    add_user(conn, HELPER, 4, "WEBHLP01", "Verified Helper", invited_by=CREATOR, readied_at=now - 100)
+    a, b = sorted([LOCKED, HELPER])
+    conn.execute(
+        "INSERT INTO friends (a,b,status,requested_by,created_at,updated_at) VALUES (?,?,'accepted',?,?,?)",
+        (a, b, HELPER, now, now),
+    )
+    conn.commit()
+
+    locked_pub = app.user_public(conn, LOCKED)
+    assert locked_pub["hasPlus"] is True and locked_pub["canMatchmake"] is False
+    assert app.can_vouch(conn, HELPER) is True
+    print("locked Plus account with voucher-ready friend: ok")
+
+    # --- Query/body "webapp"/"client"/"verified" flags cannot bypass the queue gate ---
+    for extras in (
+        {"webapp": True}, {"webapp": "1"}, {"client": True}, {"verified": True},
+        {"ready": True}, {"webapp": True, "access": True, "bypass": True},
+    ):
+        st, obj = call("lobby_create", conn, LOCKED, {"region": "NA", "mode": "solo", **extras})
+        assert st == 403 and obj.get("accessRequired") is True, (extras, st, obj)
+    assert conn.execute("SELECT COUNT(*) FROM lobbies WHERE host=?", (LOCKED,)).fetchone()[0] == 0
+    assert conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (LOCKED,)).fetchone()["readied_at"] == 0
+    print("webapp/client flags do not bypass lobby_create gate: ok")
+
+    # --- Defense in depth: old/untrusted lobby rows still cannot invite, ready, start, or accept ---
+    conn.execute(
+        "INSERT INTO lobbies (id,code,region,mode,host,state,created_at,updated_at) "
+        "VALUES ('WBL','WBL1','NA','solo',?,'waiting',?,?)",
+        (LOCKED, now, now),
+    )
+    conn.commit()
+    st, obj = call("lobby_action", conn, LOCKED, "WBL", {"action": "invite", "to": HELPER})
+    assert st == 403 and obj.get("accessRequired") is True
+    assert conn.execute("SELECT COUNT(*) FROM lobby_invites WHERE lobby_id='WBL'").fetchone()[0] == 0
+    st, obj = call("lobby_action", conn, LOCKED, "WBL", {"action": "ready", "ready": True, "webapp": True})
+    assert st == 403 and obj.get("accessRequired") is True
+    st, obj = call("lobby_action", conn, LOCKED, "WBL", {"action": "start", "webapp": True})
+    assert st == 403 and obj.get("accessRequired") is True
+    assert conn.execute("SELECT host_ready FROM lobbies WHERE id='WBL'").fetchone()["host_ready"] == 0
+
+    st, obj = call("lobby_create", conn, CREATOR, {"region": "NA", "mode": "solo"})
+    assert st == 200
+    host_lid = obj["id"]
+    conn.execute(
+        "INSERT INTO lobby_invites (id,lobby_id,from_sid,to_sid,status,created_at) VALUES ('WBI1',?,?,?,'pending',?)",
+        (host_lid, CREATOR, LOCKED, now),
+    )
+    conn.commit()
+    st, obj = call("lobby_action", conn, LOCKED, host_lid, {"action": "accept-invite", "inviteId": "WBI1", "webapp": True})
+    assert st == 403 and obj.get("accessRequired") is True
+    assert conn.execute("SELECT guest FROM lobbies WHERE id=?", (host_lid,)).fetchone()["guest"] is None
+    print("invite/ready/start/accept-invite all remain gated: ok")
+
+    # --- Access code still required with webapp flag; verified flow works normally ---
+    st, obj = call("redeem_referral", conn, LOCKED, {"code": "NOTACODE", "webapp": True})
+    assert st == 400
+    st, obj = call("redeem_referral", conn, LOCKED, {"code": "WEBHLP01", "webapp": True})
+    assert st == 200 and obj["user"]["canMatchmake"] is True
+    st, obj = call("lobby_create", conn, LOCKED, {"region": "EU", "mode": "solo", "webapp": True})
+    assert st == 200
+    print("access code gate intact through webapp flow: ok")
+
+    # --- /lobby?webapp=1 is the same private route: no server-side bypass or special auth ---
+    assert app.PUBLIC_PAGES.get("/lobby") == "lobby.html"
+    saved_key = app.CFG.get("PRIVATE_ACCESS_KEY", "")
+    app.CFG["PRIVATE_ACCESS_KEY"] = "webapp-test-key"
+    try:
+        captured.clear()
+        h = object.__new__(app.Handler)
+        h.path = "/lobby?webapp=1"
+        h.headers = {}
+        h.send_gate = lambda status=403, wrong=False, next_path="/": captured.update(gate=status)
+        h.do_GET()
+        assert captured.get("gate") == 403, captured
+        captured.clear()
+        h = object.__new__(app.Handler)
+        h.path = "/lobby?webapp=1"
+        h.headers = {}
+        h.access_ok = lambda: True
+        h.send_html = lambda name, status=200: captured.update(page=name, status=status)
+        h.do_GET()
+        assert captured.get("page") == "lobby.html" and captured.get("status") == 200, captured
+    finally:
+        app.CFG["PRIVATE_ACCESS_KEY"] = saved_key
+    print("webapp query uses same private /lobby route: ok")
+
+# --- Security headers on every response ---
+class HeaderCap:
+    def __init__(self):
+        self.status = 0
+        self.headers = []
+
+    def send_response(self, code):
+        self.status = code
+
+    def send_header(self, k, v):
+        self.headers.append((k.lower(), str(v)))
+
+    def end_headers(self):
+        pass
+
+
+cap = HeaderCap()
+hh = object.__new__(app.Handler)
+hh.wfile = io.BytesIO()
+hh.send_response = cap.send_response
+hh.send_header = cap.send_header
+hh.end_headers = cap.end_headers
+hh.send_json({"ok": True})
+hdrs = dict(cap.headers)
+assert cap.status == 200 and hh.wfile.getvalue() == b'{"ok":true}'
+assert hdrs["x-content-type-options"] == "nosniff"
+assert hdrs["x-frame-options"] == "DENY"
+assert hdrs["referrer-policy"] == "strict-origin-when-cross-origin"
+assert "microphone=(self)" in hdrs["permissions-policy"] and "camera=()" in hdrs["permissions-policy"]
+csp = hdrs["content-security-policy"]
+for needle in ("frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'", "form-action 'self'"):
+    assert needle in csp, needle
+print("security headers: ok")
+
+# --- Static frontend audit: Play cards + web app popup + no client artifacts ---
+def text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+app_py = text("app.py")
+assert "webapp" not in app_py.lower(), "backend should not special-case webapp params"
+
+lobby_html = text("static/lobby.html")
+for needle in (
+    "play-top-row", "server-status-card", "server-status-text",
+    "Matchmaking opens when the Queued game server is live.",
+    "Use the web app for matchmaking", "open-webapp-btn", "webapp-note", "webapp-status",
+):
+    assert needle in lobby_html, "lobby.html missing " + needle
+
+app_js = text("static/js/app.js")
+for needle in (
+    "Q.browserKind", "Q.isWebAppWindow", "Q.openWebApp", "queued-webapp",
+    "/lobby?webapp=1", "popup=yes", "webapp-window", "Pop-up blocked",
+):
+    assert needle in app_js, "app.js missing " + needle
+for bad in ("Q.openAppWindow", "manifest.webmanifest", "/sw.js", "/api/client/"):
+    assert bad not in app_js, "app.js should not contain " + bad
+
+lobby_js = text("static/js/lobby.js")
+for needle in (
+    "renderMatchStatus", "renderWebAppCard", "open-webapp-btn", "Q.isWebAppWindow",
+    "Chrome:", "Edge:", "Firefox:", "Web app window active", "webapp-note",
+):
+    assert needle in lobby_js, "lobby.js missing " + needle
+assert "Matchmaking opens when the Queued game server is live." in lobby_js
+assert "notice('Matchmaking opens" not in lobby_js
+
+css = text("static/css/app.css")
+for needle in (
+    ".play-top-row", ".play-top-card", ".webapp-window .site-header",
+    ".webapp-window .site-footer", "grid-template-columns: 1fr 1fr",
+):
+    assert needle in css, "app.css missing " + needle
+
+# Nothing from the old client/EXE/PWA install era came back.
+for gone in (
+    "static/client.html", "static/client-login.html", "static/js/client.js",
+    "static/manifest.webmanifest", "static/sw.js", "static/assets/launchers", "desktop",
+):
+    assert not (ROOT / gone).exists(), "removed client artifact returned: " + gone
+lobby_notes = app_js + lobby_html + lobby_js
+for bad in ("Queued-Client", "Queued-App-Window", "manifest.webmanifest", "/sw.js", "/api/client/"):
+    assert bad not in lobby_notes, "stale client reference: " + bad
+
+app.season_info = real_season
+print("WEB APP TEST: ALL PASS")

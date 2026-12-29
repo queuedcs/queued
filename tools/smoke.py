@@ -29,7 +29,7 @@ def _access_cookie() -> str:
 ACCESS = _access_cookie()
 
 PAGES = [
-    "/", "/signin", "/lobby", "/leaderboard", "/compare", "/friends", "/forum",
+    "/", "/signin", "/lobby", "/lobby?webapp=1", "/leaderboard", "/compare", "/friends", "/forum",
     "/shop", "/upgrade", "/account", "/support", "/favicon.svg", "/assets/steam.svg",
     "/css/theme.css", "/css/app.css",
     "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js",
@@ -80,6 +80,22 @@ except Exception:
     health = {}
 if status != 200 or health.get("ok") is not True:
     failures.append(f"/healthz: HTTP {status}, body {health}")
+
+# Security headers must be present on live responses.
+_hdrs = {}
+try:
+    with urllib.request.urlopen(urllib.request.Request(BASE + "/healthz", headers={"Cookie": ACCESS} if ACCESS else {}), timeout=5) as resp:
+        _hdrs = {k.lower(): v for k, v in resp.headers.items()}
+except Exception:
+    pass
+if _hdrs.get("x-frame-options") != "DENY":
+    failures.append("headers: missing X-Frame-Options DENY")
+if _hdrs.get("x-content-type-options") != "nosniff":
+    failures.append("headers: missing X-Content-Type-Options nosniff")
+if "frame-ancestors 'none'" not in _hdrs.get("content-security-policy", ""):
+    failures.append("headers: CSP frame-ancestors missing")
+if "microphone=(self)" not in _hdrs.get("permissions-policy", ""):
+    failures.append("headers: Permissions-Policy microphone missing")
 
 # Browser-only: every client page, install asset, launcher, and endpoint is gone.
 for gone in (

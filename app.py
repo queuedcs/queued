@@ -896,7 +896,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' https://avatars.steamstatic.com "
@@ -904,7 +906,8 @@ class Handler(BaseHTTPRequestHandler):
             "https://community.akamai.steamstatic.com https://community.steamstatic.com https://csst.at data: blob:; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; media-src 'self' data: blob:; "
-            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+            "object-src 'none'; form-action 'self'",
         )
         for k, v in (extra_headers or {}).items():
             if isinstance(v, (list, tuple)):
@@ -2306,7 +2309,7 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- actions ----------
     def lobby_create(self, conn, sid, data, token=None):
         u = user_public(conn, sid)
-        if not u["canMatchmake"]:
+        if not u or not u.get("canMatchmake"):
             self.send_json({
                 "error": "Enter an access code from a verified player to unlock queueing",
                 "accessRequired": True,
@@ -2357,8 +2360,14 @@ class Handler(BaseHTTPRequestHandler):
             if not is_host:
                 self.send_json({"error": "only the host can invite a friend"}, 403)
                 return
+            if not has_queue_access(conn, sid):
+                self.send_json({
+                    "error": "Enter an access code from a verified player to unlock queueing",
+                    "accessRequired": True,
+                }, 403)
+                return
             u = user_public(conn, sid)
-            if not u["hasPlus"]:
+            if not u or not u["hasPlus"]:
                 self.send_json({"error": "Inviting a friend requires Queued Plus", "upgrade": True}, 403)
                 return
             if lob["guest"]:
@@ -2454,7 +2463,7 @@ class Handler(BaseHTTPRequestHandler):
                 }, 403)
                 return
             u = user_public(conn, sid)
-            if not u["canMatchmake"]:
+            if not u or not u.get("canMatchmake"):
                 self.send_json({
                     "error": "Enter an access code from a verified player to unlock queueing",
                     "accessRequired": True,
