@@ -113,8 +113,11 @@ REP_TAGS = (
     "leaves-matches",
 )
 
+SEO_IMAGE_PATH = "/assets/og-card.jpg"
+
 PUBLIC_PAGES = {
     "/": "index.html",
+    "/how-it-works": "how-it-works.html",
     "/signin": "signin.html",
     "/lobby": "lobby.html",
     "/leaderboard": "leaderboard.html",
@@ -128,6 +131,68 @@ PUBLIC_PAGES = {
     "/profile": "profile.html",
     "/match": "match.html",
 }
+
+
+def absolute_url(path: str) -> str:
+    path = str(path or "/")
+    if not path.startswith("/"):
+        path = "/" + path
+    return BASE.rstrip("/") + path
+
+
+def meta_tags(title: str, description: str, path: str, og_type: str = "website",
+              robots: str = "index,follow", image: str = SEO_IMAGE_PATH, extra: str = "") -> str:
+    """Open Graph + Twitter Card + canonical tags for link previews and search snippets."""
+    esc = lambda value: html_lib.escape(str(value or ""), quote=True)
+    url = esc(absolute_url(path))
+    img = esc(absolute_url(image))
+    title_e = esc(title)
+    desc_e = esc(description)
+    tags = [
+        f'<meta name="description" content="{desc_e}">',
+        f'<meta name="robots" content="{esc(robots)}">',
+        f'<link rel="canonical" href="{url}">',
+        '<meta property="og:site_name" content="Queued">',
+        f'<meta property="og:type" content="{esc(og_type)}">',
+        f'<meta property="og:title" content="{title_e}">',
+        f'<meta property="og:description" content="{desc_e}">',
+        f'<meta property="og:url" content="{url}">',
+        f'<meta property="og:image" content="{img}">',
+        '<meta property="og:image:type" content="image/jpeg">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:alt" content="Queued — invite-only Counter-Strike 2 solo queue rankings">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<meta name="twitter:title" content="{title_e}">',
+        f'<meta name="twitter:description" content="{desc_e}">',
+        f'<meta name="twitter:image" content="{img}">',
+        '<meta name="twitter:image:alt" content="Queued — invite-only Counter-Strike 2 solo queue rankings">',
+    ]
+    if extra:
+        tags.append(extra)
+    return "\n".join(tags)
+
+
+def verification_meta() -> str:
+    """Optional Google/Bing site-verification meta tags from owner/queued.env."""
+    out = []
+    for key, name in (("GOOGLE_SITE_VERIFICATION", "google-site-verification"),
+                      ("BING_SITE_VERIFICATION", "msvalidate.01")):
+        val = (CFG.get(key) or "").strip()
+        if val:
+            out.append(f'<meta name="{name}" content="{html_lib.escape(val, quote=True)}">')
+    return ("\n" + "\n".join(out)) if out else ""
+
+
+def apply_page_meta(html: str, title: str, meta: str) -> str:
+    """Replace a page's title and SEO tags (used by the dynamic profile renderer)."""
+    html = re.sub(r"<title>.*?</title>", "<title>" + html_lib.escape(title, quote=False) + "</title>",
+                  html, count=1, flags=re.S | re.I)
+    html = re.sub(
+        r'\n?\s*<(?:meta|link)\s+(?:name|property|rel)="(?:description|robots|canonical|og:[^"]*|twitter:[^"]*)"[^>]*>',
+        "", html, flags=re.I,
+    )
+    return html.replace("</head>", meta + verification_meta() + "\n</head>", 1)
 
 
 def hash_token(token: str) -> str:
@@ -1083,6 +1148,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "page not built"}, 404)
             return
         body = path.read_bytes()
+        ver = verification_meta()
+        if ver:
+            text = body.decode("utf-8", "replace")
+            if "</head>" in text:
+                text = text.replace("</head>", ver + "\n</head>", 1)
+            body = text.encode("utf-8")
         self.send_bytes(body, status, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
 
     def client_ip(self) -> str:
@@ -1109,15 +1180,127 @@ class Handler(BaseHTTPRequestHandler):
                     continue
         return remote or "?"
 
-    def send_redirect(self, location: str, headers: dict | None = None):
+    def send_redirect(self, location: str, headers: dict | None = None, status: int = 303):
         # Strip control characters so no redirect target can inject a header.
         location = re.sub(r"[\x00-\x1f\x7f]", "", str(location))
-        self.send_response(303)
+        self.send_response(status)
         self.send_header("Location", location)
         self.send_header("Content-Length", "0")
         for k, v in (headers or {}).items():
             self.send_header(re.sub(r"[\x00-\x1f\x7f]", "", str(k)), re.sub(r"[\x00-\x1f\x7f]", "", str(v)))
         self.end_headers()
+
+    def request_proto(self) -> str:
+        proto = str(self.headers.get("X-Forwarded-Proto", "") or "").split(",")[0].strip().lower()
+        if proto in ("http", "https"):
+            return proto
+        visitor = str(self.headers.get("CF-Visitor", "") or "")
+        m = re.search(r'"scheme"\s*:\s*"(http|https)"', visitor)
+        return m.group(1) if m else ""
+
+    def maybe_canonical_redirect(self) -> bool:
+        """301 http -> https and queuedcs.com -> www.queuedcs.com for SEO/canonical URLs."""
+        host = str(self.headers.get("Host", "") or "").split(":")[0].strip().lower()
+        want = urllib.parse.urlparse(BASE).netloc.lower().split(":")[0]
+        if host not in {want, "queuedcs.com", "www.queuedcs.com"}:
+            return False
+        if host != want or self.request_proto() == "http":
+            target = BASE.rstrip("/") + (self.path if self.path.startswith("/") else "/" + self.path)
+            self.send_redirect(target, status=301)
+            return True
+        return False
+
+    def robots_txt(self):
+        body = (
+            "User-agent: *\n"
+            "Allow: /\n"
+            "Disallow: /enter\n"
+            "Disallow: /lobby\n"
+            "Disallow: /match/\n"
+            "Disallow: /friends\n"
+            "Disallow: /account\n"
+            "Disallow: /support\n"
+            "Disallow: /shop\n"
+            "Disallow: /upgrade\n"
+            "Disallow: /webhook/\n"
+            f"Sitemap: {absolute_url('/sitemap.xml')}\n"
+        )
+        self.send_bytes(body.encode("utf-8"), 200, "text/plain; charset=utf-8",
+                        {"Cache-Control": "public, max-age=3600"})
+
+    def sitemap_xml(self):
+        urls = [
+            ("/", "1.0", "daily"),
+            ("/how-it-works", "0.8", "weekly"),
+            ("/leaderboard", "0.9", "daily"),
+            ("/forum", "0.6", "daily"),
+        ]
+        with connect() as conn:
+            users = conn.execute(
+                "SELECT steamid64, vanity, created_at FROM users ORDER BY created_at ASC"
+            ).fetchall()
+        xml = ['<?xml version="1.0" encoding="UTF-8"?>',
+               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+        for path, priority, freq in urls:
+            xml.append(
+                f"<url><loc>{html_lib.escape(absolute_url(path))}</loc>"
+                f"<changefreq>{freq}</changefreq><priority>{priority}</priority></url>"
+            )
+        for u in users:
+            slug = u["vanity"] or u["steamid64"]
+            loc = absolute_url("/u/" + urllib.parse.quote(slug, safe=""))
+            lastmod = ""
+            if u["created_at"]:
+                lastmod = "<lastmod>" + time.strftime("%Y-%m-%d", time.gmtime(u["created_at"])) + "</lastmod>"
+            xml.append(f"<url><loc>{html_lib.escape(loc)}</loc>{lastmod}<changefreq>weekly</changefreq><priority>0.6</priority></url>")
+        xml.append("</urlset>")
+        self.send_bytes("\n".join(xml).encode("utf-8"), 200, "application/xml; charset=utf-8",
+                        {"Cache-Control": "public, max-age=3600"})
+
+    def send_profile_page(self, raw_ident: str):
+        """Server-rendered profile meta + basic HTML so link previews and crawlers see real player info."""
+        ident = urllib.parse.unquote(raw_ident or "").strip("/")
+        with connect() as conn:
+            target = resolve_user(conn, ident) if ident else None
+            prof = user_public(conn, target) if target else None
+        page = STATIC / "profile.html"
+        html = page.read_text(encoding="utf-8")
+        if not prof:
+            title = "Player not found · Queued"
+            meta = meta_tags(title, "No Queued player matches this profile URL.", "/u/" + urllib.parse.quote(ident, safe=""),
+                             robots="noindex,follow")
+            html = apply_page_meta(html, title, meta)
+            html = re.sub(
+                r'(<main[^>]*id="profile-root"[^>]*>).*?(</main>)',
+                r'\1<div class="empty"><strong>Profile not found</strong>No Queued player matches this URL.</div>\2',
+                html, count=1, flags=re.S,
+            )
+            self.send_bytes(html.encode("utf-8"), 404, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+            return
+        name = prof.get("display_name") or "Player"
+        rank = prof.get("rank") or "Unranked"
+        elo = prof.get("elo") or 1000
+        region = prof.get("region") or "NA"
+        slug = prof.get("vanity") or prof.get("steamid64") or ident
+        path = "/u/" + urllib.parse.quote(str(slug), safe="")
+        title = f"{name} · {rank} · {elo} ELO · Queued"
+        desc = (f"{name}'s Queued CS2 profile — {rank} rank, {elo} ELO, {region} region. "
+                "Verified Steam player on Queued solo queue rankings.")
+        meta = meta_tags(title, desc, path, og_type="profile", robots="index,follow")
+        html = apply_page_meta(html, title, meta)
+        ssr = (
+            '<div class="panel"><div class="eyebrow">Queued player profile</div>'
+            f'<h1 style="font-size:clamp(28px,4vw,42px)">{html_lib.escape(name)}</h1>'
+            f'<p>{html_lib.escape(rank)} · {int(elo)} ELO · {html_lib.escape(str(region))} region</p>'
+            '<p class="tiny muted">Full CS2 match stats, ELO history, reputation and inventory load in the browser.</p>'
+            f'<a class="btn btn-sm btn-primary" href="/signin?next={urllib.parse.quote(path, safe="/")}">Sign in with Steam</a></div>'
+        )
+        html = re.sub(
+            r'(<main[^>]*id="profile-root"[^>]*>).*?(</main>)',
+            lambda m: m.group(1) + ssr + m.group(2),
+            html, count=1, flags=re.S,
+        )
+        self.send_bytes(html.encode("utf-8"), 200, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
 
     def serve_static(self, rel: str):
         rel = rel.lstrip("/")
@@ -1328,11 +1511,19 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         q = urllib.parse.parse_qs(parsed.query)
+        if self.maybe_canonical_redirect():
+            return
         if path == "/enter":
             self.enter_site(q)
             return
         if path == "/healthz":
             self.healthz()
+            return
+        if path == "/robots.txt":
+            self.robots_txt()
+            return
+        if path == "/sitemap.xml":
+            self.sitemap_xml()
             return
         if path == "/shared":
             self.serve_shared(q)
@@ -1357,7 +1548,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_html(PUBLIC_PAGES[path])
             return
         if path.startswith("/u/"):
-            self.send_html("profile.html")
+            self.send_profile_page(path[len("/u/"):])
             return
         if path.startswith("/match/"):
             self.send_html("match.html")

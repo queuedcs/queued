@@ -37,19 +37,27 @@ taken or sold at a premium, and the brand is Queued, not QCS.
 4. Wait for Cloudflare to show the zone as active, then we create the tunnel CNAME.
 5. Professional email is optional and can wait. Set it up only when you actually need it.
 
-### 1b. Private site mode (optional)
+### 1b. Private site mode (optional — leave OFF for SEO)
 Run `python3 owner/set_access_key.py` on the server. It saves a random key and prints
 `/enter#...` in your terminal. The key rides in the URL fragment, so it never reaches
 the server logs. With that key set, visitors without the link see a "Private for now"
 page; the link sets a 30-day cookie. Delete the `PRIVATE_ACCESS_KEY` line from
-`owner/queued.env` and restart to make the site public again.
+`owner/queued.env` and restart to make the site public again. **Keep this unset for
+public SEO and Discord/X link previews** — queueing stays invite-only through Steam
+sign-in + access code. The live site-wide gate has been disabled for launch.
 
 ### 2. Stable public URL (owner login, then I can configure)
-Until the root DNS record is fixed, the working address is `https://www.queuedcs.com`.
+`https://www.queuedcs.com` serves the app. **`https://queuedcs.com` still serves the
+Squarespace "Coming Soon" parking page** (Cloudflare root DNS record) until the owner
+fixes it — see `SEO.md`: in Cloudflare DNS point the root `@` record to the same
+tunnel/CNAME as `www` (or add a 301 Redirect Rule apex -> www), and enable Always Use HTTPS.
 1. On the Linux box, run `cloudflared tunnel login` once and pick the domain in the browser.
 2. Create a named tunnel for Queued and route `queuedcs.com` plus `www` to `http://127.0.0.1:8798`.
-3. Set `PUBLIC_BASE=https://queuedcs.com` in `~/queued/owner/queued.env` and restart `queued.service`.
+3. Set `PUBLIC_BASE=https://www.queuedcs.com` in `~/queued/owner/queued.env` and restart `queued.service`.
 4. Result: Steam OpenID stops breaking on reboot, and the site has a permanent URL and HTTPS.
+5. For search engines: add `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` to
+   `owner/queued.env` (optional; DNS verification works too), submit
+   `https://www.queuedcs.com/sitemap.xml`, and follow the 30-day plan in `SEO.md`.
 
 I can write the tunnel config and systemd unit, and run the commands after the owner login exists.
 The owner must do the login and the registrar/Cloudflare dashboard clicks.

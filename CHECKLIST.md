@@ -754,6 +754,15 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | High fixes (H1-H4) | `set_dathost.py`/`dathost_setup.py` restart `queued.service` and preflight `SERVER_API_KEY`/`PUBLIC_BASE`; DatHost pools count as ready only when credentials are configured; match room polls accepting/veto/active (preserving report-form drafts); finished matches release their lobbies and `/api/lobby` hides stale `found` lobbies; new lobby/ready/start/leave/cancel are blocked for players in a live match and matchmaker excludes live-match hosts | `tests/test_audit_fixes.py` LOW+MEDIUM+HIGH + all 14 suites + `check.py`; reproduced lobby re-queue/stale-lobby bugs before fixing |
 | Migration | `matches.veto_deadline`, `matches.active_deadline`; `voice_signals.from_session`/`to_session`; `voice_sessions` table; live DB backed up before migration | live deploy verification |
 
+## Round 61: social link previews + SEO foundation (major priority before DatHost)
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Social cards | Added Open Graph + Twitter Card metadata to home, `/how-it-works`, `/leaderboard`, `/forum` and dynamic `/u/<player>` profiles; generated 1200x630 `static/assets/og-card.jpg` from the real Mirage backdrop via `tools/make_og_image.py`; Discord/X preview tags point to `https://www.queuedcs.com/assets/og-card.jpg` | `tests/test_seo.py` + live HTTP checks after deploy |
+| Crawlability | Added `/robots.txt` and dynamic `/sitemap.xml` (static public pages + real user profiles only); app pages noindex; server-rendered profile title/description/canonical/og:profile + SSR header; 301 canonical redirect for apex→www and http→https; optional Google/Bing verification meta via env | `test_seo.py`: robots, sitemap XML parse, dynamic profile 200/404, canonical redirects, verification meta |
+| Content + keywords | Added original `/how-it-works` guide (CS2 solo queue, access-code vouch chain, map veto, stats/ELO, voice, FAQ microdata); expanded home with CS2 matchmaking section + visible FAQ schema microdata; updated leaderboard/forum titles, descriptions and copy; footer link to guide; keyword strategy and 30-day plan in `SEO.md` | `check.py` + `test_seo.py`; `home` brand check still passes |
+| Root causes found live | Apex `https://queuedcs.com` was still a Squarespace parking page (`noindex`), `www` was behind `PRIVATE_ACCESS_KEY` (403 to crawlers/Discord), so no unfurl could work; link shared in Discord had no metadata | Documented owner steps in `SEO.md` (Cloudflare apex DNS/redirect + Always Use HTTPS; Search Console/Bing sitemap submission; Semrush optional; backlinks) |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

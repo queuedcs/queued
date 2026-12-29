@@ -1,0 +1,160 @@
+"""SEO + social link-preview integration: Open Graph/Twitter tags, OG image, robots,
+sitemap, dynamic profile meta/SSR, canonical host redirects and verification meta."""
+import re
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import app  # noqa: E402
+import config  # noqa: E402
+import db  # noqa: E402
+
+TMP = Path("/tmp/qseotest")
+shutil.rmtree(TMP, ignore_errors=True)
+TMP.mkdir(parents=True)
+db.DB_FILE = TMP / "queued.db"
+
+SID = "76561198000070001"
+NAME = "SEO Tester"
+now = db.now()
+
+with db.connect() as conn:
+    conn.executescript(db.SCHEMA)
+    db.migrate(conn)
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region,elo,peak_elo) "
+        "VALUES (?,?,?,?,?,?, 'NA',1180,1180)",
+        (SID, 1, "SEOTEST1", NAME, now, now),
+    )
+    conn.commit()
+
+
+def handler(path="/", headers=None):
+    h = object.__new__(app.Handler)
+    h.path = path
+    h.headers = headers or {"Host": "127.0.0.1:8798"}
+    h.client_address = ("127.0.0.1", 12345)
+    cap = {}
+    h.send_bytes = lambda body, status=200, ctype="text/html", extra=None: cap.update(
+        body=body.decode("utf-8", "replace") if isinstance(body, (bytes, bytearray)) else str(body),
+        status=status, ctype=ctype, headers=extra or {},
+    )
+    h.send_json = lambda obj, status=200, headers=None: cap.update(obj=obj, status=status, headers=headers or {})
+    h.send_gate = lambda status=403, wrong=False, next_path="/": cap.update(gate=status)
+    h.send_redirect = lambda loc, hdrs=None, status=303: cap.update(
+        redirect=loc, redirect_status=status, headers=hdrs or {}
+    )
+    return h, cap
+
+
+# 1. Static home metadata, FAQ structured data and OG image.
+home = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+for needle in (
+    'property="og:title"', 'property="og:description"', 'property="og:image"',
+    'property="og:url" content="https://www.queuedcs.com/"',
+    'name="twitter:card" content="summary_large_image"',
+    'name="twitter:image" content="https://www.queuedcs.com/assets/og-card.jpg"',
+    'rel="canonical" href="https://www.queuedcs.com/"',
+    'itemtype="https://schema.org/FAQPage"', "CS2 solo queue", "CS2 matchmaking",
+):
+    assert needle in home, "index.html missing " + needle
+og = ROOT / "static" / "assets" / "og-card.jpg"
+assert og.is_file() and og.stat().st_size > 30000
+raw = og.read_bytes()
+assert raw[:2] == b"\xff\xd8" and b"JFIF" in raw[:32], "og-card.jpg is not a JPEG"
+assert (ROOT / "static" / "assets" / "og-card.jpg").stat().st_size == len(raw)
+og_script = ROOT / "tools" / "make_og_image.py"
+assert og_script.is_file() and "og-card.jpg" in og_script.read_text(encoding="utf-8")
+print("home OG/Twitter/FAQ + og image: ok", og.stat().st_size)
+
+# 2. Public content pages have their own metadata; app pages are noindex.
+hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
+assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
+assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card.jpg"' in hiw
+assert "CS2 solo queue" in hiw and "FAQPage" in hiw
+lb = (ROOT / "static" / "leaderboard.html").read_text(encoding="utf-8")
+assert 'rel="canonical" href="https://www.queuedcs.com/leaderboard"' in lb and "CS2 Leaderboard" in lb
+fo = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
+assert 'rel="canonical" href="https://www.queuedcs.com/forum"' in fo and 'name="robots" content="index,follow"' in fo
+for name in ("signin.html", "lobby.html", "match.html", "account.html", "friends.html", "support.html", "shop.html", "upgrade.html", "compare.html"):
+    html = (ROOT / "static" / name).read_text(encoding="utf-8")
+    assert 'name="robots" content="noindex,nofollow"' in html, name + " should be noindex"
+print("content page metadata + app noindex: ok")
+
+# 3. robots.txt and sitemap.xml (including real user profiles only).
+app.BASE = "https://www.queuedcs.com"
+h, cap = handler("/robots.txt")
+h.do_GET()
+assert cap["status"] == 200 and "text/plain" in cap["ctype"]
+assert "Sitemap: https://www.queuedcs.com/sitemap.xml" in cap["body"]
+assert "Disallow: /lobby" in cap["body"] and "Disallow: /match/" in cap["body"]
+h, cap = handler("/sitemap.xml")
+h.do_GET()
+assert cap["status"] == 200 and "xml" in cap["ctype"]
+root = ET.fromstring(cap["body"])
+ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+locs = [e.text for e in root.findall("s:url/s:loc", ns)]
+assert "https://www.queuedcs.com/" in locs and "https://www.queuedcs.com/how-it-works" in locs
+assert "https://www.queuedcs.com/leaderboard" in locs and "https://www.queuedcs.com/forum" in locs
+assert "https://www.queuedcs.com/u/" + SID in locs
+print("robots + sitemap: ok", len(locs), "urls")
+
+# 4. Dynamic /u/<id>: real profile meta + SSR; unknown profile 404 + noindex.
+h, cap = handler("/u/" + SID)
+h.do_GET()
+assert cap["status"] == 200 and "text/html" in cap["ctype"]
+body = cap["body"]
+assert f"<title>{NAME} ·" in body and "ELO" in body
+assert f'property="og:title" content="{NAME} ·' in body
+assert f'rel="canonical" href="https://www.queuedcs.com/u/{SID}"' in body
+assert f"<h1" in body and NAME in body.split('id="profile-root"', 1)[1].split("</main>", 1)[0]
+assert body.count('property="og:title"') == 1, "duplicate OG tags after injection"
+h, cap = handler("/u/no-such-player")
+h.do_GET()
+assert cap["status"] == 404 and "noindex" in cap["body"] and "Profile not found" in cap["body"]
+print("dynamic profile meta + SSR: ok")
+
+# 5. Canonical host redirect: apex -> www and http -> https with 301.
+h, cap = handler("/leaderboard?x=1", {"Host": "queuedcs.com", "CF-Visitor": '{"scheme":"https"}'})
+assert h.maybe_canonical_redirect() is True
+assert cap["redirect"] == "https://www.queuedcs.com/leaderboard?x=1" and cap["redirect_status"] == 301
+h, cap = handler("/leaderboard", {"Host": "www.queuedcs.com", "CF-Visitor": '{"scheme":"http"}'})
+assert h.maybe_canonical_redirect() is True
+assert cap["redirect"] == "https://www.queuedcs.com/leaderboard" and cap["redirect_status"] == 301
+h, cap = handler("/leaderboard", {"Host": "www.queuedcs.com", "CF-Visitor": '{"scheme":"https"}'})
+assert h.maybe_canonical_redirect() is False and "redirect" not in cap
+h, cap = handler("/leaderboard", {"Host": "127.0.0.1:8798"})
+assert h.maybe_canonical_redirect() is False
+print("canonical redirects: ok")
+
+# 6. Optional Google/Bing verification meta is injected into served HTML.
+saved_g = config.CFG.get("GOOGLE_SITE_VERIFICATION")
+try:
+    config.CFG["GOOGLE_SITE_VERIFICATION"] = "google-token-123"
+    h, cap = handler("/")
+    h.send_html("index.html")
+    assert '<meta name="google-site-verification" content="google-token-123">' in cap["body"]
+finally:
+    if saved_g is None:
+        config.CFG.pop("GOOGLE_SITE_VERIFICATION", None)
+    else:
+        config.CFG["GOOGLE_SITE_VERIFICATION"] = saved_g
+print("verification meta injection: ok")
+
+# 7. Optional private site gate still protects app routes when set.
+saved_key = config.CFG.get("PRIVATE_ACCESS_KEY")
+try:
+    config.CFG["PRIVATE_ACCESS_KEY"] = "seo-test-key"
+    h, cap = handler("/lobby")
+    h.do_GET()
+    assert cap.get("gate") == 403, cap
+finally:
+    if saved_key is None:
+        config.CFG.pop("PRIVATE_ACCESS_KEY", None)
+    else:
+        config.CFG["PRIVATE_ACCESS_KEY"] = saved_key
+
+print("SEO TEST: ALL PASS")

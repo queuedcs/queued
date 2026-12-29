@@ -37,6 +37,7 @@ python3 tools/smoke.py
 ```
 
 ## Docs
+- `SEO.md` - social previews, SEO keywords, apex DNS/Cloudflare, Search Console and launch plan
 - `SETUP.md` - domain, Stripe, email and launch steps
 - `DEPLOY.md` - deployment
 - `CHECKLIST.md` - completed work log

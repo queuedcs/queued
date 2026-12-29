@@ -3,15 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Queued · Invite-Only Solo Queue Rankings</title>
-  <meta name="description" content="Queued is an invite-only solo queue ranking platform for verified Steam players. Real matches, real stats, real ELO.">
+  <title>Queued · Counter-Strike 2 Solo Queue Rankings & Matchmaking</title>
+  <meta name="description" content="Invite-only Counter-Strike 2 solo queue ranking platform with verified Steam accounts, 5v5 matchmaking, real ELO, map veto, server stats and a global leaderboard.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://www.queuedcs.com/">
+  <meta property="og:site_name" content="Queued">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Queued · Counter-Strike 2 Solo Queue Rankings & Matchmaking">
+  <meta property="og:description" content="Invite-only Counter-Strike 2 solo queue ranking platform with verified Steam accounts, 5v5 matchmaking, real ELO, map veto, server stats and a global leaderboard.">
+  <meta property="og:url" content="https://www.queuedcs.com/">
+  <meta property="og:image" content="https://www.queuedcs.com/assets/og-card.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Queued — invite-only Counter-Strike 2 solo queue rankings">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Queued · Counter-Strike 2 Solo Queue Rankings & Matchmaking">
+  <meta name="twitter:description" content="Invite-only Counter-Strike 2 solo queue ranking platform with verified Steam accounts, 5v5 matchmaking, real ELO, map veto, server stats and a global leaderboard.">
+  <meta name="twitter:image" content="https://www.queuedcs.com/assets/og-card.jpg">
+  <meta name="twitter:image:alt" content="Queued — invite-only Counter-Strike 2 solo queue rankings">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
+<body itemscope itemtype="https://schema.org/WebSite">
+<meta itemprop="name" content="Queued">
+<link itemprop="url" href="https://www.queuedcs.com/">
 <div class="page">
   <div class="wrap" style="padding-top:16px">
     <div id="announcement"></div>
@@ -68,6 +87,20 @@
   <section class="section" style="padding-top:0">
     <div class="wrap">
       <div class="section-head">
+        <div><div class="eyebrow">CS2 solo queue</div><h2>CS2 matchmaking with real server results</h2></div>
+        <a class="btn btn-sm btn-ghost" href="/how-it-works">How Queued works →</a>
+      </div>
+      <div class="cards-3">
+        <div class="card"><div class="num">01 / VERIFIED</div><h3>Steam-verified players</h3><p>Every account signs in through Steam OpenID. Display names, avatars and match history belong to real Steam players — no bots, no sample stats and no invented leaderboard entries.</p></div>
+        <div class="card"><div class="num">02 / 5V5</div><h3>Solo 5v5 queue and map veto</h3><p>Ten solo players form a match, accept within 30 seconds, then team captains ban maps until one remains. Queued supports NA, EU and Asia queue regions with one account and ELO.</p></div>
+        <div class="card"><div class="num">03 / DATA</div><h3>Stats, ELO and match history</h3><p>Matches are played on real CS2 servers. Results and stats come from the game server, then update the solo ELO ladder, player profiles, stat radar and match history.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
         <div><div class="eyebrow">Live ladder</div><h2>Top players</h2></div>
         <a class="btn btn-sm btn-ghost" href="/leaderboard">Full rankings →</a>
       </div>
@@ -102,6 +135,41 @@
           <div class="num">PLUS</div><h3>Invite a friend</h3>
           <p>Everything in Free plus invite one accepted friend into your lobby and lobby voice. Duo queue is temporarily disabled while solo 5v5 matchmaking is being finalized. Paid through Stripe; we never see or store your card details.</p>
           <div id="plus-cta"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="eyebrow">FAQ</div><h2>CS2 solo queue questions</h2></div>
+        <a class="btn btn-sm btn-ghost" href="/how-it-works">Full guide →</a>
+      </div>
+      <div class="cards-2" itemscope itemtype="https://schema.org/FAQPage">
+        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">What is Queued?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Queued is an invite-only CS2 solo queue ranking platform. Players sign in with Steam, unlock queueing with a community access code, and play ranked 5v5 matches with real stats and ELO.</p></div>
+        </div>
+        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">How do I join a CS2 match on Queued?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Sign in through Steam, enter an active access code from a verified player's profile, pick NA, EU or Asia as your queue region, and ready up. When ten solo players are ready, all ten accept, captains veto maps, and the match server address appears in the match room.</p></div>
+        </div>
+        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">Is Queued free to use?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Solo queue, the ranking ladder, match stats and profiles are free. Optional Queued Plus is available through Stripe for extra social features such as inviting a friend into your lobby. Card details are handled by Stripe and never stored by Queued.</p></div>
+        </div>
+        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">Which regions and maps are supported?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Queued has NA, EU and Asia queue regions. The solo map pool includes Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train and Overpass, decided by a captain map veto before each match.</p></div>
+        </div>
+        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">How is CS2 ELO calculated?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Only confirmed match results reported by the game server move solo ELO. Wins gain ELO and losses drop ELO on your own solo ladder; the leaderboard shows real rankings by region and the global ladder.</p></div>
+        </div>
+        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">Do I need to download a Queued client?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">No. Queued runs in your browser with no EXE, installer or separate client. You only need Steam and Counter-Strike 2 to play matches, and the site can also be opened in its own browser window.</p></div>
         </div>
       </div>
     </div>

@@ -3,7 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rankings · Queued</title>
+  <title>CS2 Leaderboard · Solo Queue Rankings & ELO · Queued</title>
+  <meta name="description" content="Queued's CS2 leaderboard: real solo queue rankings and ELO across NA, EU and Asia. Search players, filter by region and view the top of the ranked ladder.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://www.queuedcs.com/leaderboard">
+  <meta property="og:site_name" content="Queued">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CS2 Leaderboard · Solo Queue Rankings & ELO · Queued">
+  <meta property="og:description" content="Real CS2 solo queue rankings and ELO across NA, EU and Asia on Queued.">
+  <meta property="og:url" content="https://www.queuedcs.com/leaderboard">
+  <meta property="og:image" content="https://www.queuedcs.com/assets/og-card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CS2 Leaderboard · Solo Queue Rankings & ELO · Queued">
+  <meta name="twitter:description" content="Real CS2 solo queue rankings and ELO across NA, EU and Asia on Queued.">
+  <meta name="twitter:image" content="https://www.queuedcs.com/assets/og-card.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -14,7 +29,7 @@
 <div class="page">
   <main class="wrap" style="padding:36px 0 20px">
     <div class="section-head">
-      <div><div class="eyebrow">Ranked ladder</div><h1 style="font-size:clamp(32px,5vw,52px)">Rankings</h1></div>
+      <div><div class="eyebrow">CS2 ranked ladder</div><h1 style="font-size:clamp(32px,5vw,52px)">CS2 Rankings</h1></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <div class="seg" id="mode-seg"><button data-m="solo" class="active">Solo</button><button data-m="duo">Duo</button></div>
         <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button><button data-v="ALL">All</button></div>
@@ -24,7 +39,7 @@
     <div class="field" style="max-width:360px"><label>Search player, vanity or SteamID64</label><input id="filter" type="text" placeholder="Type to filter…"></div>
     <div id="ladder" class="table-wrap"></div>
     <div id="reward-strip" style="margin-top:20px"></div>
-    <p class="tiny muted" style="margin-top:14px">Rankings use confirmed Queued matches only. NA and EU are separate match pools with one account and ELO. Season rewards apply to the All ladder.</p>
+    <p class="tiny muted" style="margin-top:14px">CS2 rankings use confirmed Queued matches only. NA, EU and Asia are queue regions under one account and ELO. Season rewards apply to the All ladder. Every listed player is a real Steam-verified account.</p>
   </main>
 </div>
 <script src="/js/api.js"></script>
