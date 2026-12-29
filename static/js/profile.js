@@ -497,6 +497,7 @@
         (c.tier === 'creator' && p.isCreator));
     });
     const avatarInner = p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : 'Q';
+    const initials = Q.nameOf(p).slice(0, 2).toUpperCase();
     const framePicker = frameList.map(function (c) {
       return '<button type="button" class="frame-opt' + (c.id === p.frame ? ' active' : '') + '" data-frame="' + Q.esc(c.id) + '" title="' + Q.esc(c.name) + '">' +
         '<span class="avatar-box ' + Q.esc(c.css_value) + '">' + avatarInner + '</span>' +
@@ -505,6 +506,18 @@
     const curTheme = (Q.session.user && Q.session.user.theme) || p.theme;
     const html =
       '<form id="custom-form">' +
+      '<div class="field"><label>Profile photo</label>' +
+        '<div class="avatar-edit-row">' +
+          '<span class="avatar-box avatar-edit-preview ' + Q.esc(p.frame || 'frame-none') + '">' + avatarInner + '</span>' +
+          '<div class="avatar-edit-controls">' +
+            '<input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp">' +
+            '<div class="tiny muted" id="avatar-msg">' +
+              (p.customAvatar ? 'Using your custom photo.' : 'Using your Steam photo automatically.') +
+              ' Upload a new photo to override it, or switch back to Steam anytime.</div>' +
+            '<button type="button" class="btn btn-sm btn-ghost" id="avatar-reset"' + (p.customAvatar ? '' : ' disabled') + '>Use Steam photo</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
       '<div class="form-row">' +
       '<div class="field"><label>Display name (leave blank to sync with Steam)</label><input name="display_name" maxlength="48" value="' + Q.esc(p.customName ? p.display_name : '') + '" placeholder="' + Q.esc(p.display_name) + '"></div>' +
       '<div class="field"><label>Vanity URL (/u/...)</label><input name="vanity" maxlength="24" placeholder="your-tag" value="' + Q.esc(p.vanity || '') + '"></div>' +
@@ -630,6 +643,67 @@
       b.addEventListener('click', function () {
         modal.el.querySelector('input[name="accent"]').value = b.dataset.accent;
       });
+    });
+    const avatarFile = modal.el.querySelector('#avatar-file');
+    const avatarReset = modal.el.querySelector('#avatar-reset');
+    const avatarMsg = modal.el.querySelector('#avatar-msg');
+    const setAvatarPreview = function (url) {
+      const box = modal.el.querySelector('.avatar-edit-preview');
+      if (!box) return;
+      box.innerHTML = url ? '<img src="' + Q.esc(url) + '" alt="">' : Q.esc(initials);
+    };
+    if (avatarFile) avatarFile.addEventListener('change', async function () {
+      const f = avatarFile.files && avatarFile.files[0];
+      if (!f) return;
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) < 0) {
+        if (avatarMsg) avatarMsg.textContent = 'Use a PNG, JPEG or WebP image.';
+        avatarFile.value = '';
+        return;
+      }
+      avatarFile.disabled = true;
+      try {
+        if (avatarMsg) avatarMsg.textContent = 'Resizing…';
+        const data = await compressImage(f, 512, 0.85);
+        if (avatarMsg) avatarMsg.textContent = 'Uploading…';
+        const d = await Q.post('/api/avatar', { mime: 'image/jpeg', data: data });
+        if (d.user) {
+          p.avatar = d.user.avatar || '';
+          p.customAvatar = true;
+          if (Q.session && Q.session.user) Q.session.user = d.user;
+        }
+        setAvatarPreview(p.avatar);
+        if (avatarReset) avatarReset.disabled = false;
+        if (avatarMsg) avatarMsg.textContent = 'Profile photo updated. Close this window to see it on your profile.';
+        Q.toast('Profile photo updated');
+        load().catch(function () {});
+      } catch (err) {
+        if (avatarMsg) avatarMsg.textContent = err.message || 'Upload failed';
+        Q.toast(err.message || 'Upload failed', true);
+      } finally {
+        avatarFile.disabled = false;
+        avatarFile.value = '';
+      }
+    });
+    if (avatarReset) avatarReset.addEventListener('click', async function () {
+      if (avatarReset.disabled) return;
+      avatarReset.disabled = true;
+      if (avatarMsg) avatarMsg.textContent = 'Restoring Steam photo…';
+      try {
+        const d = await Q.post('/api/avatar/reset', {});
+        if (d.user) {
+          p.avatar = d.user.avatar || '';
+          p.customAvatar = false;
+          if (Q.session && Q.session.user) Q.session.user = d.user;
+        }
+        setAvatarPreview(p.avatar);
+        if (avatarMsg) avatarMsg.textContent = 'Using your Steam photo again.';
+        Q.toast('Profile photo reset to Steam');
+        load().catch(function () {});
+      } catch (err) {
+        avatarReset.disabled = false;
+        if (avatarMsg) avatarMsg.textContent = err.message || 'Could not reset photo';
+        Q.toast(err.message || 'Could not reset photo', true);
+      }
     });
     const fileInput = modal.el.querySelector('#bg-file');
     if (fileInput) fileInput.addEventListener('change', async function () {

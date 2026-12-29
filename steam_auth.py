@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -107,24 +108,32 @@ def fetch_steam_profile(steamid64: str) -> dict:
         except Exception:
             pass
 
-    try:
-        req = urllib.request.Request(
-            f"https://steamcommunity.com/profiles/{steamid64}/?xml=1",
-            headers={"User-Agent": "Queued/1.0"},
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            root = ET.fromstring(resp.read(131072))
-        name = (root.findtext("steamID") or "").strip()
-        avatar = (root.findtext("avatarFull") or "").strip()
-        vanity = (root.findtext("customURL") or "").strip()
-        if name and not out.get("display_name"):
-            out["display_name"] = name[:64]
-        if avatar.startswith("https://") and not out.get("avatar"):
-            out["avatar"] = avatar[:300]
-        if vanity and not out.get("steam_profile_url"):
-            out["steam_profile_url"] = "https://steamcommunity.com/id/" + urllib.parse.quote(vanity, safe="")
-    except Exception:
-        pass
+    # The public XML profile can briefly time out or rate-limit during sign-in
+    # bursts; retry once so new accounts still get their real name/avatar.
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(
+                f"https://steamcommunity.com/profiles/{steamid64}/?xml=1",
+                headers={"User-Agent": "Queued/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                root = ET.fromstring(resp.read(131072))
+            name = (root.findtext("steamID") or "").strip()
+            avatar = (
+                (root.findtext("avatarFull") or root.findtext("avatarMedium") or root.findtext("avatarIcon") or "")
+            ).strip()
+            vanity = (root.findtext("customURL") or "").strip()
+            if name and not out.get("display_name"):
+                out["display_name"] = name[:64]
+            if avatar.startswith("https://") and not out.get("avatar"):
+                out["avatar"] = avatar[:300]
+            if vanity and not out.get("steam_profile_url"):
+                out["steam_profile_url"] = "https://steamcommunity.com/id/" + urllib.parse.quote(vanity, safe="")
+            if out.get("display_name") and out.get("avatar"):
+                break
+        except Exception:
+            if attempt == 0:
+                time.sleep(0.4)
     return out
 
 

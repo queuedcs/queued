@@ -48,6 +48,8 @@ ATTACH_DIR = DATA / "attachments"
 ATTACH_DIR.mkdir(parents=True, exist_ok=True)
 BG_DIR = DATA / "backgrounds"
 BG_DIR.mkdir(parents=True, exist_ok=True)
+AVATAR_DIR = DATA / "avatars"
+AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 STEAM_IMG_DIR = DATA / "steamimg"
 STEAM_IMG_DIR.mkdir(parents=True, exist_ok=True)
 COOKIE_RE = re.compile(r"(?:^|;\s*)q_session=([A-Za-z0-9_\-]+)")
@@ -211,9 +213,14 @@ def qid_label(qid) -> str:
     return "Q" + str(qid) if qid else ""
 
 
+def steam_placeholder_name(name: str) -> bool:
+    """Legacy generated placeholders looked like 'Steam 1234'; real Steam names are kept."""
+    return bool(re.fullmatch(r"Steam \d{4}", (name or "").strip()))
+
+
 def display_of(u: dict) -> str:
     name = (u or {}).get("display_name") or ""
-    if name and not name.startswith("Steam "):
+    if name and not steam_placeholder_name(name):
         return name
     return "Player"
 
@@ -501,6 +508,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u["tier"] = tier_for(conn, steamid64, u["membership"])
     u["paidMonths"] = paid_months_of(conn, steamid64)
     u["display_name"] = display_of(u)
+    u["customAvatar"] = bool(u.get("custom_avatar"))
     u["ownedCosmetics"] = owned_cosmetic_ids(conn, steamid64)
     u["referredBy"] = None
     invited = u.get("invited_by") or ""
@@ -559,6 +567,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u.pop("invite_code", None)
     u.pop("invited_by", None)
     u.pop("custom_name", None)
+    u.pop("custom_avatar", None)
     u.pop("discord_id", None)
     u.pop("discord_name", None)
     u.pop("discord_linked_at", None)
@@ -1255,34 +1264,97 @@ def pending_counts(conn, sid: str) -> dict:
     return {"friendRequests": friend_reqs, "lobbyInvites": lobby_invites, "unreadMessages": unread}
 
 
+def sync_steam_profile_fields(conn, sid: str, profile: dict) -> bool:
+    """Fill name/avatar/link from Steam for fields the user has not customized. Caller commits."""
+    if not profile:
+        return False
+    row = conn.execute(
+        "SELECT custom_name, custom_avatar FROM users WHERE steamid64=?", (sid,)
+    ).fetchone()
+    if not row:
+        return False
+    sets, vals = [], []
+    if not row["custom_name"] and profile.get("display_name"):
+        sets.append("display_name=?")
+        vals.append(str(profile["display_name"])[:64])
+    if not row["custom_avatar"] and profile.get("avatar"):
+        sets.append("avatar=?")
+        vals.append(str(profile["avatar"])[:300])
+    if profile.get("country"):
+        sets.append("country=?")
+        vals.append(str(profile["country"])[:8])
+    if profile.get("steam_profile_url"):
+        sets.append("steam_profile_url=?")
+        vals.append(str(profile["steam_profile_url"])[:300])
+    if not sets:
+        return False
+    conn.execute("UPDATE users SET " + ", ".join(sets) + " WHERE steamid64=?", (*vals, sid))
+    return True
+
+
+def refresh_steam_user(steamid64: str, attempts: int = 3) -> bool:
+    """Retry Steam profile sync for one account; never overwrites custom name/avatar."""
+    for attempt in range(max(1, attempts)):
+        p = fetch_steam_profile(steamid64)
+        if p:
+            try:
+                with connect() as conn:
+                    if sync_steam_profile_fields(conn, steamid64, p):
+                        conn.commit()
+                    row = conn.execute(
+                        "SELECT custom_name, custom_avatar, display_name, avatar FROM users WHERE steamid64=?",
+                        (steamid64,),
+                    ).fetchone()
+                if row:
+                    name_ok = bool(
+                        row["custom_name"]
+                        or (row["display_name"] and row["display_name"] != "Player"
+                            and not steam_placeholder_name(row["display_name"]))
+                    )
+                    avatar_ok = bool(row["custom_avatar"] or row["avatar"])
+                    if name_ok and avatar_ok:
+                        return True
+            except Exception:
+                pass
+        if attempt + 1 < max(1, attempts):
+            time.sleep(0.7 * (attempt + 1))
+    return False
+
+
 def refresh_steam_names():
-    """One-time background refresh of real Steam names/avatars for existing users."""
+    """Heal accounts still missing their Steam name/avatar (custom values always win)."""
     try:
         with connect() as conn:
             rows = conn.execute(
-                "SELECT steamid64 FROM users WHERE custom_name=0 AND (display_name LIKE 'Steam %' OR display_name='' OR avatar='')"
+                """SELECT steamid64 FROM users
+                   WHERE (custom_name=0 AND (display_name='' OR display_name='Player'
+                                             OR display_name GLOB 'Steam [0-9][0-9][0-9][0-9]'))
+                      OR (custom_avatar=0 AND avatar='')
+                   ORDER BY created_at LIMIT 100"""
             ).fetchall()
             users = [r["steamid64"] for r in rows]
         for sid in users:
-            p = fetch_steam_profile(sid)
-            if not p:
+            try:
+                p = fetch_steam_profile(sid)
+                if not p:
+                    continue
+                with connect() as conn:
+                    if sync_steam_profile_fields(conn, sid, p):
+                        conn.commit()
+            except Exception:
                 continue
-            with connect() as conn:
-                u = conn.execute("SELECT custom_name FROM users WHERE steamid64=?", (sid,)).fetchone()
-                if u and not u["custom_name"]:
-                    conn.execute(
-                        "UPDATE users SET display_name=?, avatar=?, country=?, steam_profile_url=? WHERE steamid64=?",
-                        (
-                            p.get("display_name", "")[:64] or display_of({"qid": None}),
-                            p.get("avatar", ""),
-                            p.get("country", ""),
-                            p.get("steam_profile_url", ""),
-                            sid,
-                        ),
-                    )
-                    conn.commit()
     except Exception:
         pass
+
+
+def steam_sync_loop():
+    """Keep retrying placeholder/missing Steam profiles without waiting for a restart."""
+    while True:
+        time.sleep(300)
+        try:
+            refresh_steam_names()
+        except Exception:
+            pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1967,6 +2039,19 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.send_bytes(fp.read_bytes(), 200, row["mime"], {"Cache-Control": "public, max-age=86400"})
                 return
+            if path.startswith("/api/avatar/"):
+                target = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+                if not re.fullmatch(r"\d{17}", target):
+                    self.send_json({"error": "avatar not found"}, 404)
+                    return
+                for ext in (".jpg", ".png", ".webp"):
+                    fp = AVATAR_DIR / (target + ext)
+                    if fp.is_file():
+                        ctype = mimetypes.guess_type(fp.name)[0] or "image/jpeg"
+                        self.send_bytes(fp.read_bytes(), 200, ctype, {"Cache-Control": "public, max-age=60"})
+                        return
+                self.send_json({"error": "avatar not found"}, 404)
+                return
             if path.startswith("/api/attachments/"):
                 aid = path.rsplit("/", 1)[-1]
                 row = conn.execute("SELECT * FROM ticket_attachments WHERE id=?", (aid,)).fetchone()
@@ -2626,7 +2711,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.check_origin():
             self.send_json({"error": "bad origin"}, 403)
             return
-        limit = MAX_BODY if self.path in ("/api/tickets", "/api/backgrounds") else MAX_JSON_BODY
+        limit = MAX_BODY if self.path in ("/api/tickets", "/api/backgrounds", "/api/avatar") else MAX_JSON_BODY
         with connect() as conn:
             sid, token = self.current_user(conn)
             path = urllib.parse.urlparse(self.path).path
@@ -2676,6 +2761,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
                 self.player_block(conn, sid, data)
+                return
+            if path == "/api/avatar":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.upload_avatar(conn, sid, data)
+                return
+            if path == "/api/avatar/reset":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.reset_avatar(conn, sid, data)
                 return
             if path == "/api/friends":
                 if not sid:
@@ -2944,10 +3041,10 @@ class Handler(BaseHTTPRequestHandler):
                         qid,
                         code,
                         inviter,
-                        profile.get("display_name", "Player"),
-                        profile.get("avatar", ""),
-                        profile.get("country", ""),
-                        profile.get("steam_profile_url", ""),
+                        str(profile.get("display_name") or "Player")[:64],
+                        str(profile.get("avatar") or "")[:300],
+                        str(profile.get("country") or "")[:8],
+                        str(profile.get("steam_profile_url") or "")[:300],
                         now(),
                         now(),
                     ),
@@ -2957,16 +3054,16 @@ class Handler(BaseHTTPRequestHandler):
                 vals = [now()]
                 if not row["custom_name"] and profile.get("display_name"):
                     sets.append("display_name=?")
-                    vals.append(profile["display_name"])
-                if profile.get("avatar"):
+                    vals.append(str(profile["display_name"])[:64])
+                if not row["custom_avatar"] and profile.get("avatar"):
                     sets.append("avatar=?")
-                    vals.append(profile["avatar"])
+                    vals.append(str(profile["avatar"])[:300])
                 if profile.get("country"):
                     sets.append("country=?")
-                    vals.append(profile["country"])
+                    vals.append(str(profile["country"])[:8])
                 if profile.get("steam_profile_url"):
                     sets.append("steam_profile_url=?")
-                    vals.append(profile["steam_profile_url"])
+                    vals.append(str(profile["steam_profile_url"])[:300])
                 if not row["qid"]:
                     qid = conn.execute("SELECT COALESCE(MAX(qid), 0) + 1 FROM users").fetchone()[0]
                     sets.append("qid=?")
@@ -2986,6 +3083,9 @@ class Handler(BaseHTTPRequestHandler):
                 (hash_token(token), steamid, now(), expires),
             )
             conn.commit()
+        if not profile.get("display_name") or not profile.get("avatar"):
+            # Steam XML occasionally times out during the sign-in callback; heal it in the background.
+            threading.Thread(target=refresh_steam_user, args=(steamid, 3), daemon=True).start()
         self.send_redirect(next_path, {
             "Set-Cookie": cookie_header(token, expires - now(), SECURE_COOKIE)
         })
@@ -3475,6 +3575,7 @@ class Handler(BaseHTTPRequestHandler):
             "frame", "badge", "theme", "region",
         )
         sets, vals = [], []
+        sync_name_from_steam = False
         for field in allowed_str:
             if field in data:
                 v = str(data[field]).strip()
@@ -3535,10 +3636,19 @@ class Handler(BaseHTTPRequestHandler):
                 if field == "display_name":
                     if not v:
                         sets.append("custom_name=0")
+                        sync_name_from_steam = True
                         continue
                     sets.append("custom_name=1")
                 sets.append(f"{field}=?")
                 vals.append(v)
+        if sync_name_from_steam:
+            # Blank display name means "sync with Steam" (custom_name reset above).
+            prof = fetch_steam_profile(sid)
+            steam_name = str(prof.get("display_name") or "")[:64]
+            sets.append("display_name=?")
+            vals.append(steam_name)
+            if not steam_name:
+                threading.Thread(target=refresh_steam_user, args=(sid, 3), daemon=True).start()
         for field in ("show_rip", "show_stats"):
             if field in data:
                 sets.append(f"{field}=?")
@@ -4019,6 +4129,51 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json({"url": url})
 
+    def upload_avatar(self, conn, sid, data):
+        if not rate_ok(sid, "avatar-upload", 10, 3600):
+            self.send_json({"error": "Too many photo changes. Try again later."}, 429)
+            return
+        mime = str(data.get("mime", ""))
+        if mime not in ("image/png", "image/jpeg", "image/webp"):
+            self.send_json({"error": "only PNG, JPEG and WebP images are accepted"}, 400)
+            return
+        try:
+            raw = base64.b64decode(str(data.get("data", "")), validate=True)
+        except Exception:
+            self.send_json({"error": "could not read the image"}, 400)
+            return
+        ext, magic = IMAGE_TYPES[mime]
+        if not raw.startswith(magic) or len(raw) > MAX_ATTACH_BYTES or len(raw) < 16:
+            self.send_json({"error": "invalid or oversized image (3 MB max)"}, 400)
+            return
+        for old in AVATAR_DIR.glob(sid + ".*"):
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        (AVATAR_DIR / (sid + ext)).write_bytes(raw)
+        url = "/api/avatar/" + sid + "?v=" + str(now())
+        conn.execute("UPDATE users SET avatar=?, custom_avatar=1 WHERE steamid64=?", (url, sid))
+        conn.commit()
+        self.send_json({"ok": True, "url": url, "user": user_public(conn, sid, private=True)})
+
+    def reset_avatar(self, conn, sid, data):
+        if not rate_ok(sid, "avatar-reset", 10, 3600):
+            self.send_json({"error": "Too many photo changes. Try again later."}, 429)
+            return
+        for old in AVATAR_DIR.glob(sid + ".*"):
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        prof = fetch_steam_profile(sid)
+        avatar = str(prof.get("avatar") or "")[:300]
+        conn.execute("UPDATE users SET avatar=?, custom_avatar=0 WHERE steamid64=?", (avatar, sid))
+        conn.commit()
+        if not avatar:
+            threading.Thread(target=refresh_steam_user, args=(sid, 3), daemon=True).start()
+        self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})
+
     def upload_background(self, conn, sid, data):
         if not has_full_access(sid):
             self.send_json({"error": "Background uploads are limited to the creator and staff"}, 403)
@@ -4460,6 +4615,7 @@ def main():
     srv.daemon_threads = True
     cleanup_storage()
     threading.Thread(target=refresh_steam_names, daemon=True).start()
+    threading.Thread(target=steam_sync_loop, daemon=True).start()
     threading.Thread(target=housekeeping, daemon=True).start()
     import dathost
     import matchmaker
