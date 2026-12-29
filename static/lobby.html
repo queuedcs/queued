@@ -24,12 +24,33 @@
           <div><span class="tiny muted">Headset</span><span class="pill pill-muted" id="vs-output-status">Not selected</span></div>
           <div><span class="tiny muted">Connection</span><span class="pill pill-muted" id="vs-conn-status">Setup needed</span></div>
         </div>
-        <div class="voice-setup-section">
-          <div class="form-row" style="align-items:end;margin-bottom:0">
+        <div class="voice-setup-section voice-setup-headset-section">
+          <div class="form-row voice-setup-headset-row" style="align-items:end;margin-bottom:0">
+            <div class="field" style="margin-bottom:0"><label for="vs-output">Headset / speakers</label>
+              <select id="vs-output" data-output-select><option value="">System default</option></select></div>
+            <div class="field" style="margin-bottom:0"><label for="vs-mode">Mic mode</label>
+              <select id="vs-mode"><option value="open">Open mic</option><option value="push">Push to talk</option></select></div>
+            <div class="field" style="margin-bottom:0"><label>Push-to-talk key</label>
+              <button class="btn btn-sm" id="vs-ptt" type="button" style="width:100%">V</button></div>
+            <div class="field" style="margin-bottom:0"><label>&nbsp;</label>
+              <button class="btn btn-sm" id="vs-test-output" type="button">Test headset</button></div>
+          </div>
+          <div class="tiny muted" id="vs-output-note" style="margin-top:8px">Select the headset or speakers you use. Test headset plays a short tone through that device.</div>
+          <div class="form-row voice-setup-volumes">
+            <div class="field"><label for="vs-mic-volume">Mic volume <span data-mic-volume-val>100%</span></label>
+              <input id="vs-mic-volume" type="range" min="0" max="200" step="5" data-mic-volume aria-label="Microphone volume"></div>
+            <div class="field"><label for="vs-output-volume">Headset volume <span data-output-volume-val>100%</span></label>
+              <input id="vs-output-volume" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume"></div>
+          </div>
+        </div>
+        <div class="voice-setup-section voice-setup-mic-section">
+          <div class="form-row voice-setup-mic-row" style="align-items:end;margin-bottom:0">
             <div class="field" style="margin-bottom:0"><label for="vs-mic">Microphone</label>
               <select id="vs-mic" data-mic-select><option value="">Default</option></select></div>
             <div class="field" style="margin-bottom:0"><label>&nbsp;</label>
               <button class="btn btn-primary" id="vs-connect" type="button">Connect microphone</button></div>
+            <div class="field" style="margin-bottom:0"><label>&nbsp;</label>
+              <button class="btn btn-primary btn-lg" id="vs-continue" type="button" disabled>Continue to Play</button></div>
           </div>
           <div class="voice-meter-head">
             <span class="tiny muted">Live microphone test — speak and watch the level</span>
@@ -42,29 +63,9 @@
             <span class="tiny muted" id="vs-ptt-state"></span>
           </div>
         </div>
-        <div class="voice-setup-section">
-          <div class="form-row" style="align-items:end;margin-bottom:0">
-            <div class="field" style="margin-bottom:0"><label for="vs-output">Headset / speakers</label>
-              <select id="vs-output" data-output-select><option value="">System default</option></select></div>
-            <div class="field" style="margin-bottom:0"><label for="vs-mode">Mic mode</label>
-              <select id="vs-mode"><option value="open">Open mic</option><option value="push">Push to talk</option></select></div>
-            <div class="field" style="margin-bottom:0"><label>Push-to-talk key</label>
-              <button class="btn btn-sm" id="vs-ptt" type="button" style="width:100%">V</button></div>
-            <div class="field" style="margin-bottom:0"><label>&nbsp;</label>
-              <button class="btn btn-sm" id="vs-test-output" type="button">Test headset</button></div>
-          </div>
-          <div class="tiny muted" id="vs-output-note" style="margin-top:8px">Select the headset or speakers you use. Test headset plays a short tone through that device.</div>
-        </div>
-        <div class="form-row voice-setup-volumes">
-          <div class="field"><label for="vs-mic-volume">Mic volume <span data-mic-volume-val>100%</span></label>
-            <input id="vs-mic-volume" type="range" min="0" max="200" step="5" data-mic-volume aria-label="Microphone volume"></div>
-          <div class="field"><label for="vs-output-volume">Headset volume <span data-output-volume-val>100%</span></label>
-            <input id="vs-output-volume" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume"></div>
-        </div>
         <div class="notice warn" id="vs-error" role="alert" hidden></div>
         <div class="voice-setup-actions">
           <span class="tiny muted" id="vs-save-status" aria-live="polite"></span>
-          <button class="btn btn-primary btn-lg" id="vs-continue" type="button" disabled>Continue to Play</button>
         </div>
       </div>
     </div>
@@ -170,8 +171,13 @@
         <div class="kv"><span>Match alert</span><span><label class="check-row"><input type="checkbox" id="alert-mute"> Mute</label></span></div>
         <div class="field" style="margin-top:10px"><label class="tiny muted" for="alert-file">Custom alert sound (this browser)</label>
           <input type="file" id="alert-file" accept="audio/*"></div>
-        <button class="btn btn-sm" id="alert-test" style="margin-top:8px">Test alert</button>
-        <div class="tiny muted" style="margin-top:10px">Server list and ping appear here once real game servers are configured.</div>
+        <div class="alert-test-row">
+          <button class="btn btn-sm" id="alert-test" type="button">Test match found alert</button>
+          <label class="alert-volume" for="alert-volume">Volume
+            <input id="alert-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Match found alert volume">
+            <span id="alert-volume-val">100%</span></label>
+        </div>
+        <div class="tiny muted alert-server-note">Server list and ping appear here once real game servers are configured.</div>
       </div>
     </div>
 

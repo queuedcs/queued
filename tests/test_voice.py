@@ -234,16 +234,32 @@ assert "function lobbyVoicePeer(l)" in lobby_js and "Q.syncVoicePeers([target.st
 assert "Q.playTestTone" in voice_js
 for needle in (".voice-setup", ".voice-meter", ".voice-setup-panel", ".voice-setup[hidden]"):
     assert needle in css, "app.css missing " + needle
-# Compact gate popup (~70% desktop scale): fits a 1366x768 browser window without scrolling.
+# Gate popup 10% larger than the compact scale (~638px wide) with content scaled up too;
+# still fits a 1366x768 browser window without scrolling.
 for needle in (
-    ".voice-setup-panel {\n  width: min(580px, 100%);",
-    "padding: 15px 18px; box-shadow: 0 0 34px",
-    "font-size: clamp(20px, 2.5vw, 26px);",
-    ".voice-setup-panel .btn { padding: 6px 12px; min-height: 33px; font-size: 12px;",
-    ".voice-setup .form-row { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }",
+    ".voice-setup-panel {\n  width: min(638px, 100%);",
+    "padding: 20px 20px 18px; box-shadow: 0 0 37px",
+    "font-size: clamp(22px, 2.75vw, 29px);",
+    ".voice-setup-panel .btn { padding: 8px 13px; min-height: 38px; font-size: 13px;",
+    ".voice-setup .form-row { gap: 9px; grid-template-columns: repeat(auto-fit, minmax(154px, 1fr)); }",
+    ".voice-setup .form-row.voice-setup-headset-row { grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.95fr) minmax(0, 0.8fr) auto;",
+    ".voice-setup .form-row.voice-setup-mic-row { grid-template-columns: minmax(0, 1.5fr) auto auto;",
+    ".voice-setup-actions { display: flex; align-items: center; justify-content: center;",
 ):
-    assert needle in css, "app.css missing compact voice-setup size " + needle
-print("Play voice setup gate (mic + headset + check before Play): ok")
+    assert needle in css, "app.css missing enlarged voice-setup size/layout " + needle
+# Headset/speakers + volumes come first; Microphone section moves underneath, with
+# Connect microphone and Continue to Play next to each other in the microphone row.
+headset_pos = lobby_html.index('class="voice-setup-section voice-setup-headset-section"')
+output_pos = lobby_html.index('id="vs-output"')
+volumes_pos = lobby_html.index('class="form-row voice-setup-volumes"')
+mic_section_pos = lobby_html.index('class="voice-setup-section voice-setup-mic-section"')
+mic_pos = lobby_html.index('id="vs-mic"')
+connect_pos = lobby_html.index('id="vs-connect"')
+continue_pos = lobby_html.index('id="vs-continue"')
+assert headset_pos < output_pos < volumes_pos < mic_section_pos < mic_pos < connect_pos < continue_pos, "voice setup order should be headset/volumes then microphone/connect/continue"
+assert 'class="form-row voice-setup-mic-row"' in lobby_html
+assert lobby_html.index('class="form-row voice-setup-mic-row"') < connect_pos < continue_pos
+print("Play voice setup gate (10% larger, headset first, mic section below, connect + continue together): ok")
 
 # Automatic lobby voice, pre-game all-talk -> active teammates-only, and black speaking mic icon.
 for needle in ("Q.syncVoicePeers", "Q.leaveVoice", "readyForAuto", "q-voice-ready", "Q.voice.disabled", "Q.voice.syncing"):

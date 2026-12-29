@@ -32,6 +32,34 @@
 
   const DEFAULT_ALERT_SRC = '/assets/audio/match-alert.mp3';
   const ALERT_DURATION_MS = 30000;
+  const DEFAULT_ALERT_VOLUME = 100;
+
+  function clampAlertVolume(value) {
+    const n = Number(value);
+    if (!isFinite(n)) return DEFAULT_ALERT_VOLUME;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+
+  function alertVolume() {
+    try {
+      const raw = localStorage.getItem('q-alert-volume');
+      return raw == null || raw === '' ? DEFAULT_ALERT_VOLUME : clampAlertVolume(raw);
+    } catch (_) {
+      return DEFAULT_ALERT_VOLUME;
+    }
+  }
+
+  function saveAlertVolume(value) {
+    const vol = clampAlertVolume(value);
+    try { localStorage.setItem('q-alert-volume', String(vol)); } catch (_) {}
+    return vol;
+  }
+
+  function applyAlertVolume(au) {
+    const vol = alertVolume() / 100;
+    if (au) { try { au.volume = vol; } catch (_) {} }
+    return vol;
+  }
 
   function initAudio() {
     try {
@@ -40,16 +68,19 @@
     } catch (_) {}
   }
 
-  function beep() {
+  function beep(level) {
     const ctx = state.audioCtx;
     if (!ctx) return;
+    const vol = level == null ? alertVolume() : clampAlertVolume(level);
+    if (vol <= 0) return;
+    const peak = Math.max(0.0001, 0.22 * vol / 100);
     [0, 0.22].forEach(function (offset, i) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.value = i ? 1180 : 880;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
-      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(peak, ctx.currentTime + offset + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.18);
       osc.connect(gain); gain.connect(ctx.destination);
       osc.start(ctx.currentTime + offset); osc.stop(ctx.currentTime + offset + 0.2);
@@ -66,6 +97,7 @@
       state.alertAudio.preload = 'auto';
     }
     if (src && state.alertAudio.getAttribute('src') !== src) state.alertAudio.src = src;
+    applyAlertVolume(state.alertAudio);
     return state.alertAudio;
   }
 
@@ -75,6 +107,7 @@
     const src = custom || DEFAULT_ALERT_SRC;
     try {
       const au = ensureAlertAudio(src);
+      applyAlertVolume(au);
       try { au.currentTime = 0; } catch (_) {}
       const p = au.play();
       if (p && p.catch) p.catch(function () { if (!custom) beep(); });
@@ -843,6 +876,21 @@
         try { localStorage.setItem('q-alert-muted', mute.checked ? '1' : '0'); } catch (_) {}
         if (mute.checked) stopAlert();
       });
+    }
+    const alertVol = $('alert-volume');
+    const alertVolVal = $('alert-volume-val');
+    const renderAlertVolume = function (vol) {
+      if (alertVol) {
+        if (Number(alertVol.value) !== vol) alertVol.value = String(vol);
+        alertVol.setAttribute('aria-valuetext', vol + '%');
+      }
+      if (alertVolVal) alertVolVal.textContent = vol + '%';
+      if (state.alertAudio) { try { state.alertAudio.volume = vol / 100; } catch (_) {} }
+    };
+    if (alertVol) {
+      renderAlertVolume(alertVolume());
+      alertVol.addEventListener('input', function () { renderAlertVolume(saveAlertVolume(alertVol.value)); });
+      alertVol.addEventListener('change', function () { renderAlertVolume(saveAlertVolume(alertVol.value)); });
     }
     $('alert-file').addEventListener('change', function (e) {
       const f = e.target.files && e.target.files[0];

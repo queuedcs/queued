@@ -291,10 +291,27 @@ for needle in ("#play-friends-card h3", ".friend-presence-dot", ".friend-presenc
                ".friend-state.online", ".friend-state.offline", '[data-theme="light"] .friend-presence-dot.online'):
     assert needle in css, "app.css missing friends list presence style " + needle
 
-# Default match alert is the 30s queue-pop mp3 (8s alert / 2s gap x3); Test alert plays/stops it.
+# Default match alert is the 30s queue-pop mp3 (8s alert / 2s gap x3);
+# "Test match found alert" plays/stops it, with a saved volume slider to its right.
 for needle in ("DEFAULT_ALERT_SRC = '/assets/audio/match-alert.mp3'", "ALERT_DURATION_MS = 30000",
-               "ensureAlertAudio", "customAlertSrc", "state.alertStopTimer"):
-    assert needle in lobby_js, "lobby.js missing default match alert " + needle
+               "ensureAlertAudio", "customAlertSrc", "state.alertStopTimer",
+               "DEFAULT_ALERT_VOLUME = 100", "q-alert-volume", "function alertVolume()",
+               "function saveAlertVolume", "applyAlertVolume", "state.alertAudio.volume",
+               "renderAlertVolume", "alert-volume", "alert-volume-val"):
+    assert needle in lobby_js, "lobby.js missing default match alert / volume " + needle
+for needle in ('id="alert-test" type="button">Test match found alert</button>',
+               'class="alert-test-row"', 'id="alert-volume" type="range" min="0" max="100" step="5" value="100"',
+               'id="alert-volume-val"', 'class="tiny muted alert-server-note"',
+               "Server list and ping appear here once real game servers are configured."):
+    assert needle in lobby_html, "lobby.html missing alert button/volume/note " + needle
+assert 'id="alert-test"' in lobby_html and '>Test alert</button>' not in lobby_html
+for needle in (
+    ".alert-test-row { display: flex; align-items: center; justify-content: center;",
+    ".alert-volume { display: inline-flex; align-items: center;",
+    '.alert-volume input[type="range"] { width: 118px;',
+    ".alert-server-note { margin-top: 10px; text-align: center; }",
+):
+    assert needle in css, "app.css missing centered alert row/volume style " + needle
 alert_mp3 = ROOT / "static" / "assets" / "audio" / "match-alert.mp3"
 assert alert_mp3.is_file() and alert_mp3.stat().st_size > 100000, "default match alert mp3 missing"
 head = alert_mp3.read_bytes()[:3]
