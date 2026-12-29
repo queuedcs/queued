@@ -47,21 +47,13 @@
     }
 
     const slides = document.getElementById('hero-slides');
-    const shots = (cfg.backdrops || []).filter(function (b) { return b.image; });
-    if (slides && shots.length) {
-      let cur = 0;
-      slides.innerHTML = shots.map(function (b, i) {
-        const isCache = b.city === 'Cache' || String(b.image || '').indexOf('cache-b') >= 0;
-        return '<div class="hero-slide' + (i === 0 ? ' active' : '') + (isCache ? ' hero-slide-cache' : '') + '"><img src="' + Q.esc(b.image) + '" alt=""></div>';
-      }).join('');
-      function showShot(i) {
-        cur = i;
-        slides.querySelectorAll('.hero-slide').forEach(function (el, j) { el.classList.toggle('active', j === cur); });
-      }
-      if (shots.length > 1) setInterval(function () {
-        if (document.visibilityState === 'hidden') return;
-        showShot((cur + 1) % shots.length);
-      }, 5000);
+    // Home hero shows only the Anubis chicken photo; static, no slideshow rotation.
+    if (slides) {
+      const anubis = (cfg.backdrops || []).filter(function (b) {
+        return b.image && (String(b.city || '').toLowerCase() === 'anubis' || String(b.image).toLowerCase().indexOf('anubis') >= 0);
+      })[0];
+      const anubisSrc = (anubis && anubis.image) || '/assets/backdrops/anubis-temple.jpg';
+      slides.innerHTML = '<div class="hero-slide hero-slide-anubis active"><img src="' + Q.esc(anubisSrc) + '" alt="Anubis chicken"></div>';
     }
 
     const rewards = document.getElementById('home-rewards');

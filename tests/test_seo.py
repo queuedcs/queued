@@ -131,6 +131,17 @@ for needle in (
 assert "cs2" not in hero_lead.lower(), "hero lead should stay brand-first (no CS2)"
 print("home hero lead copy: ok")
 
+# Home copy edits: community-first How it works heading styled to fit,
+# and card kickers without number prefixes.
+assert "Solo first. Community always." not in home
+assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Honest, Trust, Clarity</h2>' in home
+for label in ("SOLO", "VOUCH CHAIN", "PROFILE", "VERIFIED", "5V5", "DATA"):
+    assert '<div class="num">' + label + '</div>' in home, "home card kicker missing " + label
+for bad in ("01 / ", "02 / ", "03 / "):
+    assert bad not in home, "home card titles should not have number prefixes: " + bad
+assert ".section-head .how-title { font-size: clamp(23px, 2.6vw, 34px);" in home_css
+print("home heading copy + unnumbered container titles: ok")
+
 # 2. Public content pages have their own metadata; app pages are noindex.
 hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
