@@ -219,12 +219,28 @@ assert "notice('Matchmaking opens" not in lobby_js
 assert "'Chrome:'" not in lobby_js and "'Edge:'" not in lobby_js and "'Firefox:'" not in lobby_js
 assert "browserKind" not in lobby_js
 
+# Home FAQ "Do I need to download a client?" -> big NO! + centered Open web app button (same popup as Play).
+home_html = text("static/index.html")
+for needle in (
+    'class="card faq-client-card"', '<strong class="faq-no">NO!</strong>',
+    "Queued runs in your browser with no EXE, installer or separate client.",
+    "You only need Steam and Counter-Strike 2 to play matches, and the site can also be opened in its own browser window.",
+    'id="faq-open-webapp"', ">Open web app</button>", 'class="faq-client-action"',
+):
+    assert needle in home_html, "index.html FAQ client card missing " + needle
+assert "No. Queued runs in your browser" not in home_html, "old 'No.' copy should be the big NO!"
+home_js = text("static/js/home.js")
+for needle in ("faq-open-webapp", "Q.openWebApp()"):
+    assert needle in home_js, "home.js missing FAQ web app binding " + needle
+
 css = text("static/css/app.css")
 for needle in (
     ".play-top-row", ".play-top-card", ".webapp-window .site-header",
     ".webapp-window .site-footer", "grid-template-columns: 1fr 1fr",
     ".webapp-actions { display: flex; flex-direction: column; align-items: center;",
     '.nav-links a[href="/lobby"].active { font-size: 16px; }',
+    ".faq-no { font-family: var(--font-display); font-weight: 700; font-size: 28px;",
+    ".faq-client-action { display: flex; justify-content: center;",
 ):
     assert needle in css, "app.css missing " + needle
 

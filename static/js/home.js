@@ -1,6 +1,8 @@
 (function () {
   'use strict';
   const Q = window.Q;
+  const faqWebApp = document.getElementById('faq-open-webapp');
+  if (faqWebApp) faqWebApp.addEventListener('click', function () { if (Q.openWebApp) Q.openWebApp(); });
 
   async function init() {
     await Q.ready;

@@ -432,6 +432,16 @@ for needle in ("+35", "−35", "+20", "−50", "3,000 ELO", "15,000"):
     assert needle in text("static/how-it-works.html"), "how-it-works missing ELO rule copy " + needle
     assert needle in text("static/index.html"), "index missing ELO rule copy " + needle
 assert "within 3,000 ELO" in text("static/lobby.html")
+# Home FAQ chart: blue -> gold rank ladder palette (no rainbow) + tier numbers glowing from tier 8.
+idx = text("static/index.html")
+for needle in ("elo-ladder-nums", "Tier 8 · 8,000 · Vanguard", "Tier 15 · 15,000 · Supreme",
+               'class="glow" style="background:#4898e6;--glow:#4898e6"', "#9aa9bd", "#7fb6f0", "#2f78c8", "#c8a55e", "#efd48a"):
+    assert needle in idx, "home ELO chart missing " + needle
+for gone in ("#e0559b", "#6ee7a0", "#f25f6b", "#a3e66b", "#f3e8c8"):
+    assert gone not in idx, "rainbow rank color still in home chart: " + gone
+for needle in (".elo-ladder-bar i.glow", ".elo-ladder-nums span.glow", "text-shadow: 0 0 7px var(--glow)",
+               ".faq-no {", ".faq-client-action {"):
+    assert needle in css, "app.css missing chart/FAQ style " + needle
 badges_py = text("badges.py")
 for needle in ('"elo-2000"', '"elo-4000"', '"elo-8000"', '"elo-12000"', '"elo-15000"', "15,000 peak ELO"):
     assert needle in badges_py, "badges.py missing " + needle
