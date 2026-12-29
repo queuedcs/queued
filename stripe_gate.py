@@ -249,7 +249,7 @@ def handle_event(event: dict) -> tuple[str, int]:
 
     # Deduplicate by event id and by stable payment key.
     payment_key = None
-    if etype == "checkout.session.completed":
+    if etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         payment_key = "checkout:" + str(data.get("id", ""))
     elif etype == "invoice.paid":
         payment_key = "invoice:" + str(data.get("id", ""))
@@ -257,6 +257,12 @@ def handle_event(event: dict) -> tuple[str, int]:
         payment_key = "refund:" + str(data.get("id", ""))
     elif etype == "payment_intent.succeeded":
         payment_key = "pi:" + str(data.get("id", ""))
+    if etype == "checkout.session.completed" and "payment_status" in data:
+        ps_early = str(data.get("payment_status") or "").strip().lower()
+        if ps_early not in ("paid", "no_payment_required"):
+            # Do not consume the unique payment_key for an unpaid session: Stripe sends
+            # checkout.session.async_payment_succeeded later for delayed payment methods.
+            payment_key = None
 
     amount = 0
     for field in ("amount_total", "amount_paid", "amount_received", "amount"):
@@ -313,6 +319,19 @@ def handle_event(event: dict) -> tuple[str, int]:
             conn.commit()
             return "test mode ignored", 200
 
+        # checkout.session.completed can arrive with payment_status=unpaid for delayed
+        # payment methods; never grant from an unpaid completed session. The signed
+        # async_payment_succeeded event handles those once the money actually settles.
+        if etype == "checkout.session.completed" and "payment_status" in data:
+            ps = str(data.get("payment_status") or "").strip().lower()
+            if ps not in ("paid", "no_payment_required"):
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("stripe", "payment-not-paid", etype + " " + event_id + " " + (ps or "missing"), now()),
+                )
+                conn.commit()
+                return "payment not paid", 200
+
         steamid = resolve_steamid(conn, data, custom, subscription_id, customer_id)
         if not steamid:
             conn.execute(
@@ -323,7 +342,7 @@ def handle_event(event: dict) -> tuple[str, int]:
             return "unknown steamid", 200
         conn.execute("UPDATE stripe_events SET steamid64=? WHERE event_id=?", (steamid, event_id))
 
-        if etype in ("checkout.session.completed", "invoice.paid", "payment_intent.succeeded"):
+        if etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "payment_intent.succeeded"):
             product = str(metadata.get("product", "")).strip()
             known_sub = False
             if not product and etype == "invoice.paid" and subscription_id:
@@ -354,7 +373,7 @@ def handle_event(event: dict) -> tuple[str, int]:
                     price_id = str((li[0].get("price") or {}).get("id", ""))
             # Stripe stores the real line item. Prefer that over metadata, which
             # is only our own fallback for checkout and payment-intent events.
-            if product and not price_id and etype == "checkout.session.completed":
+            if product and not price_id and etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
                 price_id = fetch_session_price(str(data.get("id", "")))
             if product and not price_id:
                 price_id = str(metadata.get("price_id", "") or "")
