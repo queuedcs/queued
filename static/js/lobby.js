@@ -18,8 +18,13 @@
       '</svg>';
   }
 
+  const QUEUE_REGIONS = ['NA', 'EU', 'ASIA'];
+  const REGION_LOCK_KEY = 'q-region-lock';
+  const REGION_LOCK_TTL_MS = 12 * 3600 * 1000;
+
   const state = {
     user: null, config: {}, lobby: null, invites: [], friends: [], region: 'NA',
+    allowedRegion: null, bestCity: '', bestPingMs: 0, denyTimer: null,
     locations: null, pinging: false,
     audioCtx: null, alertTimer: null, alertStopTimer: null, alertAudio: null, acceptFor: null, acceptTimer: null,
   };
@@ -462,9 +467,14 @@
   async function runPingTest(manual) {
     if (!state.user || state.pinging) return;
     if (!Q.pingDathostLocations) { setPingStatus('Unavailable'); return; }
-    const region = (state.lobby && state.lobby.region) || state.region || 'NA';
     const data = await loadLocations();
-    const locs = data && data.regions && Array.isArray(data.regions[region]) ? data.regions[region] : [];
+    const groups = (data && data.regions) || {};
+    const locs = [];
+    QUEUE_REGIONS.forEach(function (rg) {
+      (Array.isArray(groups[rg]) ? groups[rg] : []).forEach(function (loc) {
+        locs.push(Object.assign({}, loc, { region: loc.region || rg }));
+      });
+    });
     if (!locs.length) {
       setPingStatus('No locations available');
       return;
@@ -480,18 +490,45 @@
         if (manual) Q.toast('Ping test failed — WebSocket access to DatHost locations was blocked', true);
         return;
       }
-      try {
-        await Q.post('/api/pings', { region: region, pings: results });
-      } catch (e) {
-        if (manual) Q.toast(e.message, true);
+      const locRegion = {};
+      locs.forEach(function (l) { locRegion[l.id] = l.region; });
+      const byRegion = {};
+      results.forEach(function (r) {
+        const rg = r.region || locRegion[r.location] || '';
+        if (QUEUE_REGIONS.indexOf(rg) < 0) return;
+        r.region = rg;
+        (byRegion[rg] = byRegion[rg] || []).push({ location: r.location, pingMs: r.pingMs });
+      });
+      for (const rg of Object.keys(byRegion)) {
+        try {
+          await Q.post('/api/pings', { region: rg, pings: byRegion[rg] });
+        } catch (e) {
+          if (manual) Q.toast(e.message, true);
+        }
       }
       const best = results[0];
+      const allowed = best.region || locRegion[best.location] || state.region;
+      state.allowedRegion = allowed;
+      state.bestCity = best.city;
+      state.bestPingMs = best.pingMs;
+      saveStoredRegionLock(allowed, best.city, best.pingMs);
       setPingStatus(
         'Best: ' + best.city + ' · ' + best.pingMs + ' ms',
-        results.map(function (r) { return r.city + ' ' + r.pingMs + ' ms'; }).join(' · ')
+        results.slice(0, 15).map(function (r) { return r.city + ' ' + r.pingMs + ' ms'; }).join(' · ')
       );
       const locEl = $('match-location');
       if (locEl) locEl.textContent = 'Auto · ' + best.city + ' best for you';
+      // The fastest location decides the only allowed queue region.
+      renderRegion();
+      const inFinding = !!(state.lobby && state.lobby.state === 'finding');
+      let moved = false;
+      if (state.region !== allowed && !inFinding) {
+        await changeRegionTo(allowed);
+        moved = true;
+      }
+      if (manual || moved) {
+        Q.toast('Queue region locked to ' + allowed + ' — best ping: ' + best.city + ' · ' + best.pingMs + ' ms');
+      }
     } catch (_) {
       setPingStatus('Ping test failed');
     } finally {
@@ -514,14 +551,84 @@
     if (status) status.textContent = '';
   }
 
+  function loadStoredRegionLock() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(REGION_LOCK_KEY) || 'null');
+      if (raw && QUEUE_REGIONS.indexOf(raw.region) >= 0 && raw.at && Date.now() - raw.at < REGION_LOCK_TTL_MS) {
+        state.allowedRegion = raw.region;
+        state.bestCity = raw.city || '';
+        state.bestPingMs = raw.pingMs || 0;
+        return;
+      }
+    } catch (_) {}
+    state.allowedRegion = null;
+    state.bestCity = '';
+    state.bestPingMs = 0;
+  }
+
+  function saveStoredRegionLock(region, city, pingMs) {
+    try {
+      localStorage.setItem(REGION_LOCK_KEY, JSON.stringify({ region: region, city: city, pingMs: pingMs, at: Date.now() }));
+    } catch (_) {}
+  }
+
   function renderRegion() {
     const el = $('my-region');
-    if (!el) return;
-    const code = (state.lobby && state.lobby.region) || state.region || 'NA';
-    el.textContent = code + ' · ' + regionLabel(code);
+    const lockedRegion = state.allowedRegion;
+    const lockTip = lockedRegion
+      ? 'Locked to ' + lockedRegion + (state.bestCity ? ' — best ping: ' + state.bestCity + ' · ' + state.bestPingMs + ' ms' : '')
+      : '';
+    if (el) {
+      const code = (state.lobby && state.lobby.region) || state.region || 'NA';
+      el.textContent = code + ' · ' + regionLabel(code);
+    }
     document.querySelectorAll('#region-seg button').forEach(function (x) {
       x.classList.toggle('active', x.dataset.v === state.region);
+      const locked = !!(lockedRegion && x.dataset.v !== lockedRegion);
+      x.classList.toggle('region-locked', locked);
+      x.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      if (locked) {
+        x.title = lockTip;
+      } else {
+        x.removeAttribute('title');
+      }
     });
+  }
+
+  function denyRegionSwitch(btn) {
+    const seg = $('region-seg');
+    if (seg) {
+      seg.classList.remove('region-deny');
+      if (btn) btn.classList.remove('region-deny-btn');
+      void seg.offsetWidth;
+      seg.classList.add('region-deny');
+      if (btn) btn.classList.add('region-deny-btn');
+      if (state.denyTimer) clearTimeout(state.denyTimer);
+      state.denyTimer = setTimeout(function () {
+        seg.classList.remove('region-deny');
+        if (btn) btn.classList.remove('region-deny-btn');
+        state.denyTimer = null;
+      }, 650);
+    }
+    const where = state.allowedRegion || state.region;
+    const best = state.bestCity ? ' — best ping: ' + state.bestCity + ' · ' + state.bestPingMs + ' ms' : '';
+    Q.toast('Queue region locked to ' + where + best + '. High ping hurts your team.', true);
+  }
+
+  async function changeRegionTo(v) {
+    if (QUEUE_REGIONS.indexOf(v) < 0) return false;
+    state.region = v;
+    renderRegion();
+    if (state.user) {
+      try {
+        await Q.post('/api/profile', { region: v });
+        state.user.region = v;
+        if (Q.session.user) Q.session.user.region = v;
+      } catch (e) { notice(e.message, true); return false; }
+    }
+    if (state.lobby) await loadLobby(true);
+    renderRegion();
+    return true;
   }
 
   function renderQueueButton(l) {
@@ -684,16 +791,12 @@
           renderRegion();
           return;
         }
-        state.region = b.dataset.v;
-        renderRegion();
-        if (state.user) {
-          try {
-            await Q.post('/api/profile', { region: state.region });
-            state.user.region = state.region;
-            if (Q.session.user) Q.session.user.region = state.region;
-          } catch (e) { notice(e.message, true); return; }
+        const want = b.dataset.v;
+        if (state.allowedRegion && want !== state.allowedRegion) {
+          denyRegionSwitch(b);
+          return;
         }
-        if (state.lobby) await loadLobby(true);
+        if (!(await changeRegionTo(want))) return;
         setPingStatus('Not tested');
         const locEl = $('match-location');
         if (locEl) locEl.textContent = 'Auto (lowest avg ping)';
@@ -820,6 +923,8 @@
     state.user = Q.session.user;
     state.config = Q.session.config || {};
     state.region = (state.user && state.user.region) || 'NA';
+    loadStoredRegionLock();
+    if (state.allowedRegion && state.region !== state.allowedRegion) state.region = state.allowedRegion;
     // Play stays hidden until the real browser voice setup (mic + headset + check) finishes.
     if (Q.openVoiceSetup) {
       try { await Q.openVoiceSetup(); } catch (_) {}
@@ -868,6 +973,9 @@
     try { ensureAlertAudio(customAlertSrc() || DEFAULT_ALERT_SRC); } catch (_) {}
     await loadFriends();
     await loadLobby(true);
+    if (state.allowedRegion && state.user.region !== state.allowedRegion && !(state.lobby && state.lobby.state === 'finding')) {
+      await changeRegionTo(state.allowedRegion);
+    }
     // One button flow: the lobby exists up front, and the main button is Queue up -> QUEUED.
     if (!locked && !state.lobby) await ensureLobby();
     if (!locked) runPingTest(false);

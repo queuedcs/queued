@@ -29,7 +29,7 @@
         if (timer) clearTimeout(timer);
         try { if (ws) ws.close(); } catch (_) {}
         const ms = median(rtts);
-        resolve(ms == null ? null : { location: id, dns: dns, city: (loc && loc.city) || id, pingMs: ms });
+        resolve(ms == null ? null : { location: id, dns: dns, city: (loc && loc.city) || id, pingMs: ms, region: (loc && loc.region) || '' });
       }
       function arm(ms) {
         if (timer) clearTimeout(timer);

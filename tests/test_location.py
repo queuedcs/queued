@@ -51,6 +51,18 @@ for needle in ('src="/js/ping.js"', 'id="ping-test"', 'id="ping-status"', 'id="m
 lobby_js = text("static/js/lobby.js")
 for needle in ("runPingTest", "Q.pingDathostLocations", "/api/pings", "/api/locations", "loadLocations", "Best: "):
     assert needle in lobby_js, "lobby.js missing " + needle
+# Region switcher lock: ping test checks every region, locks the switcher to the best-ping region
+# and shakes/flashes when a locked region is clicked.
+assert "region: (loc && loc.region) || ''" in ping_js, "ping.js results should carry the location region"
+for needle in ("QUEUE_REGIONS", "q-region-lock", "allowedRegion", "region-locked", "region-deny",
+               "denyRegionSwitch", "changeRegionTo", "saveStoredRegionLock", "loadStoredRegionLock",
+               "Queue region locked to ", "forEach(function (rg) {"):
+    assert needle in lobby_js, "lobby.js missing region lock " + needle
+css_location = text("static/css/app.css")
+for needle in ("#region-seg button.region-locked", "#region-seg.region-deny", "#region-seg .region-deny-btn",
+               "@keyframes regionDeny", "regionDeny .55s"):
+    assert needle in css_location, "app.css missing region deny animation " + needle
+print("ping test region lock + denied-switch shake wiring: ok")
 app_py = text("app.py")
 assert "wss://*.dathost.net" in app_py and "connect-src 'self' wss://*.dathost.net" in app_py
 assert 'path == "/api/locations"' in app_py and 'path == "/api/pings"' in app_py
