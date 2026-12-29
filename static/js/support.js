@@ -31,6 +31,10 @@
     });
   }
 
+  function statusLabel(status) {
+    return String(status || 'open').replace(/_/g, ' ');
+  }
+
   async function loadTickets() {
     const d = await Q.get('/api/tickets');
     const list = d.tickets || [];
@@ -40,13 +44,43 @@
           const imgs = (t.attachments || []).map(function (a) {
             return '<img src="/api/attachments/' + encodeURIComponent(a.id) + '" alt="Ticket attachment" loading="lazy">';
           }).join('');
-          return '<div class="rip-source"><div style="display:flex;justify-content:space-between;gap:8px">' +
-            '<strong>' + Q.esc(t.subject) + '</strong><span class="pill pill-muted">' + Q.esc(t.status) + '</span></div>' +
+          const replies = (t.replies || []).map(function (r) {
+            const mine = Q.session.user && r.steamid64 === Q.session.user.steamid64 && !r.isStaff;
+            return '<div class="ticket-reply' + (r.isStaff ? ' staff' : '') + '">' +
+              '<div class="who"><strong>' + Q.esc(r.isStaff ? 'Queued Support' : (mine ? 'You' : r.author)) + '</strong>' +
+              ' <span class="tiny muted">' + Q.timeAgo(r.created_at) + '</span></div>' +
+              '<div class="bubble">' + Q.esc(r.body) + '</div></div>';
+          }).join('');
+          return '<div class="rip-source ticket-card" data-ticket="' + Q.esc(t.id) + '">' +
+            '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">' +
+            '<strong>' + Q.esc(t.subject) + '</strong><span class="pill pill-muted ticket-status">' + Q.esc(statusLabel(t.status)) + '</span></div>' +
             '<p class="tiny" style="margin:8px 0 0">' + Q.esc(t.body) + '</p>' +
             (imgs ? '<div class="ticket-imgs">' + imgs + '</div>' : '') +
-            '<div class="tiny muted" style="margin-top:6px">' + Q.timeAgo(t.created_at) + ' · #' + Q.esc(t.id) + '</div></div>';
+            '<div class="ticket-thread">' + (replies || '') + '</div>' +
+            '<form class="ticket-reply-form" data-ticket="' + Q.esc(t.id) + '">' +
+              '<div class="field" style="margin:6px 0 0"><label>Reply to support</label>' +
+              '<textarea name="body" rows="2" maxlength="4000" required placeholder="Write a reply..."></textarea></div>' +
+              '<button class="btn btn-sm btn-primary" type="submit">Send reply</button></form>' +
+            '<div class="tiny muted" style="margin-top:6px">' + Q.timeAgo(t.updated_at || t.created_at) + ' · #' + Q.esc(t.id) + '</div></div>';
         }).join('')
       : '<div class="empty"><strong>No tickets</strong>You have not submitted any support tickets.</div>';
+    document.querySelectorAll('.ticket-reply-form').forEach(function (form) {
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const body = String(form.querySelector('textarea').value || '').trim();
+        if (!body) { Q.toast('Write a reply first', true); return; }
+        const btn = form.querySelector('button');
+        if (btn) btn.disabled = true;
+        try {
+          await Q.post('/api/tickets/' + encodeURIComponent(form.dataset.ticket) + '/reply', { body: body });
+          Q.toast('Reply sent');
+          await loadTickets();
+        } catch (err) {
+          Q.toast(err.message, true);
+          if (btn) btn.disabled = false;
+        }
+      });
+    });
   }
 
   async function init() {

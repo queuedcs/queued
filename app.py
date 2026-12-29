@@ -115,6 +115,33 @@ REP_TAGS = (
     "suspected-cheat", "igl", "entry", "awper", "support", "lurker", "afk",
     "leaves-matches",
 )
+TICKET_STATUSES = ("open", "in_progress", "answered", "resolved", "closed")
+TICKET_PRIORITIES = ("low", "normal", "high", "urgent")
+
+
+def ticket_replies_for(conn, ticket_id: str, include_internal: bool = False) -> list[dict]:
+    rows = conn.execute(
+        "SELECT * FROM ticket_replies WHERE ticket_id=?"
+        + ("" if include_internal else " AND is_internal=0")
+        + " ORDER BY created_at, rowid",
+        (ticket_id,),
+    ).fetchall()
+    names: dict[str, str] = {}
+    out = []
+    for r in rows:
+        sid = r["steamid64"]
+        if sid not in names:
+            u = conn.execute(
+                "SELECT display_name, qid FROM users WHERE steamid64=?", (sid,)
+            ).fetchone()
+            names[sid] = display_of(rowdict(u)) if u else "Queued Support"
+        out.append({
+            "id": r["id"], "ticketId": ticket_id, "steamid64": sid,
+            "author": names[sid], "body": r["body"],
+            "isStaff": bool(r["is_staff"]), "isInternal": bool(r["is_internal"]),
+            "created_at": r["created_at"],
+        })
+    return out
 
 SEO_IMAGE_PATH = "/assets/og-card.jpg"
 
@@ -2404,25 +2431,30 @@ class Handler(BaseHTTPRequestHandler):
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
-                if has_full_access(sid):
+                staff_view = has_full_access(sid)
+                if staff_view:
                     # Creator and staff can review all tickets and their attachments.
                     rows = conn.execute(
-                        "SELECT * FROM tickets ORDER BY created_at DESC LIMIT 100"
+                        "SELECT * FROM tickets ORDER BY COALESCE(NULLIF(updated_at,0), created_at) DESC LIMIT 100"
                     ).fetchall()
                 else:
                     rows = conn.execute(
-                        "SELECT * FROM tickets WHERE steamid64=? ORDER BY created_at DESC LIMIT 50",
+                        "SELECT * FROM tickets WHERE steamid64=? ORDER BY COALESCE(NULLIF(updated_at,0), created_at) DESC LIMIT 50",
                         (sid,),
                     ).fetchall()
                 out = []
                 for r in rows:
                     d = rowdict(r)
+                    d.setdefault("priority", "normal")
+                    if not d.get("updated_at"):
+                        d["updated_at"] = d.get("created_at", 0)
                     d["attachments"] = [
                         {"id": a["id"], "mime": a["mime"]}
                         for a in conn.execute(
                             "SELECT id, mime FROM ticket_attachments WHERE ticket_id=?", (d["id"],)
                         )
                     ]
+                    d["replies"] = ticket_replies_for(conn, d["id"], include_internal=staff_view)
                     out.append(d)
                 self.send_json({"tickets": out})
                 return
@@ -2905,6 +2937,18 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
                 self.create_ticket(conn, sid, data)
+                return
+            if path.startswith("/api/tickets/") and path.endswith("/reply"):
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.ticket_reply(conn, sid, path[len("/api/tickets/"):-len("/reply")], data)
+                return
+            if path.startswith("/api/tickets/") and path.endswith("/status"):
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.ticket_status(conn, sid, path[len("/api/tickets/"):-len("/status")], data)
                 return
             if path == "/api/forum":
                 if not sid:
@@ -4211,6 +4255,79 @@ class Handler(BaseHTTPRequestHandler):
         conn.commit()
         self.send_json({"ok": True, "id": bid, "url": "/api/backgrounds/" + bid})
 
+    def ticket_reply(self, conn, sid, tid, data):
+        if not rate_ok(sid, "ticket-reply", 30, 600):
+            self.send_json({"error": "Too many ticket replies. Try again later."}, 429)
+            return
+        row = conn.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
+        if not row:
+            self.send_json({"error": "ticket not found"}, 404)
+            return
+        staff = has_full_access(sid)
+        if row["steamid64"] != sid and not staff:
+            self.send_json({"error": "not allowed"}, 403)
+            return
+        body = str(data.get("body", "")).strip()[:4000]
+        if not body:
+            self.send_json({"error": "reply message is required"}, 400)
+            return
+        internal = bool(data.get("internal")) and staff
+        st = now()
+        rid = secrets.token_hex(8)
+        conn.execute(
+            """INSERT INTO ticket_replies (id, ticket_id, steamid64, body, is_staff, is_internal, created_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (rid, tid, sid, body, 1 if staff else 0, 1 if internal else 0, st),
+        )
+        status = row["status"] or "open"
+        if not internal:
+            if staff and status in ("open", "in_progress"):
+                status = "answered"
+            elif not staff and status in ("answered", "resolved"):
+                status = "open"
+        conn.execute(
+            "UPDATE tickets SET status=?, updated_at=? WHERE id=?", (status, st, tid)
+        )
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+            (sid, "ticket-note" if internal else "ticket-reply", tid + (" internal" if internal else ""), st),
+        )
+        conn.commit()
+        self.send_json({
+            "ok": True, "id": rid, "status": status, "updated_at": st,
+            "internal": internal,
+        })
+
+    def ticket_status(self, conn, sid, tid, data):
+        if not has_full_access(sid):
+            self.send_json({"error": "only the creator or staff can update tickets"}, 403)
+            return
+        row = conn.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
+        if not row:
+            self.send_json({"error": "ticket not found"}, 404)
+            return
+        status = str(data.get("status", row["status"] or "open"))
+        if status not in TICKET_STATUSES:
+            self.send_json({"error": "invalid ticket status"}, 400)
+            return
+        priority = str(data.get("priority", row["priority"] or "normal"))
+        if priority not in TICKET_PRIORITIES:
+            self.send_json({"error": "invalid ticket priority"}, 400)
+            return
+        st = now()
+        conn.execute(
+            "UPDATE tickets SET status=?, priority=?, updated_at=? WHERE id=?",
+            (status, priority, st, tid),
+        )
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+            (sid, "ticket-status", tid + " -> " + status + " (" + priority + ")", st),
+        )
+        conn.commit()
+        self.send_json({
+            "ok": True, "id": tid, "status": status, "priority": priority, "updated_at": st,
+        })
+
     def create_ticket(self, conn, sid, data):
         if not rate_ok(sid, "ticket", 3, 3600):
             self.send_json({"error": "Too many tickets. Try again later."}, 429)
@@ -4244,9 +4361,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             cleaned.append((mime, ext, raw))
         tid = secrets.token_hex(6)
+        created = now()
         conn.execute(
-            "INSERT INTO tickets (id, steamid64, subject, body, created_at) VALUES (?,?,?,?,?)",
-            (tid, sid, subject, body, now()),
+            "INSERT INTO tickets (id, steamid64, subject, body, status, priority, created_at, updated_at) "
+            "VALUES (?,?,?,?,'open','normal',?,?)",
+            (tid, sid, subject, body, created, created),
         )
         for mime, ext, raw in cleaned:
             aid = secrets.token_hex(8)

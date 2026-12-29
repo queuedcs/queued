@@ -928,6 +928,14 @@ tbody tr:hover { background: var(--accent-soft); }
 .attach-previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .attach-previews img { width: 76px; height: 76px; object-fit: cover; border: 1px solid var(--line-bright); border-radius: 6px; }
 .ticket-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ticket-thread { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ticket-thread:empty { display: none; }
+.ticket-reply { padding: 7px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; }
+.ticket-reply.staff { border-color: var(--accent); background: var(--accent-soft); }
+.ticket-reply .who { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 3px; }
+.ticket-reply .bubble { font-size: 13px; color: var(--text-2); white-space: pre-wrap; }
+.ticket-reply-form { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.ticket-reply-form .field { width: 100%; }
 .ticket-imgs img { width: 92px; height: 92px; object-fit: cover; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .post-row { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; gap: 12px; }
 .post-row:last-child { border-bottom: 0; }

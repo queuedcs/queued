@@ -292,6 +292,18 @@ CREATE TABLE IF NOT EXISTS tickets (
     subject TEXT NOT NULL,
     body TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'open',
+    priority TEXT NOT NULL DEFAULT 'normal',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS ticket_replies (
+    id TEXT PRIMARY KEY,
+    ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    steamid64 TEXT NOT NULL,
+    body TEXT NOT NULL,
+    is_staff INTEGER NOT NULL DEFAULT 0,
+    is_internal INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
 );
 
@@ -408,6 +420,7 @@ CREATE INDEX IF NOT EXISTS idx_forum_posts_thread ON forum_posts(thread_id, crea
 CREATE INDEX IF NOT EXISTS idx_friends_status ON friends(status);
 CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks(blocked);
 CREATE INDEX IF NOT EXISTS idx_reputation_target ON reputation(target);
+CREATE INDEX IF NOT EXISTS idx_ticket_replies_ticket ON ticket_replies(ticket_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_subscription_history_user ON subscription_history(steamid64);
 CREATE INDEX IF NOT EXISTS idx_profile_backgrounds_user ON profile_backgrounds(steamid64, created_at);
 
@@ -598,6 +611,24 @@ def migrate(conn) -> None:
     if "read_at" not in msg_cols:
         conn.execute("ALTER TABLE messages ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(to_sid, read_at)")
+    ticket_cols = {r["name"] for r in conn.execute("PRAGMA table_info(tickets)")}
+    if "priority" not in ticket_cols:
+        conn.execute("ALTER TABLE tickets ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'")
+    if "updated_at" not in ticket_cols:
+        conn.execute("ALTER TABLE tickets ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS ticket_replies (
+               id TEXT PRIMARY KEY,
+               ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+               steamid64 TEXT NOT NULL,
+               body TEXT NOT NULL,
+               is_staff INTEGER NOT NULL DEFAULT 0,
+               is_internal INTEGER NOT NULL DEFAULT 0,
+               created_at INTEGER NOT NULL
+           )"""
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_ticket_replies_ticket ON ticket_replies(ticket_id, created_at)")
+    conn.execute("UPDATE tickets SET updated_at=created_at WHERE updated_at=0")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_provider_match ON matches(provider_match_id)")
