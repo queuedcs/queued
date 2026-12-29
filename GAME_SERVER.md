@@ -27,7 +27,12 @@ two matches to the same instance.
 4. Forward only UDP 27015 (game) and UDP 27020 (GOTV) on the router to the Linux
    box's reserved LAN IP. Do not forward TCP 27015. CS2 runs with
    `-ip 0.0.0.0` so RCON is usable, and `systemd/queued-rcon-guard.service`
-   drops non-loopback TCP 27015 on the host.
+   drops non-loopback TCP 27015 on the host. On the Spectrum SAX1V1S router
+   there is no local admin page and no UPnP IGD on the LAN: the port rules and
+   the IP reservation (for Ethernet MAC `e8:cf:83:25:00:4e` -> `192.168.1.31`)
+   are set only in the My Spectrum app / spectrum.net under the Spectrum
+   account holder's login: Services -> Router -> Advanced Settings -> Port
+   Forwarding & IP Reservations.
 5. Copy `systemd/cs2-server.service` to `~/.config/systemd/user/`, run
    `systemctl --user daemon-reload && systemctl --user enable --now cs2-server.service`.
 6. Register it:
