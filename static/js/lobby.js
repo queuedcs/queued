@@ -204,7 +204,7 @@
     const box = $('play-friends');
     if (!box) return;
     if (!state.friends.length) {
-      box.innerHTML = '<div class="empty"><strong>No friends yet</strong>Use your private invite code on the Friends page.</div>';
+      box.innerHTML = '<div class="empty"><strong>No friends yet</strong>Add players by vanity URL, QID or SteamID64 on the Friends page.</div>';
       return;
     }
     box.innerHTML = state.friends.map(function (f) {
@@ -273,7 +273,42 @@
       await Q.post('/api/lobby', { region: state.region, mode: 'solo', mapPrefs: [] });
       await loadLobby(true);
       return !!state.lobby;
-    } catch (e) { notice(e.message, true); return false; }
+    } catch (e) {
+      showAccessBoxIfNeeded(e);
+      notice(e.message, true);
+      return false;
+    }
+  }
+
+  function showAccessBoxIfNeeded(e) {
+    if (!e || !e.data || !e.data.accessRequired) return;
+    state.locked = true;
+    const rb = $('referral-box');
+    if (rb) rb.hidden = false;
+    const qb = $('queue-btn');
+    if (qb) qb.disabled = true;
+    loadVouchers();
+  }
+
+  function loadVouchers() {
+    const box = $('voucher-list');
+    if (!box) return;
+    Q.get('/api/access/vouchers').then(function (d) {
+      const list = d.vouchers || [];
+      if (!list.length) {
+        box.innerHTML = '<div class="tiny muted">No verified players can vouch yet.</div>';
+        return;
+      }
+      box.innerHTML = '<div class="tiny muted" style="margin-bottom:8px">Verified players who can vouch — open a profile to copy its access code:</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        list.map(function (v) {
+          const href = '/u/' + encodeURIComponent(v.vanity || v.steamid64);
+          return '<a class="btn btn-sm btn-ghost" href="' + Q.esc(href) + '">' + Q.avatarOf(v, 20) +
+            Q.esc(v.display_name) + ' <span class="pill pill-muted">' + Q.esc(v.role || '') + '</span></a>';
+        }).join('') + '</div>';
+    }).catch(function () {
+      box.innerHTML = '<div class="tiny muted">Could not load verified players right now.</div>';
+    });
   }
 
   function renderVoice(l) {
@@ -384,6 +419,7 @@
       renderLobby();
       loadLobby(true);
     } catch (e) {
+      showAccessBoxIfNeeded(e);
       notice(e.message, true);
     }
   }
@@ -412,7 +448,7 @@
     $('referral-save').addEventListener('click', async function () {
       const code = $('referral-code').value.trim();
       const msg = $('referral-msg');
-      if (!code) { msg.textContent = 'Enter an invite code first.'; return; }
+      if (!code) { msg.textContent = 'Enter an access code first.'; return; }
       try {
         const d = await Q.post('/api/referral', { code: code });
         state.user = d.user;
@@ -420,7 +456,8 @@
         state.locked = false;
         $('referral-box').hidden = true;
         $('queue-btn').disabled = false;
-        Q.toast('Matchmaking unlocked');
+        msg.textContent = '';
+        Q.toast('Queueing unlocked — ready up once to activate your own access code');
       } catch (e) {
         msg.textContent = e.message;
         Q.toast(e.message, true);
@@ -524,6 +561,7 @@
     state.locked = locked;
     $('referral-box').hidden = !locked;
     $('queue-btn').disabled = locked;
+    if (locked) loadVouchers();
     initControls();
     if (!state.config.matchmakingOpen) {
       notice('Matchmaking opens when the Queued game server is live.');

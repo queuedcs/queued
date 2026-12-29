@@ -8,7 +8,7 @@ strictly separated solo and per-partner duo ladders.
 simulated queues. Zero means zero and says so.
 
 ## Features
-- Steam OpenID sign-in, optional private site access link, referral code to unlock matchmaking
+- Steam OpenID sign-in for anyone; queueing and readying up need an access code from the creator, staff, or a player who has already queued and readied up (code is on eligible profiles; readying up activates your own code)
 - Solo queue and one-friend duo lobby, NA/EU regions, 5v5 match room with map veto
 - Solo ELO plus separate duo-pair ELO, records and leaderboards
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory

@@ -14,7 +14,7 @@ No desktop client, installable app, PWA install flow, app window, or launcher do
 ## Match flow (FACEIT-like, original)
 1. Queue up (solo, or duo with 1 accepted friend on Plus).
 2. Match found → server assigns captains/map veto from the live pool → knife round → play on the configured server → submit/confirm stats → ELO + badges update.
-3. Anti-grief basics first: SteamID64 identity, private invite-code tracing, friend-only invites, report/block, cooldowns after abandoned matches (owner-configured, logged).
+3. Anti-grief basics first: SteamID64 identity, access-code vouch-chain tracing (creator/staff or readied players vouch; codes live on eligible profiles), friend-only invites, report/block, cooldowns after abandoned matches (owner-configured, logged).
 
 ## Incentives (only when real)
 - Weekly challenges from real confirmed matches (e.g. first win of the day, ace club) award badges/cosmetics — never invented currency.

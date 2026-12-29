@@ -31,6 +31,27 @@
     return u.display_name || 'Player';
   };
 
+  Q.accessBox = function (u) {
+    u = u || {};
+    if (u.canVouch && u.accessCode) {
+      return '<div class="invite-box access-box">' +
+        '<span class="tiny muted">YOUR ACCESS CODE</span>' +
+        '<span class="code-box">' + Q.esc(u.accessCode) + '</span>' +
+        '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(u.accessCode) + '">Copy code</button>' +
+        '<span class="tiny muted">Share this with people you trust. They enter it on Play to unlock queueing, and you are recorded as their voucher.</span></div>';
+    }
+    if (u.canMatchmake) {
+      return '<div class="invite-box access-box">' +
+        '<span class="tiny muted">ACCESS CODE LOCKED</span>' +
+        '<span class="pill pill-muted">Ready up once</span>' +
+        '<span class="tiny muted">Your queue access is active. Ready up once on the Play page to activate your own access code.</span></div>';
+    }
+    return '<div class="invite-box access-box">' +
+      '<span class="tiny muted">QUEUE ACCESS LOCKED</span>' +
+      '<span class="pill pill-muted">Access code needed</span>' +
+      '<span class="tiny muted">Enter an access code from a verified player\'s profile on the Play page to unlock queueing.</span></div>';
+  };
+
   Q.avatarOf = function (u, size) {
     const s = size || 22;
     return u && u.avatar
@@ -180,7 +201,7 @@
           '</button>' +
           '<div class="account-dropdown" id="q-account-dropdown" hidden>' +
             '<a href="/u/' + encodeURIComponent(user.vanity || user.steamid64) + '">Your profile</a>' +
-            '<a href="/account">Account &amp; invite code</a>' +
+            '<a href="/account">Account &amp; access code</a>' +
             '<a href="/friends">Friends &amp; messages' + (attention ? ' <span class="badge-dot" id="q-friends-badge" title="New request or message">!</span>' : '') + '</a>' +
             '<a href="/shop">Profile cosmetics</a>' +
             '<button type="button" id="q-logout">Sign out</button>' +
@@ -272,6 +293,11 @@
       bd.addEventListener('click', function (e) { if (e.target === bd) close(); });
       return { el: bd, close: close };
     };
+
+    document.addEventListener('click', function (e) {
+      const cp = e.target.closest && e.target.closest('[data-copy-code]');
+      if (cp) Q.copy(cp.dataset.copyCode, 'Access code copied');
+    });
 
     // Mandatory safety notice before any Steam sign-in redirect.
     document.addEventListener('click', function (e) {

@@ -24,13 +24,7 @@
         '<div class="kv"><span>Signed in</span><span>' + Q.timeAgo(u.last_seen_at) + '</span></div>' +
         (u.steam_profile_url ? '<a class="btn btn-sm btn-ghost" style="margin-top:14px" href="' + Q.esc(u.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Open Steam profile ↗</a>' : '') +
       '</div>' +
-      '<div class="invite-box" style="margin-bottom:20px">' +
-        '<span class="tiny muted">YOUR PRIVATE INVITE CODE</span>' +
-        '<span class="code-box">' + Q.esc(u.inviteCode || 'n/a') + '</span>' +
-        '<button class="btn btn-sm" id="copy-invite">Copy code</button>' +
-        '<span class="tiny muted">Only visible to you. Shared codes let us trace invites and ban abusers.' +
-        (u.invitedBy ? ' Invited by a friend.' : '') + '</span>' +
-      '</div>' +
+      '<div id="account-access" style="margin-bottom:20px"></div>' +
       '<div class="panel" style="margin-bottom:20px">' +
         '<div class="panel-head"><h3>Membership</h3>' + (u.tier ? Q.tierChip(u) : '<span class="pill pill-muted">Free</span>') + '</div>' +
         '<p class="tiny">Membership is activated only by signed Stripe webhook events. Plus lets you invite one accepted friend into your lobby and use lobby voice; duo queue is temporarily disabled. ' +
@@ -50,9 +44,7 @@
           '<a class="btn btn-sm btn-ghost" href="/support">Support</a>' +
         '</div>' +
       '</div>';
-    document.getElementById('copy-invite').addEventListener('click', function () {
-      Q.copy(u.inviteCode, 'Invite code copied');
-    });
+    document.getElementById('account-access').innerHTML = Q.accessBox(u);
     const lo = document.getElementById('account-logout');
     if (lo) lo.addEventListener('click', async function () {
       try { await Q.post('/api/auth/logout', {}); } catch (_) {}

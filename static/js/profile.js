@@ -92,6 +92,26 @@
       '</div>';
   }
 
+  function vouchPanel(p) {
+    if (p.canVouch && p.vouchCode) {
+      return '<div class="panel" style="margin-top:20px">' +
+        '<div class="panel-head"><h3>Vouch for a player</h3><span class="pill">Access code</span></div>' +
+        '<p class="tiny muted">Share this access code with someone you trust. They enter it on the Play page to unlock queueing, and you are recorded as their voucher.</p>' +
+        '<div class="invite-box"><span class="code-box">' + Q.esc(p.vouchCode) + '</span>' +
+        '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(p.vouchCode) + '">Copy code</button></div></div>';
+    }
+    if (p.isOwn) {
+      const msg = p.canMatchmake
+        ? 'Your queue access is active. Ready up once on the Play page to activate your access code; once active, it appears on this profile.'
+        : 'Queueing is locked. Enter an access code from a verified player\'s profile on the Play page. After you ready up once, your own code appears here.';
+      const pill = p.canMatchmake ? 'Ready up once' : 'Access code needed';
+      return '<div class="panel" style="margin-top:20px">' +
+        '<div class="panel-head"><h3>Vouch for a player</h3><span class="pill pill-muted">' + pill + '</span></div>' +
+        '<p class="tiny muted" style="margin:0">' + msg + '</p></div>';
+    }
+    return '';
+  }
+
   function rateCard(p, rep, name) {
     const head = '<div class="panel-head"><h3>Rate ' + Q.esc(name) + '</h3>' +
       '<span class="pill pill-muted">' + rep.count + ' rating' + (rep.count === 1 ? '' : 's') + '</span></div>';
@@ -199,7 +219,7 @@
       (p.isCreator ? Q.creatorBadge() : '') +
       (p.isStaff ? Q.staffBadge(p.staffTitle) : '') +
       (p.isFounderFriend && !p.isCreator ? Q.founderFriendBadge() : '') +
-      (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Referred by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
+      (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Vouched by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
       (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
       (rep.count ? '<span class="pill" title="Community rating"><span class="stars">' + stars(rep.average) + '</span> ' + Q.esc(rep.average) + ' · ' + rep.count + '</span>' : '');
     root.innerHTML =
@@ -278,6 +298,7 @@
 
         '</div>' +
         '<div id="profile-side">' +
+          vouchPanel(p) +
           (p.isOwn
             ? '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Reputation</h3>' +
               '<span class="pill pill-muted">' + rep.count + ' rating' + (rep.count === 1 ? '' : 's') + '</span></div>' +
@@ -305,6 +326,9 @@
                 : p.isCreator ? 'Founder access'
                   : p.isStaff ? 'Staff access' + (p.staffTitle ? ' · ' + Q.esc(p.staffTitle) : '')
                     : p.hasPlus ? 'Plus (friend of founder)' : 'Free') + '</span></div>' +
+            '<div class="kv"><span>Vouch status</span><span>' +
+              (p.canVouch ? 'Eligible · code on profile' : p.canMatchmake ? 'Ready up once to activate code' : 'Locked · needs access code') +
+            '</span></div>' +
             '<div class="kv"><span>Badges earned</span><span>' + Q.esc((p.badges || []).length) + ' / ' + Q.esc((p.badgeCatalog || []).length) + '</span></div>' +
           '</div>' +
         '</div>' +

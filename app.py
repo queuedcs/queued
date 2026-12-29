@@ -174,6 +174,79 @@ def staff_title(steamid64: str) -> str:
     return (CFG.get("STAFF_TITLE") or "Staff").strip()[:40]
 
 
+def has_queue_access(conn, steamid64: str) -> bool:
+    """True for creator/staff and players who redeemed an eligible access code."""
+    if has_full_access(steamid64):
+        return True
+    row = conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (steamid64,)).fetchone()
+    return bool(row and (row["invited_by"] or "").strip())
+
+
+def can_vouch(conn, steamid64: str) -> bool:
+    """Creator/staff always vouch; players vouch after they have readied up once."""
+    if has_full_access(steamid64):
+        return True
+    row = conn.execute(
+        "SELECT invited_by, readied_at FROM users WHERE steamid64=?", (steamid64,)
+    ).fetchone()
+    return bool(row and (row["invited_by"] or "").strip() and row["readied_at"])
+
+
+def mark_readied(conn, steamid64: str) -> bool:
+    """Record the first time a player readies up. Caller commits."""
+    cur = conn.execute(
+        "UPDATE users SET readied_at=? WHERE steamid64=? AND readied_at=0",
+        (now(), steamid64),
+    )
+    return cur.rowcount > 0
+
+
+def vouch_code_for(conn, steamid64: str) -> str:
+    """Access code shown on a profile only when the player can vouch for others."""
+    if not can_vouch(conn, steamid64):
+        return ""
+    row = conn.execute("SELECT invite_code FROM users WHERE steamid64=?", (steamid64,)).fetchone()
+    return (row["invite_code"] or "") if row else ""
+
+
+def eligible_vouchers(conn, limit: int = 30) -> list[dict]:
+    """Real players who can vouch right now: creator, staff, and ready-verified players."""
+    full_ids = {
+        x.strip() for x in (CFG.get("CREATOR_STEAMID64", "") + "," + CFG.get("STAFF_STEAMID64", "")).split(",")
+        if x.strip()
+    }
+    rows = conn.execute(
+        "SELECT steamid64, display_name, vanity, avatar, qid, invited_by, readied_at FROM users"
+    ).fetchall()
+    out = []
+    for r in rows:
+        sid = r["steamid64"]
+        if sid not in full_ids and not ((r["invited_by"] or "").strip() and r["readied_at"]):
+            continue
+        d = rowdict(r)
+        creator = is_creator(sid)
+        staff = is_staff(sid)
+        title = staff_title(sid)
+        out.append({
+            "steamid64": sid,
+            "display_name": display_of(d),
+            "vanity": r["vanity"] or "",
+            "avatar": r["avatar"] or "",
+            "qidLabel": qid_label(r["qid"]),
+            "isCreator": creator,
+            "isStaff": staff,
+            "staffTitle": title,
+            "role": "Creator" if creator else (title or "Staff") if staff else "Ready player",
+            "_rank": 0 if creator else 1 if staff else 2,
+            "_readied": int(r["readied_at"] or 0),
+        })
+    out.sort(key=lambda v: (v["_rank"], -v["_readied"], v["display_name"].lower(), v["steamid64"]))
+    for v in out:
+        v.pop("_rank", None)
+        v.pop("_readied", None)
+    return out[:limit]
+
+
 def is_friend_of_creator(conn, steamid64: str) -> bool:
     owner = CFG.get("CREATOR_STEAMID64", "").strip()
     if not owner or not steamid64 or steamid64 == owner:
@@ -280,7 +353,10 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u["staffTitle"] = staff_title(steamid64)
     u["isFounderFriend"] = is_friend_of_creator(conn, steamid64)
     u["discordLinked"] = bool(u.get("discord_id"))
-    u["canMatchmake"] = bool(u.get("invited_by")) or has_full_access(steamid64) or is_friend_of_creator(conn, steamid64)
+    u["canMatchmake"] = has_full_access(steamid64) or bool((u.get("invited_by") or "").strip())
+    u["canVouch"] = has_full_access(steamid64) or bool(
+        (u.get("invited_by") or "").strip() and u.get("readied_at")
+    )
     u["hasPlus"] = has_plus(conn, steamid64, u["membership"])
     u["tier"] = tier_for(conn, steamid64, u["membership"])
     u["paidMonths"] = paid_months_of(conn, steamid64)
@@ -325,7 +401,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         u["ladderPlace"] = None
         u["rankReward"] = None
     if private:
-        u["inviteCode"] = u.get("invite_code") or ""
+        u["accessCode"] = (u.get("invite_code") or "") if u["canVouch"] else ""
         u["invitedBy"] = u.get("invited_by") or ""
         u["customName"] = bool(u.get("custom_name"))
         u["discordName"] = u.get("discord_name") or ""
@@ -343,6 +419,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u.pop("ptt_key", None)
     u.pop("mic_device", None)
     u.pop("audio_output", None)
+    u.pop("readied_at", None)
     u.pop("client_member", None)
     return u
 
@@ -648,7 +725,7 @@ def pair(a: str, b: str) -> tuple[str, str]:
 
 
 def resolve_user(conn, ident: str) -> str | None:
-    """Resolve SteamID64, vanity URL, or QID (Q1, Q2...). Never a private invite code."""
+    """Resolve SteamID64, vanity URL, or QID (Q1, Q2...). Never an access code."""
     ident = (ident or "").strip()
     if not ident:
         return None
@@ -667,13 +744,16 @@ def resolve_user(conn, ident: str) -> str | None:
 
 
 def resolve_invite_code(conn, code: str) -> str | None:
+    """Return the voucher behind a code only if that player can vouch right now."""
     code = (code or "").strip()
     if not code:
         return None
     row = conn.execute(
         "SELECT steamid64 FROM users WHERE upper(invite_code)=upper(?)", (code,)
     ).fetchone()
-    return row["steamid64"] if row else None
+    if not row:
+        return None
+    return row["steamid64"] if can_vouch(conn, row["steamid64"]) else None
 
 
 def safe_local_path(raw: str, default: str = "/") -> str:
@@ -1147,6 +1227,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_redirect(login_redirect(BASE, next_path))
                 return
 
+            if path == "/api/access/vouchers":
+                if not rate_ok("ip:" + self.client_ip(), "voucher-list", 120, 600):
+                    self.send_json({"error": "Too many lookups. Try again later."}, 429)
+                    return
+                self.send_json({"vouchers": eligible_vouchers(conn)})
+                return
+
             if path == "/api/lobby":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -1229,7 +1316,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "accepted": accepted, "incoming": incoming, "outgoing": outgoing,
                     "lobbyInvites": invites,
-                    "inviteCode": user_public(conn, sid, private=True).get("inviteCode", ""),
                     "pending": pending_counts(conn, sid),
                 })
                 return
@@ -1456,6 +1542,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "profile not found"}, 404)
                     return
                 profile = user_public(conn, target)
+                profile["vouchCode"] = vouch_code_for(conn, target)
                 profile["stats"] = player_stats(conn, target, "solo")
                 profile["duoPartners"] = duo_partnerships(conn, target)
                 profile["eloHistory"] = [
@@ -2127,8 +2214,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
             row = conn.execute("SELECT * FROM users WHERE steamid64=?", (steamid,)).fetchone()
             if not row:
-                # Sign-in is open. A code is optional here and can be redeemed
-                # later on the Play page to unlock matchmaking.
+                # Sign-in is open. An eligible access code is optional here and
+                # can be redeemed later on the Play page to unlock queueing.
                 inviter = resolve_invite_code(conn, inv_code) if inv_code else None
                 if inviter == steamid:
                     inviter = None
@@ -2195,7 +2282,10 @@ class Handler(BaseHTTPRequestHandler):
     def lobby_create(self, conn, sid, data, token=None):
         u = user_public(conn, sid)
         if not u["canMatchmake"]:
-            self.send_json({"error": "Enter a referral code to unlock matchmaking", "referralRequired": True}, 403)
+            self.send_json({
+                "error": "Enter an access code from a verified player to unlock queueing",
+                "accessRequired": True,
+            }, 403)
             return
         region = str(data.get("region", u.get("region", "NA"))).upper()
         mode = str(data.get("mode", "solo")).lower()
@@ -2222,6 +2312,8 @@ class Handler(BaseHTTPRequestHandler):
             (lid, code, region, mode, sid, json.dumps(prefs), 1 if data.get("ready") else 0, now(), now()),
         )
         conn.execute("UPDATE users SET region=? WHERE steamid64=?", (region, sid))
+        if data.get("ready"):
+            mark_readied(conn, sid)
         conn.commit()
         self.send_json({"ok": True, "id": lid})
 
@@ -2288,6 +2380,12 @@ class Handler(BaseHTTPRequestHandler):
             if not lob or lob["state"] not in ("waiting", "ready") or lob["guest"]:
                 self.send_json({"error": "lobby is no longer accepting friends"}, 409)
                 return
+            if not has_queue_access(conn, sid):
+                self.send_json({
+                    "error": "Enter an access code from a verified player to unlock queueing",
+                    "accessRequired": True,
+                }, 403)
+                return
             # One active lobby per player: cancel a lobby you host, leave a lobby
             # where you were the guest, and clear other pending invites.
             conn.execute(
@@ -2332,7 +2430,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             u = user_public(conn, sid)
             if not u["canMatchmake"]:
-                self.send_json({"error": "Enter a referral code to unlock matchmaking", "referralRequired": True}, 403)
+                self.send_json({
+                    "error": "Enter an access code from a verified player to unlock queueing",
+                    "accessRequired": True,
+                }, 403)
                 return
             season = season_info()
             if season and season.get("state") == "upcoming":
@@ -2348,6 +2449,8 @@ class Handler(BaseHTTPRequestHandler):
             col = "host_ready" if is_host else "guest_ready"
             val = 1 if data.get("ready", True) else 0
             conn.execute(f"UPDATE lobbies SET {col}=?, updated_at=? WHERE id=?", (val, st, lob["id"]))
+            if val:
+                mark_readied(conn, sid)
             host_ready = val if is_host else lob["host_ready"]
             cfg_now = get_settings(conn)
             if host_ready and cfg_now.get("matchmaking_open") == "1" and cfg_now.get("server_addr"):
@@ -2827,20 +2930,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         code = str(data.get("code", "")).strip()
         if not code:
-            self.send_json({"error": "Enter an invite code"}, 400)
+            self.send_json({"error": "Enter an access code"}, 400)
+            return
+        cur = conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (sid,)).fetchone()
+        if has_full_access(sid) or (cur and (cur["invited_by"] or "").strip()):
+            self.send_json({"error": "Your account already has queue access"}, 409)
             return
         target = resolve_invite_code(conn, code)
         if not target or target == sid:
-            self.send_json({"error": "That invite code is not active"}, 400)
-            return
-        cur = conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (sid,)).fetchone()
-        if cur and cur["invited_by"]:
-            self.send_json({"error": "You already entered a referral code"}, 409)
+            self.send_json({"error": "That access code is not active. Use a code from a verified player's profile."}, 400)
             return
         conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (target, sid))
         conn.execute(
             "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-            (sid, "redeem-referral", target, now()),
+            (sid, "redeem-access-code", target, now()),
         )
         conn.commit()
         self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})

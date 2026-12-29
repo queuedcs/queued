@@ -1,7 +1,7 @@
 """Queued achievement badges and paid-tenure tiers.
 
 Every badge is computed from real platform rows (confirmed matches, ELO, QID,
-signed Stripe subscription history, referrals). Nothing is ever awarded by
+signed Stripe subscription history, access-code vouches). Nothing is ever awarded by
 guesswork or seeded inventory.
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ BADGES = [
     {"id": "tenure-12", "name": "One Year", "shape": "shield", "tier": "platinum",
      "desc": "12 cumulative paid months of Plus.", "kind": "paid_months", "target": 12},
     {"id": "inviter", "name": "Trusted Inviter", "shape": "hex", "tier": "blue",
-     "desc": "Bring in a player who joins Queued with your private invite code.", "kind": "invites", "target": 1},
+     "desc": "Vouch for a player who unlocks queueing with your access code.", "kind": "invites", "target": 1},
 ]
 
 # Paid tenure tiers: cumulative months accrued only from signed Stripe events.

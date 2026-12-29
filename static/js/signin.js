@@ -6,7 +6,7 @@
     const params = new URLSearchParams(location.search);
     const next = params.get('next') || '/lobby';
     if (params.get('error') === 'invite') {
-      Q.toast('Queued is invite-only. Use a valid invite code from an existing player.', true);
+      Q.toast('Queued is invite-only. Use a valid access code from a verified player\'s profile.', true);
     } else if (params.get('error')) {
       Q.toast('Steam sign-in could not be verified. Please try again.', true);
     }

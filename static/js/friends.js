@@ -1,4 +1,4 @@
-/* Friends: private invite codes, friend requests, live presence, direct messages. */
+/* Friends: friend requests, live presence, direct messages. */
 (function () {
   'use strict';
   const Q = window.Q;
@@ -10,7 +10,6 @@
   function renderFriends() {
     $('friend-count').textContent = data.accepted.length + (data.accepted.length === 1 ? ' friend' : ' friends');
     if ($('friend-panel-count')) $('friend-panel-count').textContent = data.accepted.length;
-    $('my-code').textContent = data.inviteCode || 'None';
 
     const list = $('friend-list');
     const search = (($('friend-search') || {}).value || '').trim().toLowerCase();
@@ -41,7 +40,7 @@
           '<button class="btn btn-sm btn-ghost" data-remove="' + Q.esc(f.steamid64) + '">Remove</button>' +
         '</div></div>';
     }).join('') : '<div class="empty"><strong>No friends match that search</strong>Try a different name, rank or SteamID64.</div>')
-      : '<div class="empty"><strong>No friends yet</strong>Share your private invite code or add someone by vanity URL or SteamID64.</div>';
+      : '<div class="empty"><strong>No friends yet</strong>Add someone by vanity URL, QID or SteamID64.</div>';
 
     list.querySelectorAll('[data-chat]').forEach(function (b) {
       b.addEventListener('click', function () { openChat(b.dataset.chat); });
@@ -168,6 +167,7 @@
       return;
     }
     $('friends-body').hidden = false;
+    $('friends-access').innerHTML = Q.accessBox(Q.session.user);
     $('add-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const ident = $('add-ident').value.trim();
@@ -178,7 +178,6 @@
         await load();
       } catch (err) { Q.toast(err.message, true); }
     });
-    $('copy-code').addEventListener('click', function () { Q.copy(data.inviteCode, 'Invite code copied'); });
     $('friend-search').addEventListener('input', renderFriends);
     await load();
     setInterval(function () { if (document.visibilityState === 'visible') load(); }, 12000);

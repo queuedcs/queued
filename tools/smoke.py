@@ -41,7 +41,7 @@ APIS = [
     "/api/me", "/api/config", "/api/leaderboard?region=NA",
     "/api/leaderboard?region=EU", "/api/leaderboard?region=ALL",
     "/api/leaderboard?region=ALL&mode=duo", "/api/cosmetics",
-    "/api/forum", "/api/rip/Q1",
+    "/api/access/vouchers", "/api/forum", "/api/rip/Q1",
 ]
 
 failures = []

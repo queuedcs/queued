@@ -81,7 +81,7 @@ with db.connect() as conn:
     captured.clear()
     h.lobby_create(conn, N3, {"region": "NA", "mode": "solo"})
     print("queue without referral:", captured.get("status"), captured.get("obj"))
-    assert captured.get("status") == 403 and captured["obj"].get("referralRequired") is True
+    assert captured.get("status") == 403 and captured["obj"].get("accessRequired") is True
     h.redeem_referral(conn, N3, {"code": "OWNER123"})
     captured.clear()
     h.lobby_create(conn, N3, {"region": "NA", "mode": "solo"})
@@ -123,8 +123,10 @@ with db.connect() as conn:
                  (fa, fb, CREATOR, now, now))
     conn.commit()
     fu = app.user_public(conn, FRIEND)
-    print("friend of founder:", {"badge": fu["isFounderFriend"], "plus": fu["hasPlus"]})
+    print("friend of founder:", {"badge": fu["isFounderFriend"], "plus": fu["hasPlus"], "canMatchmake": fu["canMatchmake"]})
     assert fu["isFounderFriend"] is True and fu["hasPlus"] is True
+    # Friendship gives Plus, but queue access now always goes through an access code.
+    assert fu["canMatchmake"] is False and fu["canVouch"] is False
     conn.execute("UPDATE friends SET status='removed' WHERE a=? AND b=?", (fa, fb))
     conn.commit()
     fu2 = app.user_public(conn, FRIEND)

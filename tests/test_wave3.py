@@ -224,7 +224,7 @@ with db.connect() as conn:
     # Badges: staff and creator friends have Plus; inviter text matches referrals.
     staff_badges = {b["id"]: b for b in badges.compute_badges(conn, STAFF)}
     assert staff_badges["plus-active"]["earned"] is True
-    assert "private invite code" in staff_badges["inviter"]["desc"]
+    assert "access code" in staff_badges["inviter"]["desc"]
     mem_badges = {b["id"]: b for b in badges.compute_badges(conn, MEMBER)}
     assert mem_badges["plus-active"]["earned"] is False
     fa, fb = sorted([CREATOR, MEMBER])

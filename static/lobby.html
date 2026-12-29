@@ -27,13 +27,14 @@
     <div class="notice" style="margin-top:14px">Pick the region where you are playing. Everyone in a match must queue in the same region — switch regions before you queue up.</div>
     <div id="season-play"></div>
     <div class="panel" id="referral-box" hidden style="margin-bottom:20px">
-      <div class="panel-head"><h3>Enter a referral code</h3><span class="pill pill-muted">Needed to play</span></div>
-      <p class="tiny muted">Use the invite code of a current Queued player. You can browse without it; matchmaking unlocks after you enter one.</p>
+      <div class="panel-head"><h3>Queue access locked</h3><span class="pill pill-muted">Access code needed</span></div>
+      <p class="tiny muted">Signing in with Steam creates your account, but queueing and readying up unlock only after an access code from a verified player — the creator, staff, or someone who has already queued and readied up. Open an eligible profile to copy its code.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <input id="referral-code" maxlength="40" placeholder="Invite code" style="max-width:280px">
-        <button class="btn btn-primary" id="referral-save">Unlock matchmaking</button>
+        <input id="referral-code" maxlength="40" placeholder="Access code" style="max-width:280px">
+        <button class="btn btn-primary" id="referral-save">Unlock queueing</button>
       </div>
       <div class="tiny" id="referral-msg" style="margin-top:8px"></div>
+      <div id="voucher-list" style="margin-top:14px"></div>
     </div>
     <div id="notice"></div>
     <div class="notice" id="mic-banner" hidden style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">

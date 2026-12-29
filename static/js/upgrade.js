@@ -39,7 +39,7 @@
     }
     root.innerHTML =
       '<div class="cards-2">' +
-        '<div class="card"><div class="num">FREE</div><h3>Solo queue</h3><p>Steam sign-in, private invite code, friends &amp; messages, ranked ladder, full stats, customizable profile, season rewards.</p></div>' +
+        '<div class="card"><div class="num">FREE</div><h3>Solo queue</h3><p>Steam sign-in, access-code queue gate, friends &amp; messages, ranked ladder, full stats, customizable profile, season rewards.</p></div>' +
         '<div class="card" style="border-color:var(--accent)"><div class="num">PLUS · $3.99/MO</div><h3>Invite a friend</h3><p>Everything in Free, plus invite one accepted friend into your lobby and talk in lobby voice. Duo queue is temporarily disabled while solo 5v5 matchmaking is being finalized. Your paid-tenure tier badge shows on your profile, in lobbies and on the ladder.</p><div style="margin-top:14px">' + cta + '</div></div>' +
       '</div>' +
       '<div class="panel tenure-panel" style="margin-top:20px"><div class="panel-head"><h3>Paid-tenure tiers</h3><span class="pill pill-muted">Cumulative months</span></div>' +

@@ -692,6 +692,16 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Client auth and flags removed | Removed device-code handshake/approval endpoints, signed `q_client` marker cookie, `/api/me` `isClient`, `clientRequiredForPlay`, client invite gating, client-only sign-in branch, `client_logins` table/index (dropped by migration), and `CLIENT_SIGNING_SECRET` config; legacy `client_member`/`client_bound` columns stay inert and hidden | `test_wave2.py` verifies browser sessions, absent client tables/routes/flags, legacy DB cleanup |
 | Docs and CI | README, tests README, ROADMAP updated; CI no longer runs the removed app-window test | `tools/check.py`, `tools/smoke.py`, all suites |
 
+## Round 55: access-code queue authentication (vouch chain)
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Individual vouch gate | Queueing, readying up, starting a search and accepting a friend lobby invite now require an access code redeemed from a verified player: creator/staff, or a player who has already queued and readied up. Steam sign-in still creates a browsable account; friend-of-creator no longer bypasses the gate | `test_access.py`: locked account gets 403 `accessRequired` on queue/ready/start/accept-invite; founder friend keeps Plus but `canMatchmake` is false |
+| Vouch sources | Eligible profiles return `vouchCode` from `/api/profile/<id>` and show a "Vouch for a player" copy panel; `/api/access/vouchers` lists real eligible profiles (creator/staff first, then ready players) without codes; the Play lock box links to those profiles | `test_access.py`: only eligible profiles expose codes; voucher list excludes ineligible accounts and leaks no codes |
+| Ready-up activation | `users.readied_at` records the first ready-up (ready action or lobby created ready). After an invited player readies once, `canVouch` becomes true and their code works for someone else; existing DBs backfill from historical ready lobbies and finished matches | `test_access.py`: vouch chain GATED to NEW_CHAIN; unreadying keeps credit; migration backfill verified |
+| UI | Shared `Q.accessBox` on Home/Account/Friends (YOUR ACCESS CODE / ACCESS CODE LOCKED / QUEUE ACCESS LOCKED); Play page lock box copy + profile links + `accessRequired` handling; Profile vouch panel; Sign-in/Home/Upgrade copy updated | Node `--check`, static audit in `test_access.py`, all suites |
+| Data exposure | Private `/api/me` and redeem response only include `accessCode` when the account can vouch; public user payload hides `readied_at` and legacy `client_member`; old `inviteCode` API/frontend field removed | `test_access.py`, `test_wave3.py`, live smoke |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

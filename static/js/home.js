@@ -33,14 +33,7 @@
         '<a class="btn btn-lg btn-ghost" href="/u/' + encodeURIComponent(s.user.vanity || s.user.steamid64) + '">Your profile</a>';
       const free = document.getElementById('free-cta');
       if (free) free.innerHTML = '<span class="pill">Signed in as ' + Q.esc(Q.nameOf(s.user)) + '</span>';
-      document.getElementById('home-invite').innerHTML =
-        '<div class="invite-box"><span class="tiny muted">YOUR PRIVATE INVITE CODE</span>' +
-        '<span class="code-box">' + Q.esc(s.user.inviteCode || 'None') + '</span>' +
-        '<button class="btn btn-sm" id="copy-my-invite">Copy code</button>' +
-        '<span class="tiny muted">Only visible to you. Share with people you trust. Used to trace abuse.</span></div>';
-      document.getElementById('copy-my-invite').addEventListener('click', function () {
-        Q.copy(s.user.inviteCode, 'Invite code copied');
-      });
+      document.getElementById('home-invite').innerHTML = Q.accessBox(s.user);
     }
 
     const plus = document.getElementById('plus-cta');

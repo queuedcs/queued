@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS users (
     region TEXT NOT NULL DEFAULT 'NA',
     membership TEXT NOT NULL DEFAULT 'free',
     membership_expires_at INTEGER NOT NULL DEFAULT 0,
+    readied_at INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER NOT NULL
 );
@@ -403,10 +404,24 @@ def migrate(conn) -> None:
         "ptt_key": "TEXT NOT NULL DEFAULT 'KeyV'",
         "mic_device": "TEXT NOT NULL DEFAULT ''",
         "audio_output": "TEXT NOT NULL DEFAULT ''",
+        "readied_at": "INTEGER NOT NULL DEFAULT 0",
     }
     for col, decl in additions.items():
         if col not in existing:
             conn.execute(f"ALTER TABLE users ADD COLUMN {col} {decl}")
+    # Backfill vouch eligibility from real queue history: a player who has been
+    # marked ready in a lobby or has finished a match has readied up before.
+    conn.execute(
+        """UPDATE users SET readied_at = COALESCE(
+               (SELECT MAX(l.updated_at) FROM lobbies l
+                 WHERE (l.host = users.steamid64 AND l.host_ready = 1)
+                    OR (l.guest = users.steamid64 AND l.guest_ready = 1)),
+               (SELECT MAX(COALESCE(m.ended_at, m.created_at))
+                  FROM match_players mp JOIN matches m ON m.id = mp.match_id
+                 WHERE mp.steamid64 = users.steamid64 AND m.state = 'finished'),
+               0)
+           WHERE readied_at = 0"""
+    )
     sub_info = conn.execute("PRAGMA table_info(subscriptions)").fetchall()
     sub_pk = {r["name"] for r in sub_info if r["pk"]}
     sub_cols = {r["name"] for r in sub_info}
