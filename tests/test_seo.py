@@ -96,16 +96,18 @@ wm_block = wm_block[:wm_block.index('}')]
 assert 'color: var(--gold);' in wm_block and '-webkit-text-stroke' not in wm_block, "top-rank #1 watermark should be filled gold in every theme"
 print("home 3 stat cards + exclusive top-rank champion card: ok")
 
-# Home Season One banner restyle stays scoped to #season-strip and keeps the base size metrics.
+# Home + Play Season One banner restyle is scoped to #season-strip / #season-play and keeps the base size metrics.
+sel = ":is(#season-strip, #season-play)"
 for needle in (
-    "#season-strip .season-banner {", "#season-strip .season-banner::before", "#season-strip .season-banner::after",
+    sel + " .season-banner {", sel + " .season-banner::before", sel + " .season-banner::after",
     "@keyframes seasonDrift", "@keyframes seasonSheen", "@keyframes seasonDot",
-    "#season-strip .season-copy::before", "#season-strip .season-kicker::before", "#season-strip .season-count",
-    '[data-theme="light"] #season-strip .season-banner',
+    sel + " .season-copy::before", sel + " .season-kicker::before", sel + " .season-count",
+    '[data-theme="light"] ' + sel + " .season-banner",
 ):
-    assert needle in home_css, "app.css missing home season banner style " + needle
+    assert needle in home_css, "app.css missing season banner style " + needle
 assert ".season-banner {\n  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;\n  padding: 16px 22px; margin-bottom: 20px;" in home_css
-print("home Season One banner restyle (size preserved): ok")
+assert "#season-play .season-banner { flex: 1; margin-bottom: 0; }" in home_css
+print("home + Play Season One banner restyle (size preserved): ok")
 
 # Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,
 # access code from a verified player's profile and the one-match queue code reward.
