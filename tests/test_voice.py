@@ -246,7 +246,9 @@ for needle in ("voiceContext", "Match lobby voice", "pre-game lobby", "All playe
     assert needle in match_js, "match.js missing lobby/team voice " + needle
 assert "delay = 2000" in match_js and "visibilitychange" not in match_js
 assert "document.visibilityState === 'hidden'" not in voice_js
-for needle in ("top: -8px", "color: #000", "display: none", "voice-avatar.speaking .voice-mic { display: grid; }", "fill=\"currentColor\""):
+for needle in ("left: 50%; bottom: -10px; transform: translateX(-50%); width: 28px; height: 28px;", ".voice-mic svg { width: 26px; height: 26px; display: block; }",
+               ".voice-avatar.sm .voice-mic { width: 21px; height: 21px; bottom: -7px; }", "color: #000", "display: none",
+               "voice-avatar.speaking .voice-mic { display: grid; }", "fill=\"currentColor\""):
     assert needle in css + app_js, "speaking mic icon missing " + needle
 print("auto lobby voice + active team-only switch + black speaking mic icon: ok")
 
