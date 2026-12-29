@@ -240,6 +240,7 @@
 
   function openFriendPicker() {
     if (!state.lobby || state.lobby.host !== hostId()) return;
+    if (['waiting', 'ready'].indexOf(state.lobby.state) < 0) { Q.toast('Your lobby is already in a match', true); return; }
     if (state.lobby.guest) { Q.toast('Your friend slot is filled'); return; }
     if (state.lobby.pendingInvite) { Q.toast('An invite is already pending'); return; }
     if (!state.user.hasPlus) {
@@ -410,7 +411,7 @@
     $('ready-btn').textContent = l.state === 'finding' ? 'Queued up'
       : (guestInLobby ? 'Duo queue paused' : (ready ? 'Not ready' : 'Ready up'));
     $('ready-btn').disabled = l.state === 'finding' || (!isHost && !l.guest) || guestInLobby;
-    $('invite-btn').disabled = !isHost || !!l.guest || !!l.pendingInvite;
+    $('invite-btn').disabled = !isHost || !!l.guest || !!l.pendingInvite || ['waiting', 'ready'].indexOf(l.state) < 0;
     if (l.state === 'finding' && l.search_started_at) {
       $('search-timer').textContent = Math.max(0, Math.floor(Date.now() / 1000) - l.search_started_at) + 's searching';
     } else {
@@ -599,8 +600,14 @@
       $('mic-banner').hidden = !!Q.micStream;
       Q.toast(ok ? 'Microphone connected' : 'Microphone permission was not granted', !ok);
     });
-    $('server-addr').textContent = state.config.serverAddr || 'Not configured';
-    $('mm-open').textContent = state.config.matchmakingOpen ? 'Open' : 'Closed. Waiting for a live server';
+    const serverMode = state.config.serverMode || '';
+    const cloudMode = serverMode === 'dathost' || serverMode === 'mixed';
+    $('server-addr').textContent = state.config.serverAddr
+      ? state.config.serverAddr
+      : (cloudMode ? 'DatHost cloud (NA/EU/ASIA)' : 'Not configured');
+    $('mm-open').textContent = state.config.matchmakingOpen
+      ? 'Open'
+      : (cloudMode ? 'Closed' : 'Closed. Waiting for a live server');
     renderScenes();
     if (!state.user) {
       $('stage').hidden = true;

@@ -19,9 +19,11 @@
     });
     const srv = document.getElementById('srv-state');
     if (srv) {
+      const cloudMode = cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed';
       srv.textContent = cfg.matchmakingOpen
-        ? ('Live' + (cfg.serverAddr ? ' · ' + cfg.serverAddr : ''))
-        : (cfg.serverAddr ? 'Configured · queue paused' : 'Not configured. Queues open when a real server is live');
+        ? ('Live' + (cfg.serverAddr ? ' · ' + cfg.serverAddr : (cloudMode ? ' · DatHost cloud' : '')))
+        : (cfg.serverAddr ? 'Configured · queue paused'
+          : (cloudMode ? 'DatHost cloud ready · queue paused' : 'Not configured. Queues open when a real server is live'));
       document.querySelector('#live-strip .live-dot').className =
         'live-dot' + (cfg.matchmakingOpen ? ' on' : '');
     }

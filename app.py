@@ -304,6 +304,8 @@ def public_config(conn, private: bool = False) -> dict:
         "modes": MODES,
         "mapPool": MAP_POOL,
         "announcement": s.get("announcement", ""),
+        "serverMode": server_mode(conn),
+        "plusPriceLabel": CFG.get("PLUS_PRICE_LABEL", "$3.99/mo") or "$3.99/mo",
         "serverAddr": s.get("server_addr", "") if private else "",
         "matchmakingOpen": matchmaking_ready(conn),
         "rewards": rank_rewards(),
@@ -684,6 +686,22 @@ def any_server_online(conn) -> bool:
     ).fetchone())
 
 
+def server_mode(conn) -> str:
+    """Which online server provider(s) matchmaking can use right now."""
+    providers = {
+        r["provider"] for r in conn.execute("SELECT DISTINCT provider FROM servers WHERE status='online'")
+    }
+    has_dathost = "dathost" in providers
+    has_manual = "manual" in providers
+    if has_dathost and has_manual:
+        return "mixed"
+    if has_dathost:
+        return "dathost"
+    if has_manual:
+        return "manual"
+    return ""
+
+
 def region_server_ready(conn, region: str) -> bool:
     """True when matchmaking_open can host this region."""
     if not region_has_server(conn, region):
@@ -850,7 +868,18 @@ def safe_local_path(raw: str, default: str = "/") -> str:
 
 
 def presence_of(conn, sid: str) -> dict:
-    """Real activity state derived from lobbies, scheduled matches and last_seen_at."""
+    """Real activity state derived from live matches, lobbies and last_seen_at."""
+    mat = conn.execute(
+        """SELECT m.id, m.state FROM matches m JOIN match_players mp ON mp.match_id=m.id
+           WHERE mp.steamid64=? AND m.state IN ('accepting','scheduled','veto','knife','active')
+           ORDER BY m.created_at DESC LIMIT 1""",
+        (sid,),
+    ).fetchone()
+    if mat:
+        return {
+            "state": "Match found" if mat["state"] == "accepting" else "In match",
+            "matchId": mat["id"], "online": True,
+        }
     lob = conn.execute(
         "SELECT id, state FROM lobbies WHERE (host=? OR guest=?) AND state IN ('waiting','ready','finding') "
         "ORDER BY updated_at DESC LIMIT 1",
@@ -859,13 +888,6 @@ def presence_of(conn, sid: str) -> dict:
     if lob:
         label = {"waiting": "In lobby", "ready": "In lobby · ready", "finding": "Searching for match"}.get(lob["state"], "In lobby")
         return {"state": label, "lobbyId": lob["id"], "online": True}
-    mat = conn.execute(
-        """SELECT m.id FROM matches m JOIN match_players mp ON mp.match_id=m.id
-           WHERE mp.steamid64=? AND m.state IN ('scheduled','knife','active') LIMIT 1""",
-        (sid,),
-    ).fetchone()
-    if mat:
-        return {"state": "In match", "matchId": mat["id"], "online": True}
     row = conn.execute("SELECT last_seen_at FROM users WHERE steamid64=?", (sid,)).fetchone()
     seen = row["last_seen_at"] if row else 0
     return {"state": "Online" if seen >= now() - ONLINE_WINDOW else "Offline", "online": seen >= now() - ONLINE_WINDOW}
@@ -896,7 +918,9 @@ def pending_counts(conn, sid: str) -> dict:
         "SELECT COUNT(*) FROM friends WHERE status='pending' AND requested_by!=?", (sid,)
     ).fetchone()[0]
     lobby_invites = conn.execute(
-        "SELECT COUNT(*) FROM lobby_invites WHERE to_sid=? AND status='pending'", (sid,)
+        """SELECT COUNT(*) FROM lobby_invites li JOIN lobbies l ON l.id=li.lobby_id
+           WHERE li.to_sid=? AND li.status='pending' AND l.state IN ('waiting','ready')""",
+        (sid,),
     ).fetchone()[0]
     unread = conn.execute(
         "SELECT COUNT(*) FROM messages WHERE to_sid=? AND read_at=0", (sid,)
@@ -2415,6 +2439,9 @@ class Handler(BaseHTTPRequestHandler):
         if action == "invite":
             if not is_host:
                 self.send_json({"error": "only the host can invite a friend"}, 403)
+                return
+            if lob["state"] not in ("waiting", "ready"):
+                self.send_json({"error": "this lobby is already in a match"}, 409)
                 return
             if not has_queue_access(conn, sid):
                 self.send_json({

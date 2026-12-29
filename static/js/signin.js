@@ -4,7 +4,12 @@
   const Q = window.Q;
   Q.ready.then(function () {
     const params = new URLSearchParams(location.search);
-    const next = params.get('next') || '/lobby';
+    const next = (function () {
+      const raw = String(params.get('next') || '').trim();
+      if (!raw || raw.charAt(0) !== '/' || raw.charAt(1) === '/' || raw.indexOf('\\') >= 0 ||
+          /[\u0000-\u001f\u007f]/.test(raw)) return '/lobby';
+      return raw;
+    })();
     if (params.get('error') === 'invite') {
       Q.toast('Queued is invite-only. Use a valid access code from a verified player\'s profile.', true);
     } else if (params.get('error')) {
