@@ -113,6 +113,29 @@ td { vertical-align: middle; }
   border-radius: 8px; font-size: 16px;
 }
 .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Discord invite button: glowing blurple chip always to the right of Upgrade / Upgraded. */
+.discord-link {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 10px; color: #fff; text-decoration: none;
+  background: radial-gradient(circle at 30% 25%, #808bff 0%, #5865f2 55%, #3b44a8 100%);
+  border: 1px solid color-mix(in srgb, #a3acff 60%, transparent);
+  box-shadow: 0 0 0 3px rgba(88, 101, 242, .16), 0 0 16px rgba(88, 101, 242, .55), inset 0 1px 0 rgba(255, 255, 255, .28);
+  transition: transform .15s, box-shadow .15s, filter .15s;
+}
+.discord-link svg { width: 19px; height: 19px; display: block; fill: currentColor; filter: drop-shadow(0 1px 1px rgba(20, 24, 60, .45)); }
+.discord-link:hover {
+  color: #fff; transform: translateY(-1px); filter: brightness(1.08);
+  box-shadow: 0 0 0 3px rgba(88, 101, 242, .24), 0 0 24px rgba(88, 101, 242, .82), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.discord-link:active { transform: translateY(0); }
+.discord-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-theme="light"] .discord-link {
+  border-color: #4550c8;
+  box-shadow: 0 0 0 3px rgba(88, 101, 242, .14), 0 0 14px rgba(88, 101, 242, .42), inset 0 1px 0 rgba(255, 255, 255, .38);
+}
+[data-theme="light"] .discord-link:hover {
+  box-shadow: 0 0 0 3px rgba(88, 101, 242, .22), 0 0 22px rgba(88, 101, 242, .58), inset 0 1px 0 rgba(255, 255, 255, .42);
+}
 .nav-toggle { display: none; }
 
 /* ---------- Buttons ---------- */
@@ -909,6 +932,8 @@ tbody tr:hover { background: var(--accent-soft); }
   .brand { font-size: 21px; gap: 8px; }
   .brand-mark { width: 30px; height: 30px; font-size: 18px; }
   .icon-btn { width: 32px; height: 32px; }
+  .discord-link { width: 32px; height: 32px; border-radius: 9px; }
+  .discord-link svg { width: 18px; height: 18px; }
   .btn-steam { padding: 7px 11px; font-size: 13px; min-height: 34px; }
   .btn-steam img { width: 18px; height: 18px; }
   .btn-upgrade { padding: 6px 10px; font-size: 12px; min-height: 34px; }

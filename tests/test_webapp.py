@@ -300,5 +300,14 @@ assert alert_mp3.is_file() and alert_mp3.stat().st_size > 100000, "default match
 head = alert_mp3.read_bytes()[:3]
 assert head == b"ID3" or head[:2] == b"\xff\xfb", "default match alert is not an MP3"
 
+# Discord invite button: glowing blurple icon to the right of Upgrade / Upgraded in every header.
+for needle in ("https://discord.gg/kH34jE8V8X", 'class="discord-link"', 'target="_blank"', 'rel="noopener noreferrer"',
+               'aria-label="Join the Queued Discord"', "navExtra + discordLink"):
+    assert needle in app_js, "app.js missing Discord invite button " + needle
+assert app_js.count("navExtra + discordLink") == 2, "Discord button must follow Upgrade/Upgraded in signed-in and signed-out headers"
+for needle in (".discord-link {", ".discord-link svg", ".discord-link:hover", '[data-theme="light"] .discord-link',
+               "box-shadow: 0 0 0 3px rgba(88, 101, 242, .16), 0 0 16px rgba(88, 101, 242, .55)"):
+    assert needle in css, "app.css missing Discord button style " + needle
+
 app.season_info = real_season
 print("WEB APP TEST: ALL PASS")
