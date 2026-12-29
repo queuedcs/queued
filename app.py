@@ -396,12 +396,28 @@ def stripe_webhooks_ready() -> bool:
     return any(part.strip().startswith("whsec_") for part in raw.split(","))
 
 
+STEAM_ID_GLOB = "7656119" + "[0-9]" * 10  # individual SteamID64: 17 digits, 7656119 prefix
+
+
+def steam_verified_accounts(conn) -> int:
+    """Accounts created through our Steam OpenID sign-in ("Verified players" stat).
+
+    Every row in users is inserted only by the Steam callback after verify_openid
+    accepts Steam's check_authentication response, so each valid SteamID64 here is
+    a real Steam-verified sign-in. Queue codes / queue access / readied state are
+    separate and do not change this count.
+    """
+    return conn.execute(
+        "SELECT COUNT(*) FROM users WHERE steamid64 GLOB ?", (STEAM_ID_GLOB,)
+    ).fetchone()[0]
+
+
 def public_config(conn, private: bool = False) -> dict:
     s = get_settings(conn)
     stripe_ready = stripe_webhooks_ready()
     # The public countdown is month-level (January 2027); exact boundary timestamps stay server-side.
     season = {k: v for k, v in season_info().items() if k not in ("startsAt", "endsAt")}
-    total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    verified_players = steam_verified_accounts(conn)
     finished = conn.execute("SELECT COUNT(*) FROM matches WHERE state='finished'").fetchone()[0]
     active_lobbies = conn.execute(
         "SELECT COUNT(*) FROM lobbies WHERE state IN ('waiting','ready','finding')"
@@ -423,7 +439,7 @@ def public_config(conn, private: bool = False) -> dict:
         "rewards": rank_rewards(),
         "rewardSlots": 10,
         "counts": {
-            "players": total_users,
+            "verifiedPlayers": verified_players,
             "matches": finished,
             "lobbies": active_lobbies,
             "online": online,

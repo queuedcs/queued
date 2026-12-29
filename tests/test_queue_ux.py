@@ -182,4 +182,29 @@ with db.connect() as conn:
         app.Handler.current_user = orig_current_user
 
 print("owner-only queue trigger + server gate: ok")
+
+# Verified players stat (home page "Verified players" container) counts accounts created
+# through Steam OpenID sign-in (valid SteamID64 rows) regardless of queue codes/access/ready state.
+with db.connect() as conn:
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,invited_by,display_name,created_at,last_seen_at,region) "
+        "VALUES (?,?,?,?,?,?,?,'NA')",
+        ("76561198000090002", 2, "QUEUETEST2", "", "Steam Signin No Code", now, now),
+    )
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,invited_by,display_name,created_at,last_seen_at,region) "
+        "VALUES (?,?,?,?,?,?,?,'NA')",
+        ("not-a-steamid", 3, "NOTSTEAM1", "", "Not Steam", now, now),
+    )
+    conn.commit()
+    cfg = app.public_config(conn, False)
+    print("verified players count:", cfg["counts"].get("verifiedPlayers"), cfg["counts"])
+    assert cfg["counts"]["verifiedPlayers"] == 2, cfg["counts"]
+    assert "players" not in cfg["counts"]
+    # Queue access is separate: the second Steam account has no code/access/ready yet still counts.
+    row = conn.execute("SELECT invited_by, readied_at FROM users WHERE steamid64='76561198000090002'").fetchone()
+    assert (row["invited_by"] or "") == "" and not row["readied_at"]
+    assert app.has_queue_access(conn, "76561198000090002") is False
+    assert app.steam_verified_accounts(conn) == 2
+print("verified players stat = Steam-verified accounts (not queue access): ok")
 print("QUEUE UX TEST: ALL PASS")

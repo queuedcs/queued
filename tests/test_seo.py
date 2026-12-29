@@ -75,6 +75,7 @@ print("home OG/Twitter/FAQ + og image: ok", og.stat().st_size)
 # and Ranked #1 is the exclusive gold champion card.
 home_cards = home[home.index('id="live-counts"'):home.index('</section>', home.index('id="live-counts"'))]
 assert home_cards.count('class="stat') == 3, "home should have 3 stat containers"
+assert '<div class="k">Verified players</div><div class="v" data-count="verifiedPlayers">0</div>' in home_cards, "Verified players container should read the steam-verified account count"
 assert "Active lobbies" not in home_cards, "Active lobbies stat card must be removed"
 for needle in ('id="top-stat"', 'id="top-player"', 'id="top-sub"', 'class="top-medal"', 'class="top-tag"', "Ranked #1"):
     assert needle in home_cards, "home top-stat missing " + needle
