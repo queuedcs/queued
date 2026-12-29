@@ -524,7 +524,6 @@
       ['/lobby', 'Play'],
       ['/leaderboard', 'Leaderboards'],
       ['/compare', 'Players'],
-      ['/friends', 'Friends'],
       ['/forum', 'Forum'],
       ['/support', 'Support'],
       ['/shop', 'Shop'],
@@ -551,8 +550,8 @@
           '</button>' +
           '<div class="account-dropdown" id="q-account-dropdown" hidden>' +
             '<a href="/u/' + encodeURIComponent(user.vanity || user.steamid64) + '">Your profile</a>' +
-            '<a href="/account">Account &amp; access code</a>' +
             '<a href="/friends">Friends &amp; messages' + (attention ? ' <span class="badge-dot" id="q-friends-badge" title="New request or message">!</span>' : '') + '</a>' +
+            '<a href="/account">Account &amp; access code</a>' +
             '<a href="/shop">Profile cosmetics</a>' +
             '<button type="button" id="q-logout">Sign out</button>' +
           '</div>' +

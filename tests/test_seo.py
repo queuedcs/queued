@@ -149,6 +149,20 @@ for needle in (
 assert "['/leaderboard', 'Rankings']" not in app_js and "['/compare', 'Compare']" not in app_js
 print("Leaderboards + Players tab labels: ok")
 
+# Friends is account-scoped: not a header tab, lives in the signed-in account dropdown
+# between "Your profile" and "Account & access code".
+assert "['/friends', 'Friends']" not in app_js, "Friends must not be a header nav item"
+nav_items_block = app_js[app_js.index("const items = ["):app_js.index("];", app_js.index("const items = ["))]
+assert "/friends" not in nav_items_block and "'Friends'" not in nav_items_block, "Friends still listed in header nav items"
+dd_start = app_js.index('class="account-dropdown"')
+dd_block = app_js[dd_start:app_js.index("'<a href=\"/shop\">Profile cosmetics</a>'", dd_start)]
+i_profile = dd_block.index(">Your profile</a>")
+i_friends = dd_block.index(">Friends &amp; messages")
+i_account = dd_block.index(">Account &amp; access code</a>")
+assert i_profile < i_friends < i_account, "account dropdown order must be Your profile, Friends & messages, Account & access code"
+assert 'id="q-friends-badge"' in dd_block, "friends attention badge should stay in the account dropdown"
+print("Friends moved from header nav into account dropdown: ok")
+
 # Home copy edits: community-first How it works heading styled to fit,
 # and card kickers without number prefixes.
 assert "Solo first. Community always." not in home
