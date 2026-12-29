@@ -134,4 +134,23 @@ guard = (ROOT / "systemd" / "queued-rcon-guard.service").read_text(encoding="utf
 assert "--dport 27015" in guard and "! -i lo" in guard and "DROP" in guard
 print("official server config/units: ok")
 
+# VPS relay kit: UDP-only forwarding, WireGuard keepalive, no TCP relay.
+relay_dir = ROOT / "deploy" / "relay"
+vps_sh = relay_dir / "vps-setup.sh"
+home_sh = relay_dir / "home-setup.sh"
+vps_txt = vps_sh.read_text(encoding="utf-8")
+home_txt = home_sh.read_text(encoding="utf-8")
+for port in ("27015", "27020"):
+    assert f"-p udp --dport {port} -j DNAT --to-destination ${{HOME_TUNNEL_IP}}:{port}" in vps_txt
+    assert f"tcp --dport {port} -j DNAT" not in vps_txt
+assert "MASQUERADE" in vps_txt and "net.ipv4.ip_forward=1" in vps_txt
+assert "AllowedIPs = ${HOME_TUNNEL_IP}/32" in vps_txt and "ListenPort = ${WG_PORT}" in vps_txt
+assert "PersistentKeepalive = 25" in home_txt and "AllowedIPs = ${VPS_TUNNEL_IP}/32" in home_txt
+assert "Address = ${HOME_TUNNEL_IP}/24" in home_txt and "Endpoint = ${VPS_IP}:51820" in home_txt
+assert "wg genkey" in home_txt and "wg genkey" in vps_txt
+for sh in (vps_sh, home_sh):
+    res = subprocess.run(["bash", "-n", str(sh)], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+print("vps relay kit: ok")
+
 print("SERVERS TEST: ALL PASS")

@@ -32,7 +32,9 @@ two matches to the same instance.
    the IP reservation (for Ethernet MAC `e8:cf:83:25:00:4e` -> `192.168.1.31`)
    are set only in the My Spectrum app / spectrum.net under the Spectrum
    account holder's login: Services -> Router -> Advanced Settings -> Port
-   Forwarding & IP Reservations.
+   Forwarding & IP Reservations. If the router cannot be changed, a small VPS
+   can relay UDP 27015/27020 over WireGuard instead with no router access:
+   see `deploy/RELAY.md`.
 5. Copy `systemd/cs2-server.service` to `~/.config/systemd/user/`, run
    `systemctl --user daemon-reload && systemctl --user enable --now cs2-server.service`.
 6. Register it:

@@ -172,6 +172,10 @@ The official server is installed by SteamCMD and runs as a systemd user service.
    ```
    For a separate app host, replace the loopback-only rule with one that allows
    TCP 27015 only from that host's IP; never open TCP 27015 to the internet.
+   If the home router cannot be configured (for example a Spectrum SAX1V1S
+   that only the account holder can manage), use the VPS UDP relay in
+   `deploy/RELAY.md`: the public `addr` becomes `<VPS_IP>:27015`, RCON stays
+   on `127.0.0.1:27015`, and no router ports are needed.
 6. Register the server in Queued and open matchmaking:
    ```
    python3 owner/add_server.py --region NA --addr <public-ip>:27015 --rcon-addr 127.0.0.1:27015 --label "Official NA" --max-matches 1
