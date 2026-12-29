@@ -174,9 +174,11 @@
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = null;
     const state = m && m.state;
-    const waitingServer = state === 'active' && !m.server_addr;
-    if (state !== 'veto' && !waitingServer) return;
-    const delay = waitingServer ? 3000 : 4000;
+    let delay = 0;
+    if (state === 'accepting') delay = 2000;           // advance to veto as soon as all 10 accept
+    else if (state === 'veto' || state === 'knife') delay = 4000;
+    else if (state === 'active') delay = m.server_addr ? 5000 : 3000; // provisioning, then result/cancel updates
+    if (!delay) return;
     if (document.visibilityState === 'visible') {
       pollTimer = setTimeout(load, delay);
     } else {
@@ -200,6 +202,13 @@
       const m = d.match, players = d.players || [], v = d.veto || {};
       document.title = 'Match ' + m.id.slice(0, 8) + ' · Queued';
       const mine = players.find(function (p) { return p.steamid64 === d.you; });
+      // Polling re-renders the room; keep any half-filled self-report stats.
+      const oldReport = document.getElementById('report-form');
+      let reportDraft = null;
+      if (oldReport) {
+        reportDraft = {};
+        oldReport.querySelectorAll('[name]').forEach(function (el) { reportDraft[el.name] = el.value; });
+      }
       root.innerHTML =
         '<div class="section-head"><div><div class="eyebrow">' + Q.esc(m.region) + ' · ' + Q.esc(m.mode) +
           ' · ' + Q.esc(m.map || 'Map TBD') + '</div>' +
@@ -255,6 +264,12 @@
             '</div><button class="btn btn-primary" type="submit">Confirm my stats</button></form></div>'
           : '');
 
+      if (reportDraft) {
+        const rf = document.getElementById('report-form');
+        if (rf) rf.querySelectorAll('[name]').forEach(function (el) {
+          if (Object.prototype.hasOwnProperty.call(reportDraft, el.name)) el.value = reportDraft[el.name];
+        });
+      }
       if (Q.syncVolumeControls) Q.syncVolumeControls();
       if (Q.applyVoiceSpeaking) Q.applyVoiceSpeaking();
       document.querySelectorAll('[data-voice-mute]').forEach(function (b) {

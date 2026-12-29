@@ -12,6 +12,7 @@ duplicated from the template and deleted by the app after every match.
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
@@ -113,10 +114,16 @@ def upsert_pools(conn, template_id: str) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", action="store_true", help="show account balance and registered DatHost pools")
+    ap.add_argument("--no-restart", action="store_true", help="do not restart queued.service after updating pools")
     args = ap.parse_args()
     import dathost
     if not dathost.configured():
         print("DatHost credentials are not configured. Run: python3 owner/set_dathost.py", file=sys.stderr)
+        sys.exit(1)
+    missing = [k for k in ("SERVER_API_KEY", "PUBLIC_BASE") if not (CFG.get(k) or "").strip()]
+    if missing:
+        print("Cannot enable DatHost pools; missing config: " + ", ".join(missing), file=sys.stderr)
+        print("Set these in owner/queued.env before running this helper.", file=sys.stderr)
         sys.exit(1)
     try:
         acct = dathost.account_info()
@@ -146,6 +153,16 @@ def main() -> None:
     print("Pool rows:")
     for p in pools:
         print("  {region}: {id} -> {location} (template {template_id}, max {max_matches} concurrent)".format(**p))
+    if not args.no_restart:
+        unit = Path.home() / ".config" / "systemd" / "user" / "queued.service"
+        if unit.exists():
+            res = subprocess.run(["systemctl", "--user", "restart", "queued.service"], capture_output=True, text=True)
+            if res.returncode == 0:
+                print("Restarted queued.service.")
+            else:
+                print("Warning: could not restart queued.service:", (res.stderr or res.stdout).strip()[:200])
+        else:
+            print("queued.service unit not installed; restart it manually so it loads the credentials.")
     print("Next: open matchmaking with  python3 owner/set_server.py --open")
     print("Per-match servers are duplicated on demand and deleted automatically after each match.")
 

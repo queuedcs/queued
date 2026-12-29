@@ -298,4 +298,128 @@ with db.connect() as conn:
     _dh._ended_seen.clear()
     print("M9 DatHost end grace: ok")
 
-print("AUDIT FIXES TEST: LOW + MEDIUM PASS")
+with db.connect() as conn:
+    # ---------------- HIGH ----------------
+    # H1: DatHost credentials are applied without relying on a manual restart, and gating requires configured creds.
+    set_dh = text("owner/set_dathost.py")
+    setup_dh = text("owner/dathost_setup.py")
+    assert "def restart_queued" in set_dh and "DEFAULT_SECRETS.resolve()" in set_dh and "--no-restart" in set_dh
+    assert "Cannot enable DatHost pools" in setup_dh and "SERVER_API_KEY" in setup_dh and "PUBLIC_BASE" in setup_dh
+    assert "import dathost\n        return dathost.configured()" in text("app.py")
+    saved_dh = (config.CFG.get("DATHOST_EMAIL"), config.CFG.get("DATHOST_PASSWORD"))
+    try:
+        config.CFG["DATHOST_EMAIL"] = ""
+        config.CFG["DATHOST_PASSWORD"] = ""
+        conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                     "VALUES ('srv-dh-gate','DH ASIA','ASIA','dathost','tmpl','','','','online',5,?,?)", (now, now))
+        conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('matchmaking_open','1')")
+        conn.commit()
+        assert app.region_server_ready(conn, "ASIA") is False
+        assert app.public_config(conn, False)["matchmakingOpen"] is False
+        config.CFG["DATHOST_EMAIL"], config.CFG["DATHOST_PASSWORD"] = "owner@example.test", "pw"
+        assert app.region_server_ready(conn, "ASIA") is True
+        assert app.public_config(conn, False)["matchmakingOpen"] is True
+    finally:
+        config.CFG["DATHOST_EMAIL"], config.CFG["DATHOST_PASSWORD"] = saved_dh
+        conn.execute("DELETE FROM servers WHERE id='srv-dh-gate'")
+        conn.commit()
+    print("H1 DatHost onboarding/gating: ok")
+
+    # H2: match room polls accepting/veto/active (and keeps polling active matches after ready).
+    mjs = text("static/js/match.js")
+    assert "if (state === 'accepting') delay = 2000;" in mjs
+    assert "else if (state === 'active') delay = m.server_addr ? 5000 : 3000;" in mjs
+    assert "state === 'veto' || state === 'knife'" in mjs
+    print("H2 match room polling: ok")
+
+    # H3: finishing a match releases its lobby; /api/lobby never returns stale found lobbies.
+    G = "76561198000030020"
+    conn.execute("INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region,elo,peak_elo) "
+                 "VALUES (?,?,?,?,?,?, 'NA',1000,1000)", (G, 60, "AUDG60", "Finisher", now, now))
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,match_id,host_ready,created_at,updated_at) "
+                 "VALUES ('L-fin','LFIN','NA','solo',?,'found','m-fin',1,?,?)", (G, now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at) VALUES ('m-fin','NA','solo','Mirage','active',?)", (now,))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,accepted,confirmed) "
+                 "VALUES ('m-fin',?,'T1','',1000,1000,1,0)", (G,))
+    conn.commit()
+    h, cap = new_handler()
+    msg, status = h.apply_server_result(conn, "m-fin", {
+        "matchId": "m-fin", "event": "match_end", "teams": {"T1": 13, "T2": 9},
+        "players": [{"steamid64": G, "team": "T1", "kills": 20, "deaths": 10, "assists": 4,
+                     "adr": 90.0, "hs_pct": 50.0, "kast": 72.0, "rating": 1.2}],
+    })
+    assert status == 200, (msg, status)
+    mfin = conn.execute("SELECT state FROM matches WHERE id='m-fin'").fetchone()
+    lfin = conn.execute("SELECT state, match_id, host_ready FROM lobbies WHERE id='L-fin'").fetchone()
+    print("H3 finish release:", dict(mfin), dict(lfin))
+    assert mfin["state"] == "finished" and lfin["state"] == "waiting" and lfin["match_id"] is None and lfin["host_ready"] == 0
+    # A stale found lobby from an already-finished match must not be returned by /api/lobby.
+    H = "76561198000030021"
+    conn.execute("INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) "
+                 "VALUES (?,?,?,?,?,?, 'NA')", (H, 61, "AUDH61", "StaleHost", now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at,ended_at) VALUES ('m-old','NA','solo','Mirage','finished',?,?)", (now, now))
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,match_id,created_at,updated_at) VALUES ('L-old','LOLD','NA','solo',?,'found','m-old',?,?)", (H, now, now))
+    conn.commit()
+    orig_cu = app.Handler.current_user
+    try:
+        app.Handler.current_user = lambda self, c: (H, "tok")
+        hs, caps = new_handler()
+        hs.headers = {}
+        hs.client_address = ("127.0.0.1", 12345)
+        hs.api_get("/api/lobby", {})
+        assert caps["status"] == 200 and caps["obj"]["lobby"] is None, caps
+    finally:
+        app.Handler.current_user = orig_cu
+    lobby_js = text("static/js/lobby.js")
+    assert "const inMatch = l.state === 'found' && !!l.match_id;" in lobby_js
+    assert "inMatch && l.matchState === 'accepting'" in lobby_js
+    assert "$('leave-btn').disabled = inMatch;" in lobby_js
+    print("H3 finished-match lobby release + stale filter: ok")
+
+    # H4: no new lobby / ready / leave while in a live match; matchmaker skips live-match hosts.
+    V = [f"7656119800006{i:04d}" for i in range(10)]
+    for i, sid in enumerate(V):
+        conn.execute("INSERT INTO users (steamid64,qid,invite_code,invited_by,display_name,created_at,last_seen_at,region) "
+                     "VALUES (?,?,?,?,?,?,?, 'NA')", (sid, 200 + i, f"AUDV{i:02d}", "creator", f"V{i}", now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at) VALUES ('m-v0','NA','solo','Mirage','active',?)", (now,))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,accepted,confirmed) VALUES ('m-v0',?,'T1','',1000,1000,1,0)", (V[0],))
+    conn.commit()
+    h, cap = new_handler()
+    h.lobby_create(conn, V[0], {"region": "NA", "mode": "solo"})
+    print("H4 lobby_create while live:", cap)
+    assert cap["status"] == 409 and cap["obj"].get("inMatch") is True
+    # ready/start on a waiting lobby while in another live match is refused.
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at) VALUES ('m-v1','NA','solo','Mirage','active',?)", (now,))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,accepted,confirmed) VALUES ('m-v1',?,'T1','',1000,1000,1,0)", (V[1],))
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,created_at,updated_at) VALUES ('L-v1','LV1','NA','solo',?,'waiting',?,?)", (V[1], now, now))
+    conn.commit()
+    cap.clear()
+    h.lobby_action(conn, V[1], "L-v1", {"action": "ready", "ready": True})
+    print("H4 ready while live:", cap)
+    assert cap["status"] == 409 and cap["obj"].get("inMatch") is True
+    # leave on a found lobby tied to a live match is refused; match/lobby stay intact.
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at) VALUES ('m-v2','NA','solo','Mirage','active',?)", (now,))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,accepted,confirmed) VALUES ('m-v2',?,'T1','',1000,1000,1,0)", (V[2],))
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,match_id,created_at,updated_at) VALUES ('L-v2','LV2','NA','solo',?,'found','m-v2',?,?)", (V[2], now, now))
+    conn.commit()
+    cap.clear()
+    h.lobby_action(conn, V[2], "L-v2", {"action": "leave"})
+    print("H4 leave live found lobby:", cap)
+    assert cap["status"] == 409 and cap["obj"].get("inMatch") is True
+    assert conn.execute("SELECT state FROM lobbies WHERE id='L-v2'").fetchone()["state"] == "found"
+    assert conn.execute("SELECT state FROM matches WHERE id='m-v2'").fetchone()["state"] == "active"
+    # matchmaker excludes finding lobbies whose host is already in a live match.
+    conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                 "VALUES ('srv-h4','H4','NA','manual','','5.5.5.5:27015','','steam://connect/5.5.5.5:27015','online',5,?,?)", (now, now))
+    for i, sid in enumerate(V):
+        conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,created_at,updated_at,search_started_at) "
+                     "VALUES (?,?, 'NA','solo',?,'finding',?,?,?)", (f"Lv{i}", f"LVC{i}", sid, now, now, now))
+    conn.commit()
+    assert matchmaker.form_matches(conn) == []
+    conn.execute("UPDATE matches SET state='finished', ended_at=? WHERE id IN ('m-v0','m-v1','m-v2')", (now,))
+    conn.commit()
+    made_h4 = matchmaker.form_matches(conn)
+    assert len(made_h4) == 1, made_h4
+    print("H4 no second match while live + matchmaker filter: ok")
+
+print("AUDIT FIXES TEST: LOW + MEDIUM + HIGH PASS")

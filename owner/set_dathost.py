@@ -16,6 +16,7 @@ import getpass
 import json
 import os
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -40,11 +41,26 @@ def save_credentials(path: Path, email: str, password: str) -> None:
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
 
 
+def restart_queued() -> bool:
+    """Restart the app so its in-memory config picks up the new DatHost credentials."""
+    unit = Path.home() / ".config" / "systemd" / "user" / "queued.service"
+    if not unit.exists():
+        print("queued.service is not installed as a user unit; restart it manually so it loads the new credentials.")
+        return False
+    res = subprocess.run(["systemctl", "--user", "restart", "queued.service"], capture_output=True, text=True)
+    if res.returncode != 0:
+        print("Could not restart queued.service:", (res.stderr or res.stdout).strip()[:200])
+        return False
+    print("Restarted queued.service with the new DatHost credentials.")
+    return True
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--email", default="", help="DatHost account email (prompted if omitted)")
     ap.add_argument("--secrets", default=str(DEFAULT_SECRETS), help="path to secrets.json")
     ap.add_argument("--no-verify", action="store_true", help="save without calling the DatHost API")
+    ap.add_argument("--no-restart", action="store_true", help="do not restart queued.service after saving")
     args = ap.parse_args()
 
     email = args.email.strip()
@@ -81,6 +97,9 @@ def main() -> None:
     save_credentials(path, email, password)
     print("Saved DatHost credentials to", path, "(chmod 600).")
     print("Saved keys: DATHOST_EMAIL, DATHOST_PASSWORD")
+    # Only touch the live service for the real default secrets file (never in tests).
+    if path.resolve() == DEFAULT_SECRETS.resolve() and not args.no_restart:
+        restart_queued()
 
 
 if __name__ == "__main__":

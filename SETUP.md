@@ -92,7 +92,10 @@ match, cancel or failure. The template stays stopped (no cost).
 4. Create the stopped, protected template and the NA/EU/ASIA pool rows:
    `ssh -t agentbox "python3 ~/queued/owner/dathost_setup.py"`
    This prints the account balance, creates/reuses `Queued Template`, syncs its files
-   and registers `dathost-na`, `dathost-eu`, `dathost-asia` in `servers`.
+   and registers `dathost-na`, `dathost-eu`, `dathost-asia` in `servers`. Both
+   helpers restart `queued.service` (`--no-restart` to skip) so the running app loads
+   the new credentials; setup also refuses to enable pools if `SERVER_API_KEY` or
+   `PUBLIC_BASE` is missing.
 5. Open matchmaking: `python3 owner/set_server.py --open`.
 
 When a map veto finishes, the app queues the match, the worker duplicates the template

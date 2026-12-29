@@ -209,7 +209,10 @@ def form_matches(conn) -> list[str]:
             conn.commit()
         return made
     regions = [r["region"] for r in conn.execute(
-        "SELECT DISTINCT region FROM lobbies WHERE state='finding' AND guest IS NULL AND mode='solo'"
+        """SELECT DISTINCT region FROM lobbies WHERE state='finding' AND guest IS NULL AND mode='solo'
+           AND NOT EXISTS (SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id
+                           WHERE mp.steamid64=lobbies.host
+                             AND m.state IN ('accepting','scheduled','veto','knife','active'))"""
     )]
     for region in regions:
         while True:
@@ -220,6 +223,9 @@ def form_matches(conn) -> list[str]:
             rows = conn.execute(
                 """SELECT * FROM lobbies
                    WHERE state='finding' AND guest IS NULL AND mode='solo' AND region=?
+                     AND NOT EXISTS (SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id
+                                     WHERE mp.steamid64=lobbies.host
+                                       AND m.state IN ('accepting','scheduled','veto','knife','active'))
                    ORDER BY COALESCE(search_started_at, created_at) ASC, created_at ASC LIMIT 10""",
                 (region,),
             ).fetchall()

@@ -412,20 +412,32 @@
 
     const ready = isHost ? l.host_ready : l.guest_ready;
     const guestInLobby = !!l.guest;
-    $('ready-btn').textContent = l.state === 'finding' ? 'Queued up'
-      : (guestInLobby ? 'Duo queue paused' : (ready ? 'Not ready' : 'Ready up'));
-    $('ready-btn').disabled = l.state === 'finding' || (!isHost && !l.guest) || guestInLobby;
-    $('invite-btn').disabled = !isHost || !!l.guest || !!l.pendingInvite || ['waiting', 'ready'].indexOf(l.state) < 0;
+    const inMatch = l.state === 'found' && !!l.match_id;
+    $('ready-btn').textContent = inMatch ? 'In match' : (l.state === 'finding' ? 'Queued up'
+      : (guestInLobby ? 'Duo queue paused' : (ready ? 'Not ready' : 'Ready up')));
+    $('ready-btn').disabled = inMatch || l.state === 'finding' || (!isHost && !l.guest) || guestInLobby;
+    $('invite-btn').disabled = inMatch || !isHost || !!l.guest || !!l.pendingInvite || ['waiting', 'ready'].indexOf(l.state) < 0;
+    $('leave-btn').disabled = inMatch;
     if (l.state === 'finding' && l.search_started_at) {
       $('search-timer').textContent = Math.max(0, Math.floor(Date.now() / 1000) - l.search_started_at) + 's searching';
     } else {
       $('search-timer').textContent = 'Not searching';
     }
-    if (l.state === 'found' && l.match_id) {
+    const overlay = document.getElementById('accept-overlay');
+    if (inMatch && l.matchState === 'accepting') {
       notice('Match found. Accept within 30 seconds.');
       showAccept(l);
-    } else if (document.getElementById('accept-overlay')) {
-      document.getElementById('accept-overlay').remove();
+    } else if (inMatch) {
+      // Already formed and past the accept step: never show a stale Accept overlay.
+      $('notice').innerHTML = '<div class="notice">Your match is in progress. <a href="/match/' +
+        encodeURIComponent(l.match_id) + '">Open match room</a></div>';
+      if (overlay) overlay.remove();
+      state.acceptFor = null;
+      if (state.acceptTimer) { clearInterval(state.acceptTimer); state.acceptTimer = null; }
+      stopAlert();
+    } else {
+      notice('');
+      if (overlay) overlay.remove();
       state.acceptFor = null;
       if (state.acceptTimer) { clearInterval(state.acceptTimer); state.acceptTimer = null; }
       stopAlert();

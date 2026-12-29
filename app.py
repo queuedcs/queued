@@ -770,7 +770,8 @@ def region_server_ready(conn, region: str) -> bool:
         "SELECT 1 FROM servers WHERE region=? AND status='online' AND provider='dathost' AND provider_ref != '' LIMIT 1",
         (region,),
     ).fetchone():
-        return True
+        import dathost
+        return dathost.configured()
     # Manual/Linux server rows still need the owner-configured public server_addr.
     return bool(get_settings(conn).get("server_addr"))
 
@@ -925,6 +926,19 @@ def safe_local_path(raw: str, default: str = "/") -> str:
     if pn.query:
         clean += "?" + pn.query
     return clean
+
+
+LIVE_MATCH_STATES = ("accepting", "scheduled", "veto", "knife", "active")
+
+
+def live_match_for(conn, sid: str):
+    """The live match currently involving this player, if any."""
+    return conn.execute(
+        """SELECT m.id, m.state FROM matches m JOIN match_players mp ON mp.match_id=m.id
+           WHERE mp.steamid64=? AND m.state IN ('accepting','scheduled','veto','knife','active')
+           ORDER BY m.created_at DESC LIMIT 1""",
+        (sid,),
+    ).fetchone()
 
 
 def presence_of(conn, sid: str) -> dict:
@@ -1399,9 +1413,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
                 row = conn.execute(
-                    """SELECT * FROM lobbies
-                       WHERE (host=? OR guest=?) AND state IN ('waiting','ready','finding','found')
-                       ORDER BY updated_at DESC LIMIT 1""",
+                    """SELECT l.* FROM lobbies l LEFT JOIN matches m ON m.id=l.match_id
+                       WHERE (l.host=? OR l.guest=?) AND (
+                         l.state IN ('waiting','ready','finding')
+                         OR (l.state='found' AND m.state IN ('accepting','scheduled','veto','knife','active'))
+                       )
+                       ORDER BY l.updated_at DESC LIMIT 1""",
                     (sid, sid),
                 ).fetchone()
                 d = None
@@ -1411,6 +1428,10 @@ class Handler(BaseHTTPRequestHandler):
                     d["hostAgent"] = agent_of(conn, d["host"])
                     d["guestAgent"] = agent_of(conn, d["guest"]) if d["guest"] else None
                     d["mapPrefs"] = json.loads(d.get("map_prefs") or "[]")
+                    d["matchState"] = ""
+                    if d.get("state") == "found" and d.get("match_id"):
+                        mr = conn.execute("SELECT state FROM matches WHERE id=?", (d["match_id"],)).fetchone()
+                        d["matchState"] = mr["state"] if mr else ""
                     pend = conn.execute(
                         "SELECT to_sid FROM lobby_invites WHERE lobby_id=? AND status='pending' "
                         "ORDER BY created_at DESC LIMIT 1",
@@ -2480,6 +2501,20 @@ class Handler(BaseHTTPRequestHandler):
                 "duoDisabled": True,
             }, 403)
             return
+        live = live_match_for(conn, sid)
+        if live:
+            self.send_json({
+                "error": "You are already in a live match",
+                "inMatch": True, "matchId": live["id"],
+            }, 409)
+            return
+        # Stale formed lobbies from finished/cancelled matches are discarded; live matches are kept.
+        conn.execute(
+            """DELETE FROM lobbies WHERE (host=? OR guest=?) AND state='found'
+               AND (match_id IS NULL OR match_id='' OR match_id IN (
+                    SELECT id FROM matches WHERE state NOT IN ('accepting','scheduled','veto','knife','active')))""",
+            (sid, sid),
+        )
         conn.execute(
             "DELETE FROM lobbies WHERE (host=? OR guest=?) AND state IN ('waiting','finding','ready')",
             (sid, sid),
@@ -2613,6 +2648,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "not in this lobby"}, 403)
             return
         if action in ("ready", "start"):
+            if lob["state"] == "found":
+                self.send_json({
+                    "error": "This lobby is already in a live match", "inMatch": True,
+                    "matchId": lob["match_id"] or "",
+                }, 409)
+                return
+            if lob["state"] not in ("waiting", "ready", "finding"):
+                self.send_json({"error": "this lobby is closed"}, 409)
+                return
+            live = live_match_for(conn, sid)
+            if live:
+                self.send_json({
+                    "error": "You are already in a live match", "inMatch": True, "matchId": live["id"],
+                }, 409)
+                return
             if lob["guest"]:
                 self.send_json({
                     "error": "Duo queue is temporarily disabled. Solo 5v5 only.",
@@ -2654,6 +2704,13 @@ class Handler(BaseHTTPRequestHandler):
                     (st, st, lob["id"]),
                 )
         elif action == "leave":
+            if lob["state"] == "found":
+                live = live_match_for(conn, sid)
+                if live and live["id"] == lob["match_id"]:
+                    self.send_json({
+                        "error": "Your match is already in progress", "inMatch": True, "matchId": live["id"],
+                    }, 409)
+                    return
             if is_host:
                 conn.execute("UPDATE lobbies SET state='cancelled', updated_at=? WHERE id=?", (st, lob["id"]))
             else:
@@ -2689,6 +2746,13 @@ class Handler(BaseHTTPRequestHandler):
             if not is_host:
                 self.send_json({"error": "only the host can cancel"}, 403)
                 return
+            if lob["state"] == "found":
+                live = live_match_for(conn, sid)
+                if live and live["id"] == lob["match_id"]:
+                    self.send_json({
+                        "error": "Your match is already in progress", "inMatch": True, "matchId": live["id"],
+                    }, 409)
+                    return
             conn.execute(
                 "UPDATE lobbies SET state='cancelled', updated_at=? WHERE id=?", (st, lob["id"])
             )
@@ -3613,6 +3677,9 @@ class Handler(BaseHTTPRequestHandler):
         )
         if claimed.rowcount == 0:
             return
+        # The match is over: release formed lobbies so players can queue again cleanly.
+        import matchmaker
+        matchmaker.release_lobbies(conn, mid)
         if match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:
             a, b = match["pair_key"].split(":", 1)
             pr = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (a, b)).fetchone()
