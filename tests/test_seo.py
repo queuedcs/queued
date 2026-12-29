@@ -91,6 +91,9 @@ for needle in (
     "top-stat.has-player .v", "grid-column: 1 / -1",
 ):
     assert needle in home_css, "app.css missing top-rank champion card style " + needle
+wm_block = home_css[home_css.index('#live-counts .stat.top-stat::after'):]
+wm_block = wm_block[:wm_block.index('}')]
+assert 'color: var(--gold);' in wm_block and '-webkit-text-stroke' not in wm_block, "top-rank #1 watermark should be filled gold in every theme"
 print("home 3 stat cards + exclusive top-rank champion card: ok")
 
 # Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,

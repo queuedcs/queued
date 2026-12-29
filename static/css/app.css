@@ -203,7 +203,7 @@ p { margin: 0 0 14px; color: var(--text-2); }
 #live-counts .stat.top-stat::after {
   content: "#1"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   font-family: var(--font-display); font-weight: 700; font-size: clamp(72px, 7vw, 104px); line-height: 1;
-  letter-spacing: .02em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--gold) 32%, transparent);
+  letter-spacing: .02em; color: var(--gold);
   pointer-events: none; user-select: none;
 }
 @keyframes topRankSheen { 0%, 58% { transform: translateX(-170%) skewX(-20deg); } 100% { transform: translateX(430%) skewX(-20deg); } }
