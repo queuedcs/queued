@@ -3,7 +3,7 @@
 
 Examples:
   python3 owner/add_server.py --region NA --addr 1.2.3.4:27015 --label "Dallas 1"
-  python3 owner/add_server.py --region ASIA --addr 5.6.7.8:27015 --provider dathost --provider-ref <game_server_id>
+  python3 owner/add_server.py --region NA --provider dathost --provider-ref <template_id> --label "DatHost NA"
   python3 owner/add_server.py --list
   python3 owner/add_server.py --remove <id>
 """
@@ -42,10 +42,18 @@ def main():
             conn.commit()
             print("removed", args.remove)
             return
-        if not args.region or not args.addr:
-            print("--region and --addr are required")
+        if not args.region:
+            print("--region is required")
             sys.exit(1)
-        if not re.fullmatch(r"[^\s:]+:\d{2,5}", args.addr):
+        addr = (args.addr or "").strip()
+        if args.provider == "dathost":
+            if not args.provider_ref.strip():
+                print("--provider-ref <template_id> is required for DatHost pool rows")
+                sys.exit(1)
+        elif not addr:
+            print("--addr is required for manual servers")
+            sys.exit(1)
+        if addr and not re.fullmatch(r"[^\s:]+:\d{2,5}", addr):
             print("addr must look like IP:PORT or host:PORT")
             sys.exit(1)
         rcon_addr = (args.rcon_addr or "").strip()
@@ -53,12 +61,12 @@ def main():
             print("--rcon-addr must look like IP:PORT or host:PORT")
             sys.exit(1)
         sid = secrets.token_hex(6)
-        connect_url = args.connect_url or ("steam://connect/" + args.addr)
+        connect_url = args.connect_url or (("steam://connect/" + addr) if addr else "")
         conn.execute(
             """INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at)
                VALUES (?,?,?,?,?,?,?,?,'online',?,?,?)""",
             (sid, args.label[:60], args.region, args.provider, args.provider_ref[:80],
-             args.addr[:80], rcon_addr[:80], connect_url[:200], max(1, min(20, args.max_matches)), now(), now()),
+             addr[:80], rcon_addr[:80], connect_url[:200], max(1, min(100, args.max_matches)), now(), now()),
         )
         conn.commit()
         print("added", sid, args.region, args.addr)

@@ -211,7 +211,14 @@ app records a `match_start` row in `server_events` with `processed=1`. If the
 server is down or the plugin is not ready, the app records the error and the
 matchmaker loop tries again every 15 seconds while the match stays active.
 
-DatHost servers do not use RCON. They start through the DatHost Match API.
+DatHost pay-as-you-go does not use RCON or the home server. Save credentials with
+`owner/set_dathost.py` (hidden prompt), then run `owner/dathost_setup.py` to create a
+stopped `Queued Template` and NA/EU/ASIA pool rows, and `owner/set_server.py --open`.
+The app duplicates the template per match via the DatHost Match API, receives
+`server_ready_for_players` / `match_ended` webhooks at `/api/server/event`, applies
+the real server stats/ELO, and deletes every duplicate (including cancel/error
+paths). DatHost stats cover K/D/A, ADR, HS% and damage; KAST/rating are shown as `—`
+for those matches. See `SETUP.md` section 4 and `tests/test_dathost.py`.
 
 ### Match reporter plugin (CounterStrikeSharp)
 

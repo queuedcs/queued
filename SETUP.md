@@ -79,20 +79,45 @@ Gmail needs 2-Step Verification and an App Password. Never paste the app passwor
 Without it, tickets are still stored in the app but no email is sent.
 
 ### 4. Game servers
-Recommended: **DatHost** (CS2 Match API). Their site lists €0.33/hour pay-as-you-go (~$0.35) or from
-€7.92/month (~$8.47), with NA, EU and Asia locations. Pay-as-you-go fits short matches.
-1. Owner signs up at dathost.com and creates CS2 servers in the regions you want.
-2. Save `DATHOST_API_KEY` and a `SERVER_API_KEY` with the owner key helper. Never paste them in chat.
-3. Register each server:
-   `python3 owner/add_server.py --region NA --addr IP:PORT --provider dathost --provider-ref <game_server_id>`
-4. When a veto finishes, the site assigns a server and shows the `connect IP:PORT` command.
-   For a DatHost server it also asks the Match API to start the match in the background.
+Recommended: **DatHost pay-as-you-go** (CS2 Match API), with NA, EU and Asia locations.
+Per-match servers are billed only while running and deleted automatically after each
+match, cancel or failure. The template stays stopped (no cost).
 
-The game server can post results to `POST /api/server/event` with
+1. Create a DatHost account with **email + password** (not Google/Steam social login,
+   because the API uses HTTP Basic auth with those credentials). Verify the email.
+2. Add a small amount of credits on DatHost's Add Credits page (for example $5-10).
+   Owner pays on DatHost directly; never paste card details or passwords in chat.
+3. Save the API credentials with the hidden prompt:
+   `ssh -t agentbox "python3 ~/queued/owner/set_dathost.py"`
+4. Create the stopped, protected template and the NA/EU/ASIA pool rows:
+   `ssh -t agentbox "python3 ~/queued/owner/dathost_setup.py"`
+   This prints the account balance, creates/reuses `Queued Template`, syncs its files
+   and registers `dathost-na`, `dathost-eu`, `dathost-asia` in `servers`.
+5. Open matchmaking: `python3 owner/set_server.py --open`.
+
+When a map veto finishes, the app queues the match, the worker duplicates the template
+at the region location (`DATHOST_LOCATION_NA` default `dallas`, `DATHOST_LOCATION_EU`
+`dusseldorf`, `DATHOST_LOCATION_ASIA` `singapore`), configures it, creates the DatHost
+match with the 10 players and an event webhook, waits for `server_ready_for_players`,
+then fills the `connect IP:PORT` shown to players. On `match_ended` it stores the
+server stats, applies ELO and deletes the duplicate. Cancellations, setup failures
+and orphans are deleted too; `autostop` (15 min) is a safety net. The worker also polls
+DatHost every few seconds, so a lost webhook cannot strand a running server.
+
+DatHost's Match API reports kills, deaths, assists, headshot kills, damage and rounds.
+The app computes **ADR** (damage / rounds) and **HS%** (headshot kills / kills) from
+those. DatHost does **not** report KAST or an HLTV-style rating: those cells show `—`
+for DatHost matches and profile averages only use matches that actually reported them.
+No GSLT is required for invite-only direct connect (DatHost's own docs say a GSLT is
+only needed for public server-browser listing); if that ever changes, any qualifying
+Steam account can create a token, not necessarily the owner's.
+
+The old manual/VPS-relay path still works for a self-hosted Linux server:
+`owner/add_server.py --region NA --addr IP:PORT --rcon-addr 127.0.0.1:27015 ...`.
+Manual CS2 plugin results post to `POST /api/server/event` with
 `Authorization: Bearer <SERVER_API_KEY>` and a JSON body:
-`{"matchId":"...","event":"match_end","teams":{"team1":16,"team2":12},"players":[{"steamid64":"...","team":"team1","kills":20,...}]}`.
-Raw events are stored before processing, and the match is finalized from that server data.
-Without DatHost, register any rented or self-hosted server with `owner/add_server.py`.
+`{"matchId":"...","event":"match_end","teams":{"T1":13,"T2":9},"players":[{"steamid64":"...","team":"T1","kills":20,...}]}`.
+Raw events are stored before processing, and the match is finalized from server data.
 
 ### 5. Invite-only launch
 1. Test Steam sign-in and a real match on the configured server.

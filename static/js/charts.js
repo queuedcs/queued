@@ -66,9 +66,9 @@
       ['K/D', Math.min(Number(stats.kd || 0) / 2, 1)],
       ['ADR', Math.min(Number(stats.adr || 0) / 120, 1)],
       ['HS%', Math.min(Number(stats.hs_pct || 0) / 70, 1)],
-      ['KAST', Math.min(Number(stats.kast || 0) / 100, 1)],
-      ['WIN%', Math.min(Number(stats.winrate || 0) / 100, 1)],
     ];
+    if (stats.kastKnown !== false) axes.push(['KAST', Math.min(Number(stats.kast || 0) / 100, 1)]);
+    axes.push(['WIN%', Math.min(Number(stats.winrate || 0) / 100, 1)]);
     const cx = w / 2, cy = h / 2 + 4, r = Math.min(w, h) / 2 - 30;
     c.strokeStyle = line; c.lineWidth = 1;
     for (let ring = 1; ring <= 3; ring++) {
@@ -109,9 +109,11 @@
       ['K/D', function (s) { return Math.min(Number(s.kd || 0) / 2, 1); }],
       ['ADR', function (s) { return Math.min(Number(s.adr || 0) / 120, 1); }],
       ['HS%', function (s) { return Math.min(Number(s.hs_pct || 0) / 70, 1); }],
-      ['KAST', function (s) { return Math.min(Number(s.kast || 0) / 100, 1); }],
-      ['WIN%', function (s) { return Math.min(Number(s.winrate || 0) / 100, 1); }],
     ];
+    if (a && b && a.kastKnown !== false && b.kastKnown !== false) {
+      axes.push(['KAST', function (s) { return Math.min(Number(s.kast || 0) / 100, 1); }]);
+    }
+    axes.push(['WIN%', function (s) { return Math.min(Number(s.winrate || 0) / 100, 1); }]);
     const cx = w / 2, cy = h / 2 + 4, r = Math.min(w, h) / 2 - 40;
     c.strokeStyle = line; c.lineWidth = 1;
     for (let ring = 1; ring <= 3; ring++) {

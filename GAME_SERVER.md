@@ -5,16 +5,33 @@ result reporting to `POST /api/server/event`), see `deploy/LINUX.md`.
 
 ## Where it runs
 - **Never on the gaming PC.** The client can run there, but matches are hosted elsewhere.
-- First choice: the Linux box (OptiPlex). It has 20 cores, 14 GB RAM and plenty of disk. The site uses
-  about 25 MB, so one CS2 server fits comfortably.
-- Grow later: a cheap VPS or DatHost servers in other regions once there is real demand.
+- Official route: **DatHost pay-as-you-go Match API** for NA/EU/ASIA (template stopped
+  between matches; per-match servers duplicated in the region and deleted after each
+  match). Setup is in `SETUP.md` section 4; no router change or GSLT is needed.
+- Fallback / local dev: the Linux box (OptiPlex) with a VPS UDP relay
+  (`deploy/RELAY.md`) when the home router cannot be changed. It has 20 cores, 14 GB
+  RAM and plenty of disk and keeps the plugin/RCON flow for a real self-hosted server.
 
 ## Resource caps
 `systemd/cs2-server.service` limits the game server to 3.5 CPU cores, 6 GB RAM and a lower priority.
 That leaves 16+ cores for the site. Register the server with `--max-matches 1` so the site never assigns
 two matches to the same instance.
 
-## Setup (owner)
+## Setup (DatHost pay-as-you-go, recommended)
+1. Create a DatHost account with email + password (not social login), verify the
+   email and add a small credit balance on DatHost.
+2. `ssh -t agentbox "python3 ~/queued/owner/set_dathost.py"` (hidden password prompt;
+   saves `DATHOST_EMAIL` / `DATHOST_PASSWORD` in `owner/secrets.json`, chmod 600).
+3. `ssh -t agentbox "python3 ~/queued/owner/dathost_setup.py"` (creates/reuses the
+   stopped protected `Queued Template`, registers `dathost-na` / `dathost-eu` /
+   `dathost-asia`, prints credits and locations).
+4. `python3 ~/queued/owner/set_server.py --open`.
+5. Every veto finish: the worker duplicates the template in the region, starts the
+   DatHost match, fills the connect address when ready, applies real stats/ELO on
+   `match_ended`, and deletes the duplicate. Cancels/failures/orphans are deleted too;
+   `autostop` is the backup. KAST/rating show `—` for DatHost matches (not reported).
+
+## Setup (self-hosted Linux box + VPS relay, fallback)
 1. Install SteamCMD and download the CS2 dedicated server (app 730) to `~/cs2`.
 2. Create a Game Server Login Token (GSLT) for App ID 730 at
    https://steamcommunity.com/dev/managegameservers and save it with

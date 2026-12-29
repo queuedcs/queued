@@ -83,7 +83,13 @@ CREATE TABLE IF NOT EXISTS matches (
     server_id TEXT NOT NULL DEFAULT '',
     accept_deadline INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
-    ended_at INTEGER
+    ended_at INTEGER,
+    provider_server_id TEXT NOT NULL DEFAULT '',
+    provider_match_id TEXT NOT NULL DEFAULT '',
+    provision_state TEXT NOT NULL DEFAULT '',
+    provision_error TEXT NOT NULL DEFAULT '',
+    provision_updated_at INTEGER NOT NULL DEFAULT 0,
+    cancel_reason TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS servers (
@@ -183,6 +189,8 @@ CREATE TABLE IF NOT EXISTS match_players (
     hs_pct REAL NOT NULL DEFAULT 0,
     kast REAL NOT NULL DEFAULT 0,
     rating REAL NOT NULL DEFAULT 0,
+    kast_known INTEGER NOT NULL DEFAULT 1,
+    rating_known INTEGER NOT NULL DEFAULT 1,
     confirmed INTEGER NOT NULL DEFAULT 0,
     accepted INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (match_id, steamid64)
@@ -496,9 +504,22 @@ def migrate(conn) -> None:
         conn.execute("ALTER TABLE matches ADD COLUMN server_id TEXT NOT NULL DEFAULT ''")
     if "accept_deadline" not in match_cols:
         conn.execute("ALTER TABLE matches ADD COLUMN accept_deadline INTEGER NOT NULL DEFAULT 0")
+    for col, decl in {
+        "provider_server_id": "TEXT NOT NULL DEFAULT ''",
+        "provider_match_id": "TEXT NOT NULL DEFAULT ''",
+        "provision_state": "TEXT NOT NULL DEFAULT ''",
+        "provision_error": "TEXT NOT NULL DEFAULT ''",
+        "provision_updated_at": "INTEGER NOT NULL DEFAULT 0",
+        "cancel_reason": "TEXT NOT NULL DEFAULT ''",
+    }.items():
+        if col not in match_cols:
+            conn.execute(f"ALTER TABLE matches ADD COLUMN {col} {decl}")
     mp_cols = {r["name"] for r in conn.execute("PRAGMA table_info(match_players)")}
     if "accepted" not in mp_cols:
         conn.execute("ALTER TABLE match_players ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0")
+    for col in ("kast_known", "rating_known"):
+        if col not in mp_cols:
+            conn.execute(f"ALTER TABLE match_players ADD COLUMN {col} INTEGER NOT NULL DEFAULT 1")
     elo_cols = {r["name"] for r in conn.execute("PRAGMA table_info(elo_history)")}
     for col, decl in {"mode": "TEXT NOT NULL DEFAULT 'solo'", "pair_key": "TEXT NOT NULL DEFAULT ''"}.items():
         if col not in elo_cols:
@@ -521,6 +542,8 @@ def migrate(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(to_sid, read_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id) WHERE discord_id IS NOT NULL AND discord_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_pair ON matches(pair_key)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_provider_match ON matches(provider_match_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_matches_provider_server ON matches(provider_server_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_match_veto_match ON match_veto(match_id, id)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_match_veto_unique ON match_veto(match_id, map)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_voice_signals_to ON voice_signals(to_sid, id)")

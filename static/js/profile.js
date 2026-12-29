@@ -80,8 +80,8 @@
           kv('Combined K/D', d.kd) +
           kv('ADR', d.adr) +
           kv('HS %', d.hs_pct) +
-          kv('KAST', d.kast) +
-          kv('Rating', d.rating) +
+          kv('KAST', d.kastKnown ? d.kast + '%' : '—') +
+          kv('Rating', d.ratingKnown ? d.rating : '—') +
         '</div></div>';
     };
     return '<div class="panel" style="margin-top:20px">' +
@@ -263,8 +263,8 @@
               statCard('K/D', st.matches ? st.kd : 'n/a', st.kills + ' / ' + st.deaths) +
               statCard('ADR', st.matches ? st.adr : 'n/a') +
               statCard('HS %', st.matches ? st.hs_pct + '%' : 'n/a') +
-              statCard('KAST', st.matches ? st.kast + '%' : 'n/a') +
-              statCard('Rating', st.matches ? st.rating : 'n/a') +
+              statCard('KAST', st.matches ? (st.kastKnown ? st.kast + '%' : '—') : 'n/a') +
+              statCard('Rating', st.matches ? (st.ratingKnown ? st.rating : '—') : 'n/a') +
               statCard('Streak', st.matches ? (st.streak > 0 ? 'W' + st.streak : st.streak < 0 ? 'L' + Math.abs(st.streak) : '0') : 'n/a') +
             '</div>' +
           '</div>' +
@@ -284,7 +284,7 @@
                   return '<tr><td><span class="' + (m.result === 'W' ? 'win' : m.result === 'L' ? 'loss' : 'draw') + '">' + Q.esc(m.result) + '</span></td>' +
                     '<td>' + Q.esc(m.map || 'n/a') + '</td><td>' + Q.esc(m.mode || 'n/a') + '</td><td>' + Q.esc(m.region || 'n/a') + '</td>' +
                     '<td>' + m.kills + ' / ' + m.deaths + ' / ' + m.assists + '</td><td>' + m.adr + '</td><td>' + m.hs_pct + '%</td>' +
-                    '<td>' + m.rating + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td><td>' + Q.timeAgo(m.ended_at) + '</td></tr>';
+                    '<td>' + (m.rating_known === 0 ? '—' : m.rating) + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td><td>' + Q.timeAgo(m.ended_at) + '</td></tr>';
                 }).join('') + '</tbody></table></div>'
               : '<div class="empty"><strong>No completed matches yet</strong>Zero solo matches recorded on Queued for this player. Match stats appear here after real matches are confirmed.</div>') +
           '</div>' +

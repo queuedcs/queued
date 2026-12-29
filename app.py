@@ -305,11 +305,7 @@ def public_config(conn, private: bool = False) -> dict:
         "mapPool": MAP_POOL,
         "announcement": s.get("announcement", ""),
         "serverAddr": s.get("server_addr", "") if private else "",
-        "matchmakingOpen": (
-            s.get("matchmaking_open", "0") == "1"
-            and bool(s.get("server_addr"))
-            and any_server_online(conn)
-        ),
+        "matchmakingOpen": matchmaking_ready(conn),
         "rewards": rank_rewards(),
         "rewardSlots": 10,
         "counts": {
@@ -461,7 +457,8 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
         return {
             "matches": 0, "wins": 0, "losses": 0, "draws": 0, "winrate": 0,
             "kills": 0, "deaths": 0, "assists": 0, "kd": 0, "adr": 0,
-            "hs_pct": 0, "kast": 0, "rating": 0, "streak": 0,
+            "hs_pct": 0, "kast": 0, "rating": 0, "kastKnown": False, "ratingKnown": False,
+            "kastMatches": 0, "ratingMatches": 0, "streak": 0,
             "bestMap": "", "recent": [],
         }
     wins = sum(1 for m in matches if m["result"] == "W")
@@ -482,6 +479,8 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
         if m["map"]:
             map_counts[m["map"]] = map_counts.get(m["map"], 0) + 1
     best_map = max(map_counts, key=map_counts.get) if map_counts else ""
+    kast_vals = [m["kast"] for m in matches if m.get("kast_known", 1)]
+    rating_vals = [m["rating"] for m in matches if m.get("rating_known", 1)]
     return {
         "matches": n,
         "wins": wins,
@@ -494,8 +493,13 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
         "kd": round(kills / max(deaths, 1), 2),
         "adr": round(sum(m["adr"] for m in matches) / n, 1),
         "hs_pct": round(sum(m["hs_pct"] for m in matches) / n, 1),
-        "kast": round(sum(m["kast"] for m in matches) / n, 1),
-        "rating": round(sum(m["rating"] for m in matches) / n, 2),
+        # KAST / rating are only averaged over matches whose provider reported them.
+        "kast": round(sum(kast_vals) / len(kast_vals), 1) if kast_vals else None,
+        "rating": round(sum(rating_vals) / len(rating_vals), 2) if rating_vals else None,
+        "kastKnown": bool(kast_vals),
+        "ratingKnown": bool(rating_vals),
+        "kastMatches": len(kast_vals),
+        "ratingMatches": len(rating_vals),
         "streak": streak,
         "bestMap": best_map,
         "recent": matches[:25],
@@ -518,7 +522,7 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
     marks = ",".join("?" for _ in ids)
     by_match: dict[str, dict] = {}
     for r in conn.execute(
-        "SELECT match_id, steamid64, team, result, kills, deaths, assists, adr, hs_pct, kast, rating "
+        "SELECT match_id, steamid64, team, result, kills, deaths, assists, adr, hs_pct, kast, rating, kast_known, rating_known "
         "FROM match_players WHERE match_id IN (" + marks + ") AND confirmed=1",
         ids,
     ):
@@ -543,7 +547,7 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
             continue
         d = pairs.setdefault(partner, {
             "matches": 0, "wins": 0, "losses": 0, "kills": 0, "deaths": 0, "assists": 0,
-            "adr": 0.0, "hs": 0.0, "kast": 0.0, "rating": 0.0, "lastPlayed": 0,
+            "adr": 0.0, "hs": 0.0, "kast": 0.0, "rating": 0.0, "kast_n": 0, "rating_n": 0, "lastPlayed": 0,
         })
         d["matches"] += 1
         pair_team = me.get("team") or r["pair_key"]
@@ -558,8 +562,12 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
             d["assists"] += row["assists"] or 0
         d["adr"] += ((me["adr"] or 0) + (them["adr"] or 0)) / 2
         d["hs"] += ((me["hs_pct"] or 0) + (them["hs_pct"] or 0)) / 2
-        d["kast"] += ((me["kast"] or 0) + (them["kast"] or 0)) / 2
-        d["rating"] += ((me["rating"] or 0) + (them["rating"] or 0)) / 2
+        if me.get("kast_known", 1) and them.get("kast_known", 1):
+            d["kast"] += ((me["kast"] or 0) + (them["kast"] or 0)) / 2
+            d["kast_n"] += 1
+        if me.get("rating_known", 1) and them.get("rating_known", 1):
+            d["rating"] += ((me["rating"] or 0) + (them["rating"] or 0)) / 2
+            d["rating_n"] += 1
         d["lastPlayed"] = max(d["lastPlayed"], r["ended_at"] or 0)
     out = []
     for partner, d in pairs.items():
@@ -584,8 +592,10 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
             "kd": round(d["kills"] / max(d["deaths"], 1), 2),
             "adr": round(d["adr"] / n, 1),
             "hs_pct": round(d["hs"] / n, 1),
-            "kast": round(d["kast"] / n, 1),
-            "rating": round(d["rating"] / n, 2),
+            "kast": round(d["kast"] / d["kast_n"], 1) if d["kast_n"] else None,
+            "rating": round(d["rating"] / d["rating_n"], 2) if d["rating_n"] else None,
+            "kastKnown": bool(d["kast_n"]),
+            "ratingKnown": bool(d["rating_n"]),
             "elo": elo,
             "peak_elo": peak,
             "rank": rank,
@@ -672,6 +682,25 @@ def any_server_online(conn) -> bool:
     return bool(conn.execute(
         "SELECT 1 FROM servers WHERE status='online' LIMIT 1"
     ).fetchone())
+
+
+def region_server_ready(conn, region: str) -> bool:
+    """True when matchmaking_open can host this region."""
+    if not region_has_server(conn, region):
+        return False
+    if conn.execute(
+        "SELECT 1 FROM servers WHERE region=? AND status='online' AND provider='dathost' AND provider_ref != '' LIMIT 1",
+        (region,),
+    ).fetchone():
+        return True
+    # Manual/Linux server rows still need the owner-configured public server_addr.
+    return bool(get_settings(conn).get("server_addr"))
+
+
+def matchmaking_ready(conn) -> bool:
+    if get_settings(conn).get("matchmaking_open", "0") != "1":
+        return False
+    return any(region_server_ready(conn, r) for r in PLAY_REGIONS)
 
 
 def has_shared_match(conn, a: str, b: str) -> bool:
@@ -1478,6 +1507,8 @@ class Handler(BaseHTTPRequestHandler):
                 ids = {p["steamid64"] for p in players}
                 match = rowdict(row)
                 match.pop("pair_key", None)
+                match.pop("provider_server_id", None)
+                match.pop("provider_match_id", None)
                 if sid not in ids:
                     match["server_addr"] = ""
                     match["connect_url"] = ""
@@ -2515,8 +2546,7 @@ class Handler(BaseHTTPRequestHandler):
             if (
                 host_ready
                 and cfg_now.get("matchmaking_open") == "1"
-                and cfg_now.get("server_addr")
-                and region_has_server(conn, lob["region"])
+                and region_server_ready(conn, lob["region"])
             ):
                 conn.execute(
                     "UPDATE lobbies SET state='finding', search_started_at=?, updated_at=? WHERE id=?",
@@ -2535,13 +2565,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "only the host can start the search"}, 403)
                 return
             cfg = get_settings(conn)
-            if cfg.get("matchmaking_open", "0") != "1" or not cfg.get("server_addr"):
+            if cfg.get("matchmaking_open", "0") != "1":
                 self.send_json({
                     "error": "Matchmaking opens when an owner-configured game server is live.",
                     "serverReady": False,
                 }, 409)
                 return
-            if not region_has_server(conn, lob["region"]):
+            if not region_server_ready(conn, lob["region"]):
                 self.send_json({
                     "error": "No game server is online for " + str(lob["region"] or "this region") + " yet.",
                     "serverReady": False,
@@ -2838,6 +2868,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.send_json({"error": "bad json"}, 400)
             return
+        import dathost
+        if dathost.is_webhook(data):
+            with connect() as conn:
+                dathost.handle_webhook(conn, data)
+            self.send_json({"ok": True, "result": "received"}, 200)
+            return
         mid = str(data.get("matchId") or data.get("match_id") or "")
         kind = str(data.get("event") or data.get("kind") or "")
         if not mid or not kind:
@@ -2921,9 +2957,18 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     return 0
 
+            def known(k):
+                val = p.get(k, True)
+                if val is None:
+                    return 1
+                if isinstance(val, str):
+                    return 0 if val.strip().lower() in ("0", "false", "no", "") else 1
+                return 1 if val else 0
+
             updates.append((res, num("kills"), num("deaths"), num("assists"),
                             round(num("adr", float), 1), round(min(num("hs_pct", float), 100), 1),
-                            round(min(num("kast", float), 100), 1), round(min(num("rating", float), 99), 2), sid))
+                            round(min(num("kast", float), 100), 1), round(min(num("rating", float), 99), 2),
+                            known("kast_known"), known("rating_known"), sid))
         if not updates:
             return "no valid players", 400
         for team, res in team_results.items():
@@ -2933,9 +2978,10 @@ class Handler(BaseHTTPRequestHandler):
             )
         for u in updates:
             conn.execute(
-                """UPDATE match_players SET result=?, kills=?, deaths=?, assists=?, adr=?, hs_pct=?, kast=?, rating=?, confirmed=1
+                """UPDATE match_players SET result=?, kills=?, deaths=?, assists=?, adr=?, hs_pct=?, kast=?, rating=?,
+                   kast_known=?, rating_known=?, confirmed=1
                    WHERE match_id=? AND steamid64=?""",
-                (*u[:8], mid, u[8]),
+                (*u[:10], mid, u[10]),
             )
         pending = conn.execute(
             "SELECT COUNT(*) FROM match_players WHERE match_id=? AND confirmed=0", (mid,)
@@ -3338,7 +3384,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Veto changed. Refresh and try again."}, 409)
             return
         left = [m for m in v["remaining"] if m != map_name]
-        provision = None
+        provision = ""
         push_mid = ""
         if len(left) <= 1:
             region = match_region(conn, mid, match["region"])
@@ -3350,19 +3396,27 @@ class Handler(BaseHTTPRequestHandler):
                     "serverReady": False,
                 }, 409)
                 return
-            cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
-            conn.execute(
-                "UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=? WHERE id=?",
-                (left[0] if left else "", region, srv["id"], srv["addr"], cu, mid),
-            )
+            chosen_map = left[0] if left else ""
             if srv.get("provider") == "dathost":
+                # The cloud server is created after the veto; the worker fills in
+                # server_addr/connect_url once DatHost reports it ready.
+                conn.execute(
+                    """UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr='', connect_url='',
+                       provision_state='queued', provision_error='', cancel_reason='', provision_updated_at=? WHERE id=?""",
+                    (chosen_map, region, srv["id"], now(), mid),
+                )
                 provision = mid
             else:
+                cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
+                conn.execute(
+                    "UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=?, provision_state='' WHERE id=?",
+                    (chosen_map, region, srv["id"], srv["addr"], cu, mid),
+                )
                 push_mid = mid
         conn.commit()
         if provision:
             import dathost
-            threading.Thread(target=dathost.provision_match, args=(provision,), daemon=True).start()
+            dathost.wake()
         if push_mid:
             import cs2_rcon
             threading.Thread(target=cs2_rcon.push_match_start, args=(push_mid,), daemon=True).start()
@@ -3573,8 +3627,10 @@ def main():
     cleanup_storage()
     threading.Thread(target=refresh_steam_names, daemon=True).start()
     threading.Thread(target=housekeeping, daemon=True).start()
+    import dathost
     import matchmaker
     threading.Thread(target=matchmaker.loop, daemon=True).start()
+    threading.Thread(target=dathost.worker_loop, daemon=True).start()
     sys.stderr.write(f"[queued] listening on {host}:{port} public={BASE}\n")
     try:
         srv.serve_forever()

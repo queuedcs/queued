@@ -22,6 +22,7 @@ simulated queues. Zero means zero and says so.
 - `db.py` - SQLite schema and migrations
 - `steam_auth.py` - Steam OpenID verification and public profile lookup
 - `stripe_gate.py` - signed Stripe webhook handling, memberships, tenure
+- `dathost.py` - DatHost pay-as-you-go CS2 Match API: per-match template duplicates, webhooks, stats/ELO, teardown
 - `badges.py` - achievement and tenure logic
 - `mailer.py` - optional support-ticket email
 - `config.py` - owner env/secrets loading

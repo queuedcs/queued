@@ -24,6 +24,7 @@ jobs:
       - run: python3 tests/test_shared.py
       - run: python3 tests/test_cs2_plugin.py
       - run: python3 tests/test_servers.py
+      - run: python3 tests/test_dathost.py
       - run: python3 tests/test_voice.py
       - run: python3 tests/test_access.py
       - run: python3 tests/test_webapp.py

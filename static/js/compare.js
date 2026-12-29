@@ -16,8 +16,8 @@
       '<div class="stat"><div class="k">K/D</div><div class="v">' + (s.matches ? s.kd : 'n/a') + '</div></div>' +
       '<div class="stat"><div class="k">ADR</div><div class="v">' + (s.matches ? s.adr : 'n/a') + '</div></div>' +
       '<div class="stat"><div class="k">HS %</div><div class="v">' + (s.matches ? s.hs_pct : 'n/a') + '</div></div>' +
-      '<div class="stat"><div class="k">KAST</div><div class="v">' + (s.matches ? s.kast : 'n/a') + '</div></div>' +
-      '<div class="stat"><div class="k">Rating</div><div class="v">' + (s.matches ? s.rating : 'n/a') + '</div></div>' +
+      '<div class="stat"><div class="k">KAST</div><div class="v">' + (s.matches ? (s.kastKnown ? s.kast + '%' : '—') : 'n/a') + '</div></div>' +
+      '<div class="stat"><div class="k">Rating</div><div class="v">' + (s.matches ? (s.ratingKnown ? s.rating : '—') : 'n/a') + '</div></div>' +
       '</div><div style="margin-top:14px"><a class="btn btn-sm btn-ghost" href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">Open full profile →</a></div></div>';
   }
 

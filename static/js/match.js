@@ -114,6 +114,28 @@
       '</div>';
   }
 
+  function provisionPanel(m) {
+    if (m.state !== 'active' || m.server_addr) return '';
+    const labels = {
+      queued: 'Queued for setup',
+      duplicating: 'Creating a fresh server',
+      creating: 'Configuring the match',
+      booting: 'Booting the server and loading the map'
+    };
+    return '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Starting your match server…</h3>' +
+      '<span class="pill pill-muted">' + Q.esc(labels[m.provision_state] || 'Preparing server') + '</span></div>' +
+      '<p class="tiny muted" style="margin:0">This page updates by itself. The connect address appears here as soon as the server is ready for all 10 players.</p></div>';
+  }
+
+  function cancelledPanel(m) {
+    if (m.state !== 'cancelled') return '';
+    const reason = m.cancel_reason || m.provision_error || 'The match was canceled before play began.';
+    return '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Match canceled</h3>' +
+      '<span class="pill pill-muted">No ELO change</span></div>' +
+      '<p class="tiny muted">' + Q.esc(reason) + '</p>' +
+      '<a class="btn btn-sm" href="/lobby">Back to lobby</a></div>';
+  }
+
   function voiceMuteRow(p) {
     const muted = Q.isPeerMuted && Q.isPeerMuted(p.steamid64);
     return '<div class="voice-mute-row' + (muted ? ' muted' : '') + '">' +
@@ -148,12 +170,15 @@
       '</div>';
   }
 
-  function schedule(state) {
+  function schedule(m) {
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = null;
-    if (state !== 'veto') return;
+    const state = m && m.state;
+    const waitingServer = state === 'active' && !m.server_addr;
+    if (state !== 'veto' && !waitingServer) return;
+    const delay = waitingServer ? 3000 : 4000;
     if (document.visibilityState === 'visible') {
-      pollTimer = setTimeout(load, 4000);
+      pollTimer = setTimeout(load, delay);
     } else {
       const once = function () {
         if (document.visibilityState !== 'visible') return;
@@ -187,13 +212,16 @@
             '<p class="tiny muted">Everyone must accept before the veto starts.</p></div>'
           : '') +
         scene(m, v, players) +
+        provisionPanel(m) +
+        cancelledPanel(m) +
         connectPanel(m) +
         voicePanel(m, players, d.you) +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Server</h3>' +
           (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
           '<div class="kv"><span>Region</span><span>' + Q.esc(m.region) + ' · ' + Q.esc(regionName(m.region)) + '</span></div>' +
-          '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr) : 'Not assigned') + '</span></div>' +
+          '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr)
+            : (m.state === 'active' ? 'Starting…' : 'Not assigned')) + '</span></div>' +
           '<div class="kv"><span>Created</span><span>' + Q.timeAgo(m.created_at) + '</span></div>' +
         '</div>' +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Scoreboard</h3><span class="pill pill-muted">' + players.length + ' player(s)</span></div>' +
@@ -207,7 +235,7 @@
                 '<a href="/u/' + encodeURIComponent(p.steamid64) + '">' + Q.esc(p.display_name || p.steamid64) + '</a></span></td>' +
                 '<td class="' + (p.result === 'W' ? 'win' : p.result === 'L' ? 'loss' : 'draw') + '">' + Q.esc(p.result || 'n/a') + '</td>' +
                 '<td>' + p.kills + ' / ' + p.deaths + ' / ' + p.assists + '</td><td>' + p.adr + '</td><td>' + p.hs_pct + '%</td>' +
-                '<td>' + p.kast + '%</td><td>' + p.rating + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td>' +
+                '<td>' + (p.kast_known === 0 ? '—' : p.kast + '%') + '</td><td>' + (p.rating_known === 0 ? '—' : p.rating) + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td>' +
                 '<td>' + (p.confirmed ? 'Yes' : 'Pending') + '</td></tr>';
             }).join('') + '</tbody></table></div>'
           : '<div class="empty"><strong>No players assigned</strong></div>') +
@@ -316,7 +344,7 @@
           load();
         } catch (err) { Q.toast(err.message, true); }
       });
-      schedule(m.state);
+      schedule(m);
     } catch (e) {
       root.innerHTML = '<div class="empty"><strong>Match not found</strong>' + Q.esc(e.message) +
         '<div style="margin-top:14px"><a class="btn btn-sm" href="/lobby">Back to lobby</a></div></div>';
