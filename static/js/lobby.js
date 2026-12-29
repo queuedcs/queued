@@ -430,7 +430,7 @@
       initAudio(); playAlert(); setTimeout(stopAlert, 1200);
     });
     $('open-client-window').addEventListener('click', function () {
-      window.open('/client?app=1', 'queued-client', 'width=1280,height=820');
+      Q.openAppWindow();
     });
     const mute = $('alert-mute');
     if (mute) {

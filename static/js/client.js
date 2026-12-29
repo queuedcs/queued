@@ -2,14 +2,21 @@
   'use strict';
   const Q = window.Q;
 
+  function browserKind() {
+    const ua = navigator.userAgent || '';
+    if (/Edg\//.test(ua)) return 'edge';
+    if (/Firefox\//.test(ua)) return 'firefox';
+    if (/Chrome\//.test(ua) && !/OPR\//.test(ua)) return 'chrome';
+    if (/Safari\//.test(ua)) return 'safari';
+    return 'other';
+  }
+
   async function init() {
     await Q.ready;
-    const inClient = Q.isClient();
-    if (inClient) {
-      document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
-      const st = document.getElementById('client-state');
-      if (st) st.textContent = 'You are running the Queued client.';
-    }
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const appWindow = new URLSearchParams(location.search).get('app') === '1' || standalone ||
+      document.body.classList.contains('app-window');
+    const browser = browserKind();
     const themeButtons = function () {
       const cur = document.documentElement.getAttribute('data-theme');
       document.querySelectorAll('[data-theme-pick]').forEach(function (b) {
@@ -24,25 +31,59 @@
 
     const installBtn = document.getElementById('install-btn');
     const installMsg = document.getElementById('install-msg');
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (standalone) {
-      installBtn.hidden = true;
-      installMsg.textContent = 'Running as an installed app.';
-    }
+    const clientState = document.getElementById('client-state');
+    const browserNote = document.getElementById('browser-note');
+    let installPrompt = null;
+    const setInstallUi = function () {
+      if (appWindow) {
+        document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
+        if (clientState) clientState.textContent = standalone ? 'Running as an installed app.' : 'Running in the app window.';
+        return;
+      }
+      if (browserNote) {
+        browserNote.textContent = browser === 'firefox'
+          ? 'Firefox has no installable web-app prompt — use Open app window or a launcher.'
+          : browser === 'safari'
+            ? 'Safari: Share → Add to Home Screen installs the app.'
+            : browser === 'chrome' || browser === 'edge'
+              ? 'Chrome / Edge: install for a taskbar icon, or use Open app window.'
+              : 'Open app window works in every modern browser. Install as an app in Chrome or Edge.';
+      }
+      if (installBtn) {
+        installBtn.hidden = browser === 'firefox';
+        installBtn.textContent = browser === 'safari' ? 'Add to Home Screen' : 'Install app';
+        installBtn.title = browser === 'chrome' || browser === 'edge'
+          ? 'Install Queued as a standalone app' : 'Install or add Queued to your home screen';
+      }
+      if (clientState) clientState.textContent = 'Open app window launches Queued in its own clean window with no tabs. Your session and settings stay signed in.';
+    };
+    setInstallUi();
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
-      window.__installPrompt = e;
+      installPrompt = e;
+      if (installMsg) installMsg.textContent = '';
     });
-    document.getElementById('open-window').addEventListener('click', function () {
-      window.open('/client?app=1', 'queued-client', 'width=1280,height=820');
+    window.addEventListener('appinstalled', function () {
+      if (installBtn) installBtn.hidden = true;
+      if (installMsg) installMsg.textContent = 'Installed. Open Queued from your taskbar, Start menu or home screen.';
+      if (clientState) clientState.textContent = 'Running as an installed app.';
     });
+    document.getElementById('open-window').addEventListener('click', function () { Q.openAppWindow(); });
     installBtn.addEventListener('click', async function () {
-      if (window.__installPrompt) {
-        window.__installPrompt.prompt();
-        try { await window.__installPrompt.userChoice; } catch (_) {}
-        window.__installPrompt = null;
-      } else {
-        installMsg.textContent = 'Use your browser menu and choose "Install app" or "Add to Home Screen".';
+      if (installPrompt) {
+        installPrompt.prompt();
+        let choice = null;
+        try { choice = await installPrompt.userChoice; } catch (_) {}
+        installPrompt = null;
+        if (installMsg) installMsg.textContent = choice && choice.outcome === 'accepted' ? 'Installed.' : 'Install not accepted.';
+        return;
+      }
+      if (installMsg) {
+        installMsg.textContent = browser === 'safari'
+          ? 'Tap Share, then Add to Home Screen.'
+          : browser === 'chrome' || browser === 'edge'
+            ? 'Use the install icon in the address bar, or the browser menu → Install Queued / Apps → Install this site as an app.'
+            : 'Use your browser menu → Install app or Add to Home Screen.';
       }
     });
 

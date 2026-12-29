@@ -1168,7 +1168,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/server/match":
             self.server_match_info(q)
             return
-        if not self.access_ok() and not (path == "/favicon.svg" or path.startswith(("/assets/", "/css/", "/js/"))):
+        if not self.access_ok() and not (path in ("/favicon.svg", "/manifest.webmanifest", "/sw.js")
+                                         or path.startswith(("/assets/", "/css/", "/js/"))):
             self.send_gate(403, False, self.path)
             return
         if path == "/client-auth":

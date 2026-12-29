@@ -126,6 +126,28 @@
     return Q.session;
   };
 
+  Q.openAppWindow = function () {
+    if (document.body.classList.contains('app-window')) {
+      try { window.focus(); } catch (_) {}
+      return window;
+    }
+    const w = 1280;
+    const h = 860;
+    const left = Math.max(0, Math.round(((window.screen && screen.availWidth) || w) / 2 - w / 2));
+    const top = Math.max(0, Math.round(((window.screen && screen.availHeight) || h) / 2 - h / 2));
+    const features = 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top +
+      ',resizable=yes,scrollbars=yes';
+    let win = null;
+    try { win = window.open('/client?app=1', 'queued-client', features); } catch (_) {}
+    if (win) {
+      try { win.focus(); } catch (_) {}
+      return win;
+    }
+    Q.toast('Popup blocked — opening the app window in this tab', true);
+    location.href = '/client?app=1';
+    return null;
+  };
+
   async function initShell() {
     if (new URLSearchParams(location.search).get('app') === '1') document.body.classList.add('app-window');
     if (!document.querySelector('link[rel="icon"]')) {
@@ -188,7 +210,8 @@
       ? '<span class="pill" title="Queued Plus is active on this account">◆ Upgraded</span>'
       : '<a class="btn btn-sm btn-upgrade" href="/upgrade">Upgrade</a>';
     const inClient = Q.isClient();
-    const navExtra = upgrade;
+    const appBtn = '<button class="icon-btn" id="q-app-btn" title="Open app window" aria-label="Open app window">⤢</button>';
+    const navExtra = appBtn + upgrade;
     const account = user
       ? '<div class="account-menu">' +
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +
@@ -242,6 +265,8 @@
       const cur = document.documentElement.getAttribute('data-theme');
       applyTheme(cur === 'dark' ? 'light' : cur === 'light' ? 'black' : 'dark', true);
     });
+    const appWindowBtn = document.getElementById('q-app-btn');
+    if (appWindowBtn) appWindowBtn.addEventListener('click', function () { Q.openAppWindow(); });
     const nt = document.getElementById('q-nav-toggle');
     const navLinks = document.getElementById('q-nav-links');
     const closeNav = function () { if (navLinks) navLinks.classList.remove('open'); };

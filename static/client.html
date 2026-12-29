@@ -14,22 +14,31 @@
 <div class="page">
   <main class="wrap" style="padding:36px 0 20px">
     <div class="section-head">
-      <div><div class="eyebrow">Desktop experience</div><h1 style="font-size:clamp(36px,6vw,60px)">Queued Client</h1>
-      <p class="tiny muted" style="margin:4px 0 0">Install the web client, check your mic, and pick your look.</p></div>
+      <div><div class="eyebrow">Browser app</div><h1 style="font-size:clamp(36px,6vw,60px)">Queued App</h1>
+      <p class="tiny muted" style="margin:4px 0 0">Open Queued in its own clean window, check your mic, and pick your look. No installer needed.</p></div>
       <a class="btn btn-sm btn-primary" href="/lobby">Open Play</a>
     </div>
 
     <div class="cards-2">
       <div class="card">
-        <div class="num">CLIENT STATUS</div>
-        <h3>Installable web app</h3>
-        <p>The full Queued experience runs in the browser. Install it as an app window from this page.</p>
+        <div class="num">APP WINDOW</div>
+        <h3>Open in its own window</h3>
+        <p>The full Queued experience runs in the browser. Open it in a dedicated app window, or install it as a standalone app in Chrome or Edge.</p>
         <div id="download-area" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <button class="btn download-only" id="install-btn">Install web app</button>
-          <button class="btn download-only" id="open-window">Open client window</button>
+          <button class="btn btn-primary download-only" id="open-window">Open app window</button>
+          <button class="btn download-only" id="install-btn">Install app</button>
           <span class="tiny muted" id="install-msg"></span>
         </div>
-        <div class="tiny muted" style="margin-top:8px" id="client-state">The client window opens Queued in its own app window with no tabs.</div>
+        <div class="tiny muted" style="margin-top:8px" id="client-state">Open app window launches Queued in its own clean window with no tabs. Your session and settings stay signed in.</div>
+        <div class="tiny muted" style="margin-top:6px" id="browser-note"></div>
+        <div class="download-only" style="margin-top:16px">
+          <div class="tiny muted" style="margin-bottom:6px">Optional launcher (opens the site in Chrome/Edge app mode, with Firefox fallback):</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-sm btn-ghost" href="/assets/launchers/Queued-App-Window.bat" download>Windows launcher</a>
+            <a class="btn btn-sm btn-ghost" href="/assets/launchers/Queued-App-Window.command" download>macOS launcher</a>
+            <a class="btn btn-sm btn-ghost" href="/assets/launchers/Queued-App-Window.sh" download>Linux launcher</a>
+          </div>
+        </div>
       </div>
       <div class="card">
         <div class="num">PLUS &amp; PAYMENTS</div>

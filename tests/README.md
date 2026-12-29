@@ -12,6 +12,7 @@ python3 tests/test_wave3.py        # staff naming cleanup, legacy env mapping, e
 python3 tests/test_shared.py       # unguessable streaming share links for large files
 python3 tests/test_cs2_plugin.py   # CS2 plugin roster lookup, RCON match push, server key, match_end payload, duplicate report
 python3 tests/test_voice.py        # headset/output routing, friend-only lobby voice, teammate-only match voice
+python3 tests/test_app_window.py   # browser app window, launchers, PWA manifest, install flow
 ```
 
 The browser-driven checks (voice, veto UI, client UI) need Firefox and geckodriver and are run
