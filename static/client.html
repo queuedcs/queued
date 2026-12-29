@@ -53,11 +53,14 @@
           <button class="btn btn-sm btn-ghost" id="mic-stop">Stop</button>
         </div>
         <div class="field" style="margin-top:12px"><label for="mic-device">Microphone</label>
-          <select id="mic-device"><option value="">Default</option></select></div>
+          <select id="mic-device" data-mic-select><option value="">Default</option></select></div>
+        <div class="field" style="margin-top:12px"><label for="audio-output">Headset / speakers</label>
+          <select id="audio-output" data-output-select><option value="">Default</option></select></div>
+        <div class="tiny muted" id="output-note" style="margin-top:4px">Choose where you hear your teammates. Default uses your system audio output.</div>
         <div class="tiny muted" id="mic-status" style="margin-top:10px">Microphone off.</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center">
           <button class="btn btn-sm" id="mic-record">Record 3s test</button>
-          <audio id="mic-playback" controls style="display:none;max-width:100%"></audio>
+          <audio id="mic-playback" controls data-voice-audio="local" style="display:none;max-width:100%"></audio>
         </div>
         <div class="seg" id="mic-mode" style="margin-top:14px">
           <button data-mode="open">Open mic</button><button data-mode="push">Push to talk</button>
@@ -68,7 +71,7 @@
           <span class="ptt-indicator pill pill-muted">Open mic</span>
         </div>
         <div class="tiny muted" id="ptt-note" style="margin-top:6px"></div>
-        <div class="tiny muted" style="margin-top:10px">Lobby voice connects you with your friend in the lobby. Use open mic or push-to-talk; the same settings apply on the Play page.</div>
+        <div class="tiny muted" style="margin-top:10px">Lobby voice connects you with your friend while you are queued. In a match, voice connects only with your teammates. Use open mic or push-to-talk; the same settings apply on the Play and Match pages.</div>
       </div>
       <div class="card">
         <div class="num">APPEARANCE</div>

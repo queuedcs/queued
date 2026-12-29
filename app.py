@@ -380,6 +380,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         u["micMode"] = u.get("mic_mode") or "open"
         u["pttKey"] = u.get("ptt_key") or "KeyV"
         u["micDevice"] = u.get("mic_device") or ""
+        u["audioOutput"] = u.get("audio_output") or ""
         u["clientMember"] = bool(u.get("client_member"))
     u.pop("invite_code", None)
     u.pop("invited_by", None)
@@ -390,6 +391,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u.pop("mic_mode", None)
     u.pop("ptt_key", None)
     u.pop("mic_device", None)
+    u.pop("audio_output", None)
     u.pop("client_member", None)
     return u
 
@@ -544,8 +546,27 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
 
 
 def voice_peers(conn, steamid64: str) -> set[str]:
-    """Only the other member of your active lobby can exchange voice signals."""
+    """Allowed voice peers: same-team players in a live match, otherwise lobby friend only."""
     peers: set[str] = set()
+    # In a match (after accepting; veto/knife/active) only same-team teammates.
+    in_match = conn.execute(
+        """SELECT 1 FROM match_players me JOIN matches m ON m.id=me.match_id
+           WHERE me.steamid64=? AND m.state IN ('veto','knife','active') LIMIT 1""",
+        (steamid64,),
+    ).fetchone()
+    if in_match:
+        for r in conn.execute(
+            """SELECT DISTINCT mate.steamid64 FROM match_players me
+               JOIN matches m ON m.id=me.match_id
+               JOIN match_players mate ON mate.match_id=me.match_id
+               WHERE me.steamid64=? AND m.state IN ('veto','knife','active')
+                 AND mate.steamid64<>? AND me.team IS NOT NULL AND me.team<>''
+                 AND mate.team=me.team""",
+            (steamid64, steamid64),
+        ):
+            peers.add(r["steamid64"])
+        return peers
+    # While queued / waiting to accept a match, only the friend in your lobby.
     for r in conn.execute(
         """SELECT host, guest FROM lobbies
            WHERE (host=? OR guest=?) AND state IN ('waiting','ready','finding','found')""",
@@ -1307,6 +1328,7 @@ class Handler(BaseHTTPRequestHandler):
                     since = int((q.get("since") or ["0"])[0] or 0)
                 except ValueError:
                     since = 0
+                peers = voice_peers(conn, sid)
                 rows = conn.execute(
                     """SELECT id, from_sid, kind, payload, created_at FROM voice_signals
                        WHERE to_sid=? AND id>? ORDER BY id LIMIT 100""",
@@ -1315,7 +1337,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"signals": [
                     {"id": r["id"], "from": r["from_sid"], "kind": r["kind"],
                      "payload": r["payload"], "createdAt": r["created_at"]}
-                    for r in rows
+                    for r in rows if r["from_sid"] in peers
                 ]})
                 return
             if path == "/api/messages":
@@ -2855,6 +2877,7 @@ class Handler(BaseHTTPRequestHandler):
         mode = str(data.get("micMode", ""))
         key = str(data.get("pttKey", ""))[:40]
         device = str(data.get("micDevice", ""))[:200]
+        output = str(data.get("audioOutput", ""))[:200]
         if mode not in ("open", "push"):
             self.send_json({"error": "micMode must be open or push"}, 400)
             return
@@ -2864,9 +2887,12 @@ class Handler(BaseHTTPRequestHandler):
         if device and not re.fullmatch(r"[A-Za-z0-9_\-]{1,200}", device):
             self.send_json({"error": "bad device"}, 400)
             return
+        if output and not re.fullmatch(r"[A-Za-z0-9_\-]{1,200}", output):
+            self.send_json({"error": "bad output device"}, 400)
+            return
         conn.execute(
-            "UPDATE users SET mic_mode=?, ptt_key=?, mic_device=? WHERE steamid64=?",
-            (mode, key or "KeyV", device, sid),
+            "UPDATE users SET mic_mode=?, ptt_key=?, mic_device=?, audio_output=? WHERE steamid64=?",
+            (mode, key or "KeyV", device, output, sid),
         )
         conn.commit()
         self.send_json({"ok": True})

@@ -113,6 +113,24 @@
       '</div>';
   }
 
+  function voicePanel(m, players, you) {
+    if (!you || ['veto', 'knife', 'active'].indexOf(m.state) < 0) return '';
+    const me = players.find(function (p) { return p.steamid64 === you; });
+    const team = me && me.team;
+    const mates = team ? players.filter(function (p) { return p.team === team && p.steamid64 !== you; }) : [];
+    if (!mates.length) return '';
+    return '<div class="panel" id="team-voice-panel" style="margin-top:20px">' +
+      '<div class="panel-head"><h3>Team voice</h3><span class="pill pill-muted">' + Q.esc(team) + ' teammates only</span></div>' +
+      '<p class="tiny muted">Only your teammates in this match can hear you. Enemies cannot connect. ' + mates.length + ' teammate(s).</p>' +
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+        '<button class="btn btn-sm" id="team-voice-btn">Join team voice</button>' +
+        '<span class="tiny muted" id="voice-status"></span>' +
+      '</div>' +
+      '<div class="field" style="margin-top:10px;max-width:340px"><label for="match-output">Headset / speakers</label>' +
+        '<select id="match-output" data-output-select><option value="">Default</option></select></div>' +
+      '</div>';
+  }
+
   function schedule(state) {
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = null;
@@ -153,6 +171,7 @@
           : '') +
         scene(m, v, players) +
         connectPanel(m) +
+        voicePanel(m, players, d.you) +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Server</h3>' +
           (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
@@ -223,6 +242,34 @@
           Q.copy(steam, 'Steam link copied');
         });
       }
+      const teamVoiceBtn = document.getElementById('team-voice-btn');
+      if (teamVoiceBtn) {
+        const me = players.find(function (p) { return p.steamid64 === d.you; });
+        const mateIds = me && me.team ? players.filter(function (p) {
+          return p.team === me.team && p.steamid64 !== d.you;
+        }).map(function (p) { return p.steamid64; }) : [];
+        const syncVoice = function () {
+          const on = !!(Q.voiceActive && Q.voiceActive());
+          teamVoiceBtn.textContent = on ? 'Leave team voice' : 'Join team voice';
+          const st = document.getElementById('voice-status');
+          if (st && on) st.textContent = 'Voice: active';
+        };
+        teamVoiceBtn.addEventListener('click', async function () {
+          if (Q.voiceActive && Q.voiceActive()) { Q.stopVoice(); syncVoice(); return; }
+          const ok = await Q.startVoice(mateIds);
+          if (ok) {
+            const st = document.getElementById('voice-status');
+            if (st) st.textContent = 'Voice: connecting';
+          }
+          syncVoice();
+        });
+        Q.refreshAudioDevices();
+        const matchOut = document.getElementById('match-output');
+        if (matchOut) matchOut.addEventListener('change', function () { Q.setAudioOutput(matchOut.value); });
+        syncVoice();
+      } else if (Q.voiceActive && Q.voiceActive()) {
+        Q.stopVoice();
+      }
       const form = document.getElementById('report-form');
       if (form) form.addEventListener('submit', async function (e) {
         e.preventDefault();
@@ -243,5 +290,8 @@
         '<div style="margin-top:14px"><a class="btn btn-sm" href="/lobby">Back to lobby</a></div></div>';
     }
   }
+  window.addEventListener('beforeunload', function () {
+    if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
+  });
   load();
 })();

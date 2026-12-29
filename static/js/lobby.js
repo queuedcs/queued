@@ -281,11 +281,11 @@
     if (!b) return;
     if (!l || !l.guest) {
       b.hidden = true;
-      if (Q.voice && Q.voice.pc) Q.stopVoice();
+      if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
       return;
     }
     b.hidden = false;
-    b.textContent = Q.voice && Q.voice.pc ? 'Leave voice' : 'Join voice';
+    b.textContent = Q.voiceActive && Q.voiceActive() ? 'Leave voice' : 'Join voice';
   }
 
   function renderRegion() {
@@ -476,12 +476,17 @@
     });
     $('leave-btn').addEventListener('click', function () { act('leave'); });
     $('voice-btn').addEventListener('click', async function () {
-      if (Q.voice.pc) { Q.stopVoice(); this.textContent = 'Join voice'; return; }
+      if (Q.voiceActive()) { Q.stopVoice(); this.textContent = 'Join voice'; return; }
       if (!state.lobby || !state.lobby.guestAgent) return;
       const ok = await Q.startVoice(state.lobby.guestAgent.steamid64);
       this.textContent = ok ? 'Leave voice' : 'Join voice';
       if (ok) $('voice-status').textContent = 'Voice: connecting';
     });
+    const lobbyOutput = $('lobby-output');
+    if (lobbyOutput) {
+      lobbyOutput.addEventListener('change', function () { Q.setAudioOutput(lobbyOutput.value); });
+      Q.refreshAudioDevices();
+    }
     $('invite-btn').addEventListener('click', async function () {
       if (await ensureLobby()) openFriendPicker();
     });

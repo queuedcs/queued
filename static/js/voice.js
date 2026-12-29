@@ -1,4 +1,4 @@
-/* Microphone capture, talk controls, and 1:1 lobby voice over WebRTC. */
+/* Microphone capture, headset/output routing, talk controls, and friend/team voice over WebRTC. */
 (function () {
   'use strict';
   const Q = window.Q;
@@ -7,6 +7,11 @@
 
   Q.micMode = function () { try { return localStorage.getItem('q-mic-mode') || 'open'; } catch (_) { return 'open'; } };
   Q.pttKey = function () { try { return localStorage.getItem('q-ptt-key') || 'KeyV'; } catch (_) { return 'KeyV'; } };
+  Q.micDevice = function () { try { return localStorage.getItem('q-mic-device') || ''; } catch (_) { return ''; } };
+  Q.audioOutput = function () { try { return localStorage.getItem('q-audio-output') || ''; } catch (_) { return ''; } };
+  Q.supportsAudioOutput = function () {
+    return !!(window.HTMLMediaElement && HTMLMediaElement.prototype && HTMLMediaElement.prototype.setSinkId);
+  };
   Q.keyLabel = function (code) {
     if (!code) return '';
     if (code.indexOf('Key') === 0) return code.slice(3);
@@ -24,12 +29,11 @@
       el.classList.toggle('on', open || Q.ptt.active);
     });
   };
-  Q.micDevice = function () { try { return localStorage.getItem('q-mic-device') || ''; } catch (_) { return ''; } };
   Q.saveVoiceSettings = function () {
     const u = Q.session && Q.session.user;
     if (!u) return;
     Q.post('/api/voice/settings', {
-      micMode: Q.micMode(), pttKey: Q.pttKey(), micDevice: Q.micDevice(),
+      micMode: Q.micMode(), pttKey: Q.pttKey(), micDevice: Q.micDevice(), audioOutput: Q.audioOutput(),
     }).catch(function () {});
   };
   Q.setMicMode = function (mode) {
@@ -48,6 +52,59 @@
     if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
     Q.saveVoiceSettings();
   };
+
+  // Route all active remote voice audio (and local test playback) to the chosen headset/output.
+  Q.applyAudioOutput = function (el) {
+    const list = el ? [el] : Array.prototype.slice.call(document.querySelectorAll('audio[data-voice-audio]'));
+    const id = Q.audioOutput() || '';
+    list.forEach(function (a) {
+      if (!a || typeof a.setSinkId !== 'function') return;
+      try {
+        const p = a.setSinkId(id);
+        if (p && p.catch) p.catch(function () {});
+      } catch (_) {}
+    });
+  };
+  Q.setAudioOutput = function (id) {
+    try { localStorage.setItem('q-audio-output', id || ''); } catch (_) {}
+    Q.saveVoiceSettings();
+    Q.applyAudioOutput();
+  };
+
+  function fillAudioSelect(sel, devices, current, fallback) {
+    if (!sel) return;
+    const opts = ['<option value="">Default</option>'];
+    devices.forEach(function (d, i) {
+      if (!d.deviceId) return;
+      opts.push('<option value="' + Q.esc(d.deviceId) + '">' +
+        Q.esc(d.label || (fallback + ' ' + (i + 1))) + '</option>');
+    });
+    sel.innerHTML = opts.join('');
+    const want = current || '';
+    let found = false;
+    Array.prototype.forEach.call(sel.options, function (o) { if (o.value === want) found = true; });
+    sel.value = found ? want : '';
+  }
+
+  Q.refreshAudioDevices = async function () {
+    let mics = [];
+    let outputs = [];
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        mics = devs.filter(function (d) { return d.kind === 'audioinput' && d.deviceId; });
+        outputs = devs.filter(function (d) { return d.kind === 'audiooutput' && d.deviceId; });
+      } catch (_) {}
+    }
+    document.querySelectorAll('[data-mic-select]').forEach(function (sel) {
+      fillAudioSelect(sel, mics, Q.micDevice(), 'Microphone');
+    });
+    document.querySelectorAll('[data-output-select]').forEach(function (sel) {
+      fillAudioSelect(sel, outputs, Q.audioOutput(), 'Headset / speakers');
+    });
+    return { mics: mics, outputs: outputs, outputSupported: Q.supportsAudioOutput() };
+  };
+
   Q.installPTT = function () {
     if (Q.ptt.installed) return;
     Q.ptt.installed = true;
@@ -94,6 +151,7 @@
     try {
       Q.micStream = await navigator.mediaDevices.getUserMedia(dev ? { audio: { deviceId: { exact: dev } } } : { audio: true });
       Q.applyMicMode();
+      Q.refreshAudioDevices();
       return true;
     } catch (e) {
       if (dev) {
@@ -101,6 +159,7 @@
           localStorage.removeItem('q-mic-device');
           Q.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           Q.applyMicMode();
+          Q.refreshAudioDevices();
           return true;
         } catch (_) {}
       }
@@ -115,9 +174,12 @@
         if (u.micMode) localStorage.setItem('q-mic-mode', u.micMode);
         if (u.pttKey) localStorage.setItem('q-ptt-key', u.pttKey);
         if (typeof u.micDevice === 'string' && u.micDevice) localStorage.setItem('q-mic-device', u.micDevice);
+        if (typeof u.audioOutput === 'string') localStorage.setItem('q-audio-output', u.audioOutput);
       } catch (_) {}
     }
     Q.applyMicMode();
+    Q.applyAudioOutput();
+    Q.refreshAudioDevices();
   });
 
   Q.micPrompt = function (done) {
@@ -139,90 +201,129 @@
   };
 
   Q.askMicDevice = function (done) {
-    const finish = (function () {
-      let settled = false;
-      return function (id) { if (settled) return; settled = true; if (done) done(id); };
-    })();
-    if (Q.micDevice() || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { finish(null); return; }
-    navigator.mediaDevices.enumerateDevices().then(function (devs) {
-      const mics = devs.filter(function (d) { return d.kind === 'audioinput'; });
-      if (mics.length <= 1) { finish(null); return; }
-      const modal = Q.openModal('Choose your microphone',
-        '<p class="tiny muted">Pick the mic Queued should use. You can change it later in profile customization.</p>' +
-        '<div class="field"><label for="pick-mic">Microphone</label><select id="pick-mic">' +
-        mics.map(function (d, i) {
-          return '<option value="' + Q.esc(d.deviceId) + '">' + Q.esc(d.label || ('Microphone ' + (i + 1))) + '</option>';
-        }).join('') + '</select></div>' +
-        '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="pick-mic-save">Use this microphone</button>' +
-        '<button class="btn btn-ghost" id="pick-mic-skip">Skip</button></div>',
-        function () { finish(null); });
-      modal.el.querySelector('#pick-mic-skip').addEventListener('click', function () { finish(null); modal.close(); });
-      modal.el.querySelector('#pick-mic-save').addEventListener('click', async function () {
-        const id = modal.el.querySelector('#pick-mic').value;
-        Q.setMicDevice(id);
-        if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
-        await Q.ensureMic();
-        finish(id);
-        modal.close();
-      });
-    }).catch(function () { finish(null); });
+    return new Promise(function (resolve) {
+      const finish = (function () {
+        let settled = false;
+        return function (id) {
+          if (settled) return;
+          settled = true;
+          if (done) done(id);
+          resolve(id);
+        };
+      })();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { finish(null); return; }
+      navigator.mediaDevices.enumerateDevices().then(function (devs) {
+        const mics = devs.filter(function (d) { return d.kind === 'audioinput' && d.deviceId; });
+        const outputs = devs.filter(function (d) { return d.kind === 'audiooutput' && d.deviceId; });
+        if (mics.length <= 1 && outputs.length <= 1) { finish(null); return; }
+        const modal = Q.openModal('Choose your audio devices',
+          '<p class="tiny muted">Pick the microphone Queued should use and where you want to hear your teammates. You can change both later in profile customization.</p>' +
+          '<div class="field"><label for="pick-mic">Microphone</label><select id="pick-mic" data-mic-select><option value="">Default</option></select></div>' +
+          '<div class="field" style="margin-top:10px"><label for="pick-output">Headset / speakers</label><select id="pick-output" data-output-select><option value="">Default</option></select></div>' +
+          '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="pick-mic-save">Use these devices</button>' +
+          '<button class="btn btn-ghost" id="pick-mic-skip">Skip</button></div>',
+          function () { finish(null); });
+        fillAudioSelect(modal.el.querySelector('#pick-mic'), mics, Q.micDevice(), 'Microphone');
+        fillAudioSelect(modal.el.querySelector('#pick-output'), outputs, Q.audioOutput(), 'Headset / speakers');
+        modal.el.querySelector('#pick-mic-skip').addEventListener('click', function () { finish(null); modal.close(); });
+        modal.el.querySelector('#pick-mic-save').addEventListener('click', async function () {
+          const micId = modal.el.querySelector('#pick-mic').value;
+          const outId = modal.el.querySelector('#pick-output').value;
+          if (micId !== Q.micDevice()) {
+            if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
+            Q.setMicDevice(micId);
+            await Q.ensureMic();
+          } else {
+            Q.saveVoiceSettings();
+          }
+          Q.setAudioOutput(outId);
+          finish(micId || outId || 'saved');
+          modal.close();
+        });
+      }).catch(function () { finish(null); });
+    });
   };
 
-  Q.voice = { pc: null, peer: null, since: 0, poll: null, pending: [] };
+  // Voice state supports one friend in a lobby and a mesh of same-team match players.
+  Q.voice = { pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0 };
+  Q.voiceActive = function () { return Object.keys(Q.voice.pcs).length > 0; };
+  function voiceStatus(text) {
+    const el = document.getElementById('voice-status');
+    if (el) el.textContent = text;
+  }
+  function voiceRemoteAudio(peerSid) {
+    let au = Q.voice.audios[peerSid];
+    if (!au) {
+      au = document.createElement('audio');
+      au.autoplay = true;
+      au.setAttribute('playsinline', '');
+      au.dataset.voiceAudio = peerSid;
+      au.style.display = 'none';
+      document.body.appendChild(au);
+      Q.voice.audios[peerSid] = au;
+    }
+    return au;
+  }
 
   Q.sendVoiceSignal = async function (to, kind, payload) {
     try { await Q.post('/api/voice/signal', { to: to, kind: kind, payload: payload }); } catch (_) {}
   };
 
-  Q.startVoice = async function (peerSid) {
-    if (Q.voice.pc) return true;
+  Q.startVoice = async function (peerSids) {
     if (typeof RTCPeerConnection === 'undefined') return false;
+    const mySid = Q.session && Q.session.user && Q.session.user.steamid64;
+    if (!mySid) return false;
+    const raw = Array.isArray(peerSids) ? peerSids : [peerSids];
+    const peers = raw.filter(function (x, i) { return x && x !== mySid && raw.indexOf(x) === i; });
+    if (!peers.length) return false;
     const ok = await Q.ensureMic();
     if (!ok) return false;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-    Q.micStream.getTracks().forEach(function (t) { pc.addTrack(t, Q.micStream); });
-    pc.ontrack = function (e) {
-      const au = document.getElementById('remote-audio');
-      if (au) { au.srcObject = e.streams[0]; au.play().catch(function () {}); }
-    };
-    pc.onicecandidate = function (e) {
-      if (e.candidate) Q.sendVoiceSignal(peerSid, 'ice', { candidate: e.candidate });
-    };
-    pc.onconnectionstatechange = function () {
-      const el = document.getElementById('voice-status');
-      if (el) el.textContent = 'Voice: ' + pc.connectionState;
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-        Q.stopVoice();
-      } else if (pc.connectionState === 'disconnected') {
-        if (Q.voice.discTimer) clearTimeout(Q.voice.discTimer);
-        Q.voice.discTimer = setTimeout(function () {
-          if (Q.voice.pc === pc && pc.connectionState === 'disconnected') Q.stopVoice();
-        }, 8000);
-      } else if (Q.voice.discTimer) {
-        clearTimeout(Q.voice.discTimer);
-        Q.voice.discTimer = null;
+    for (const peerSid of peers) {
+      if (Q.voice.pcs[peerSid]) continue;
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      Q.voice.pcs[peerSid] = pc;
+      Q.voice.pending[peerSid] = [];
+      Q.micStream.getTracks().forEach(function (t) { pc.addTrack(t, Q.micStream); });
+      pc.ontrack = function (e) {
+        const au = voiceRemoteAudio(peerSid);
+        au.srcObject = e.streams[0];
+        Q.applyAudioOutput(au);
+        au.play().catch(function () {});
+      };
+      pc.onicecandidate = function (e) {
+        if (e.candidate) Q.sendVoiceSignal(peerSid, 'ice', { candidate: e.candidate });
+      };
+      pc.onconnectionstatechange = function () {
+        const states = Object.keys(Q.voice.pcs).map(function (k) { return Q.voice.pcs[k].connectionState; });
+        if (states.length) voiceStatus('Voice: ' + (states.indexOf('connected') >= 0 ? 'connected' : pc.connectionState));
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          Q.stopVoice(peerSid);
+        } else if (pc.connectionState === 'disconnected') {
+          if (Q.voice.discTimers[peerSid]) clearTimeout(Q.voice.discTimers[peerSid]);
+          Q.voice.discTimers[peerSid] = setTimeout(function () {
+            if (Q.voice.pcs[peerSid] === pc && pc.connectionState === 'disconnected') Q.stopVoice(peerSid);
+          }, 8000);
+        } else if (Q.voice.discTimers[peerSid]) {
+          clearTimeout(Q.voice.discTimers[peerSid]);
+          delete Q.voice.discTimers[peerSid];
+        }
+      };
+      try {
+        if (mySid < peerSid) {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          Q.sendVoiceSignal(peerSid, 'offer', { sdp: pc.localDescription });
+        }
+      } catch (_) {
+        Q.stopVoice(peerSid);
       }
-    };
-    Q.voice.pc = pc;
-    Q.voice.peer = peerSid;
-    Q.voice.since = 0;
-    Q.voice.pending = [];
-    try {
-      if (Q.session.user.steamid64 < peerSid) {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        Q.sendVoiceSignal(peerSid, 'offer', { sdp: pc.localDescription });
-      }
-    } catch (_) {
-      Q.stopVoice();
-      return false;
     }
-    Q.voice.poll = setInterval(Q.pollVoice, 1000);
-    return true;
+    if (Q.voiceActive() && !Q.voice.poll) Q.voice.poll = setInterval(Q.pollVoice, 1000);
+    return Q.voiceActive();
   };
 
   Q.pollVoice = async function () {
-    if (!Q.voice.pc || document.visibilityState === 'hidden') return;
+    if (!Q.voiceActive() || document.visibilityState === 'hidden') return;
     try {
       const d = await Q.get('/api/voice/signals?since=' + Q.voice.since);
       for (const s of (d.signals || [])) {
@@ -233,46 +334,57 @@
   };
 
   Q.handleVoiceSignal = async function (s) {
-    const pc = Q.voice.pc;
+    const pc = Q.voice.pcs[s.from];
     if (!pc) return;
     let p;
     try { p = JSON.parse(s.payload); } catch (_) { return; }
     try {
       if (s.kind === 'offer') {
         await pc.setRemoteDescription(p.sdp);
-        for (const c of Q.voice.pending.splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
+        for (const c of (Q.voice.pending[s.from] || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
         const ans = await pc.createAnswer();
         await pc.setLocalDescription(ans);
         Q.sendVoiceSignal(s.from, 'answer', { sdp: pc.localDescription });
       } else if (s.kind === 'answer') {
         await pc.setRemoteDescription(p.sdp);
-        for (const c of Q.voice.pending.splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
+        for (const c of (Q.voice.pending[s.from] || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
       } else if (s.kind === 'ice') {
         if (pc.remoteDescription) { try { await pc.addIceCandidate(p.candidate); } catch (_) {} }
-        else Q.voice.pending.push(p.candidate);
+        else (Q.voice.pending[s.from] = Q.voice.pending[s.from] || []).push(p.candidate);
       }
     } catch (_) {}
   };
 
-  Q.stopVoice = function () {
-    if (Q.voice.poll) clearInterval(Q.voice.poll);
-    Q.voice.poll = null;
-    if (Q.voice.discTimer) clearTimeout(Q.voice.discTimer);
-    Q.voice.discTimer = null;
-    if (Q.voice.pc) { try { Q.voice.pc.close(); } catch (_) {} }
-    Q.voice.pc = null;
-    Q.voice.peer = null;
-    Q.voice.since = 0;
-    Q.voice.pending = [];
-    if (Q.micStream) {
-      Q.micStream.getTracks().forEach(function (t) { t.stop(); });
-      Q.micStream = null;
+  Q.stopVoice = function (onlyPeer) {
+    const peers = onlyPeer ? [onlyPeer] : Object.keys(Q.voice.pcs);
+    peers.forEach(function (peerSid) {
+      const pc = Q.voice.pcs[peerSid];
+      if (pc) { try { pc.close(); } catch (_) {} delete Q.voice.pcs[peerSid]; }
+      if (Q.voice.discTimers[peerSid]) { clearTimeout(Q.voice.discTimers[peerSid]); delete Q.voice.discTimers[peerSid]; }
+      delete Q.voice.pending[peerSid];
+      const au = Q.voice.audios[peerSid];
+      if (au) {
+        au.srcObject = null;
+        if (au.parentNode) au.parentNode.removeChild(au);
+        delete Q.voice.audios[peerSid];
+      }
+    });
+    if (!Q.voiceActive()) {
+      if (Q.voice.poll) clearInterval(Q.voice.poll);
+      Q.voice.poll = null;
+      Q.voice.since = 0;
+      Q.voice.pending = {};
+      if (Q.micStream) {
+        Q.micStream.getTracks().forEach(function (t) { t.stop(); });
+        Q.micStream = null;
+      }
+      Q.applyMicMode();
+      voiceStatus('');
+      const vb = document.getElementById('voice-btn');
+      if (vb) vb.textContent = 'Join voice';
+      const tvb = document.getElementById('team-voice-btn');
+      if (tvb) tvb.textContent = 'Join team voice';
     }
-    Q.applyMicMode();
-    const au = document.getElementById('remote-audio');
-    if (au) au.srcObject = null;
-    const st = document.getElementById('voice-status');
-    if (st) st.textContent = '';
   };
 
   Q.micLevel = function (el) {

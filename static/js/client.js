@@ -50,16 +50,15 @@
     const status = document.getElementById('mic-status');
     const level = document.getElementById('mic-level');
     const deviceSel = document.getElementById('mic-device');
+    const outputSel = document.getElementById('audio-output');
+    const outputNote = document.getElementById('output-note');
     const fillDevices = async function () {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-      try {
-        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'audioinput'; });
-        const cur = Q.micDevice();
-        deviceSel.innerHTML = '<option value="">Default</option>' + devs.map(function (d) {
-          return '<option value="' + Q.esc(d.deviceId) + '"' + (d.deviceId === cur ? ' selected' : '') + '>' +
-            Q.esc(d.label || 'Microphone') + '</option>';
-        }).join('');
-      } catch (_) {}
+      await Q.refreshAudioDevices();
+      if (outputNote) {
+        outputNote.textContent = Q.supportsAudioOutput()
+          ? 'Choose where you hear your teammates. Default uses your system audio output.'
+          : 'This browser uses the system audio output; headset selection is not supported here.';
+      }
     };
     deviceSel.addEventListener('change', async function () {
       Q.setMicDevice(deviceSel.value);
@@ -70,6 +69,12 @@
         status.textContent = ok ? 'Microphone switched.' : 'Could not open that microphone.';
         await fillDevices();
       }
+    });
+    if (outputSel) outputSel.addEventListener('change', function () {
+      Q.setAudioOutput(outputSel.value);
+      if (outputNote) outputNote.textContent = outputSel.value
+        ? 'Headset / speakers selected. Teammates and lobby voice will play there.'
+        : 'Using the system default audio output.';
     });
     document.getElementById('mic-record').addEventListener('click', async function () {
       if (!Q.micStream) {
@@ -85,6 +90,7 @@
         const au = document.getElementById('mic-playback');
         au.src = URL.createObjectURL(blob);
         au.style.display = 'block';
+        Q.applyAudioOutput(au);
         au.play().catch(function () {});
         status.textContent = 'Recorded. Press play to hear it.';
       };
@@ -140,6 +146,7 @@
       level.style.width = '0%';
       status.textContent = 'Microphone off.';
     });
+    await fillDevices();
   }
   init();
 })();

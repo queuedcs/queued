@@ -469,7 +469,9 @@
         '<div class="field"><label>Push-to-talk key</label>' +
           '<button type="button" class="btn btn-sm" id="voice-ptt">' + Q.esc(Q.keyLabel(Q.pttKey())) + '</button></div>' +
         '<div class="field"><label for="voice-device">Microphone</label>' +
-          '<select id="voice-device"><option value="">Default</option></select></div>' +
+          '<select id="voice-device" data-mic-select><option value="">Default</option></select></div>' +
+        '<div class="field"><label for="voice-output">Headset / speakers</label>' +
+          '<select id="voice-output" data-output-select><option value="">Default</option></select></div>' +
       '</div>' +
       (fullAccess
         ? '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
@@ -492,15 +494,8 @@
     const vmode = modal.el.querySelector('#voice-mode');
     if (vmode) vmode.value = Q.micMode();
     const vdev = modal.el.querySelector('#voice-device');
-    if (vdev && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
-      navigator.mediaDevices.enumerateDevices().then(function (devs) {
-        const mics = devs.filter(function (d) { return d.kind === 'audioinput'; });
-        vdev.innerHTML = '<option value="">Default</option>' + mics.map(function (d) {
-          return '<option value="' + Q.esc(d.deviceId) + '"' + (d.deviceId === Q.micDevice() ? ' selected' : '') + '>' +
-            Q.esc(d.label || 'Microphone') + '</option>';
-        }).join('');
-      }).catch(function () {});
-    }
+    const vout = modal.el.querySelector('#voice-output');
+    if (Q.refreshAudioDevices) Q.refreshAudioDevices();
     const vptt = modal.el.querySelector('#voice-ptt');
     if (vptt) vptt.addEventListener('click', function () {
       Q.ptt.capture = true;
@@ -583,6 +578,7 @@
         if (vmode) Q.setMicMode(vmode.value);
         if (vptt) Q.setPttKey(vptt.dataset.code || Q.pttKey());
         if (vdev) Q.setMicDevice(vdev.value);
+        if (vout) Q.setAudioOutput(vout.value);
         modal.close();
         Q.toast('Profile saved');
         if (payload.vanity) history.replaceState(null, '', '/u/' + encodeURIComponent(payload.vanity));

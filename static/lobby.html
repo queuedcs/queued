@@ -66,7 +66,8 @@
         <button class="btn btn-sm" id="leave-btn" hidden>Leave queue</button>
         <button class="btn btn-sm" id="voice-btn" hidden>Join voice</button>
         <span class="tiny muted" id="voice-status"></span>
-        <audio id="remote-audio" autoplay style="display:none"></audio>
+        <label class="tiny muted" for="lobby-output" style="display:inline-flex;align-items:center;gap:6px">Headset
+          <select id="lobby-output" data-output-select aria-label="Headset or speakers" style="max-width:190px;padding:4px 8px"><option value="">Default</option></select></label>
       </div>
     </section>
 
