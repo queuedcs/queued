@@ -181,9 +181,10 @@
     const slot = $(slotId);
     if (agent) {
       slot.className = 'agent-slot filled';
-      $(figId).innerHTML = agent.avatar
+      const av = agent.avatar
         ? '<span class="avatar-box queue-pfp ' + Q.esc(agent.frame || 'frame-none') + '"><img src="' + Q.esc(agent.avatar) + '" alt=""></span>'
         : agentSvg(slotId === 'slot-host' ? 'h' : 'g');
+      $(figId).innerHTML = Q.voiceAvatar(av, agent.steamid64, agent.avatar ? '' : 'figure');
       $(nameId).textContent = agent.display_name;
       $(statusId).innerHTML = '<span class="ready-dot' + (ready ? ' on' : '') + '"></span>' +
         (ready ? 'Queued up · ' : 'Waiting · ') + Q.esc(agent.rank || 'Unranked');
@@ -208,7 +209,7 @@
       return;
     }
     box.innerHTML = state.friends.map(function (f) {
-      return '<div class="friend-row">' + Q.avatarOf(f, 32) +
+      return '<div class="friend-row">' + Q.voiceAvatar(Q.avatarOf(f, 32), f.steamid64, 'sm') +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
         '<span class="tiny muted"><span class="' + (f.online ? 'state-online' : '') + '">' + Q.esc(f.state || 'Offline') + '</span></span></div></div>';
     }).join('');
@@ -313,14 +314,27 @@
 
   function renderVoice(l) {
     const b = $('voice-btn');
-    if (!b) return;
+    const mb = $('lobby-mute-btn');
+    const guest = l && l.guestAgent;
     if (!l || !l.guest) {
-      b.hidden = true;
+      if (b) b.hidden = true;
+      if (mb) mb.hidden = true;
       if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
       return;
     }
-    b.hidden = false;
-    b.textContent = Q.voiceActive && Q.voiceActive() ? 'Leave voice' : 'Join voice';
+    if (b) {
+      b.hidden = false;
+      b.textContent = Q.voiceActive && Q.voiceActive() ? 'Leave voice' : 'Join voice';
+    }
+    if (mb) {
+      mb.hidden = !guest;
+      if (guest) {
+        mb.dataset.sid = guest.steamid64;
+        const muted = Q.isPeerMuted && Q.isPeerMuted(guest.steamid64);
+        mb.textContent = (muted ? 'Unmute ' : 'Mute ') + guest.display_name;
+        mb.classList.toggle('btn-primary', muted);
+      }
+    }
   }
 
   function renderRegion() {
@@ -387,6 +401,7 @@
     renderPlayFriends();
     renderInviteList();
     renderVoice(l);
+    if (Q.applyVoiceSpeaking) Q.applyVoiceSpeaking();
   }
 
   async function loadLobby(silent) {
@@ -509,6 +524,17 @@
       doReady();
     });
     $('leave-btn').addEventListener('click', function () { act('leave'); });
+    const lobbyMute = $('lobby-mute-btn');
+    if (lobbyMute) lobbyMute.addEventListener('click', function () {
+      const sid = this.dataset.sid;
+      if (!sid || !Q.togglePeerMute) return;
+      const muted = Q.togglePeerMute(sid);
+      const guest = state.lobby && state.lobby.guestAgent;
+      const name = guest ? guest.display_name : 'Player';
+      this.textContent = (muted ? 'Unmute ' : 'Mute ') + name;
+      this.classList.toggle('btn-primary', muted);
+      Q.toast(muted ? 'Muted ' + name : 'Unmuted ' + name);
+    });
     $('voice-btn').addEventListener('click', async function () {
       if (Q.voiceActive()) { Q.stopVoice(); this.textContent = 'Join voice'; return; }
       if (!state.lobby || !state.lobby.guestAgent) return;

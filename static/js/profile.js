@@ -497,6 +497,12 @@
         '<div class="field"><label for="voice-output">Headset / speakers</label>' +
           '<select id="voice-output" data-output-select><option value="">Default</option></select></div>' +
       '</div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label for="voice-mic-vol">Mic volume <span data-mic-volume-val>100%</span></label>' +
+          '<input id="voice-mic-vol" type="range" min="0" max="200" step="5" data-mic-volume aria-label="Microphone volume"></div>' +
+        '<div class="field"><label for="voice-output-vol">Headset volume <span data-output-volume-val>100%</span></label>' +
+          '<input id="voice-output-vol" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume"></div>' +
+      '</div>' +
       (fullAccess
         ? '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
           '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
@@ -520,6 +526,7 @@
     const vdev = modal.el.querySelector('#voice-device');
     const vout = modal.el.querySelector('#voice-output');
     if (Q.refreshAudioDevices) Q.refreshAudioDevices();
+    if (Q.syncVolumeControls) Q.syncVolumeControls();
     const vptt = modal.el.querySelector('#voice-ptt');
     if (vptt) vptt.addEventListener('click', function () {
       Q.ptt.capture = true;

@@ -702,6 +702,15 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | UI | Shared `Q.accessBox` on Home/Account/Friends (YOUR ACCESS CODE / ACCESS CODE LOCKED / QUEUE ACCESS LOCKED); Play page lock box copy + profile links + `accessRequired` handling; Profile vouch panel; Sign-in/Home/Upgrade copy updated | Node `--check`, static audit in `test_access.py`, all suites |
 | Data exposure | Private `/api/me` and redeem response only include `accessCode` when the account can vouch; public user payload hides `readied_at` and legacy `client_member`; old `inviteCode` API/frontend field removed | `test_access.py`, `test_wave3.py`, live smoke |
 
+## Round 56: voice polish — speaking badges, saved volumes, player mutes
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Speaking mic badges | Local and remote voice activity is measured from real audio (WebAudio analyser RMS, 350 ms hold). A mic icon badge overlays the avatar with a speaking ring on lobby host/guest PFPs, lobby friends list, match team columns during match room/veto/knife/active, and match scoreboard rows. Only voice-connected peers show badges; muted peers and PTT-off self stay dark | `test_voice.py` static hooks + Node mock voice test (local + remote RMS, PTT gating, mute hides badge, stop clears) |
+| Saved mic/headset volume | `users.mic_volume` and `users.output_volume` (0–200%, default 100) saved via `/api/voice/settings` and returned privately on `/api/me`. Mic volume drives a WebAudio outbound GainNode; headset volume drives per-peer WebAudio gain (still routed through `setSinkId` to the chosen device). Sliders live on Play, Match team voice and Profile customize | `test_voice.py`: defaults, save 140/70, invalid 250/-1/string/bool rejected, partial settings preserve values, hidden from public user; Node mock: outbound gain 1.4 -> 0.5, peer gains 0.7 -> 1.5, settings POST includes volumes |
+| Saved player mutes | `voice_mutes` table; `/api/voice/mute` toggles per-player mute for the signed-in user, returned privately as `voiceMutes`. Muting sets that peer's gain to 0, hides their speaking badge, and persists across reloads. UI: lobby `Mute/Unmute <friend>` button, match teammate mute list; account reload keeps state | `test_voice.py`: save/list/remove, self 400, unknown 404, public payload has no mutes; Node mock: pre-muted peer gain 0, toggle sets gain 0 + POST, unmute restores output volume |
+| UI integration | Play bar sliders + mute button; match team voice panel sliders + mute rows; profile customize Voice section sliders; shared `Q.voiceAvatar`/`Q.voiceMicIcon` in `app.js`; CSS for overlay badge, ring, volume controls, mute rows | Node `--check`, Python suites, `check.py`, live `smoke.py` |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

@@ -4,11 +4,28 @@
   const Q = window.Q;
   Q.micStream = null;
   Q.ptt = { active: false, installed: false, capture: false };
+  Q.mutedPlayers = {};
+  let voiceSaveTimer = null;
+
+  function clampVolume(v) {
+    const n = Number(v);
+    if (!isFinite(n)) return 100;
+    return Math.max(0, Math.min(200, Math.round(n)));
+  }
+  function storedVolume(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null || raw === '') return 100;
+      return clampVolume(raw);
+    } catch (_) { return 100; }
+  }
 
   Q.micMode = function () { try { return localStorage.getItem('q-mic-mode') || 'open'; } catch (_) { return 'open'; } };
   Q.pttKey = function () { try { return localStorage.getItem('q-ptt-key') || 'KeyV'; } catch (_) { return 'KeyV'; } };
   Q.micDevice = function () { try { return localStorage.getItem('q-mic-device') || ''; } catch (_) { return ''; } };
   Q.audioOutput = function () { try { return localStorage.getItem('q-audio-output') || ''; } catch (_) { return ''; } };
+  Q.micVolume = function () { return storedVolume('q-mic-volume'); };
+  Q.outputVolume = function () { return storedVolume('q-output-volume'); };
   Q.supportsAudioOutput = function () {
     return !!(window.HTMLMediaElement && window.HTMLMediaElement.prototype && window.HTMLMediaElement.prototype.setSinkId);
   };
@@ -21,21 +38,31 @@
   };
   Q.applyMicMode = function () {
     const open = Q.micMode() === 'open';
+    const on = open || Q.ptt.active;
     if (Q.micStream) {
-      Q.micStream.getAudioTracks().forEach(function (t) { t.enabled = open || Q.ptt.active; });
+      Q.micStream.getAudioTracks().forEach(function (t) { t.enabled = on; });
+    }
+    if (Q.voice && Q.voice.outTrack) {
+      try { Q.voice.outTrack.enabled = on; } catch (_) {}
     }
     document.querySelectorAll('.ptt-indicator').forEach(function (el) {
       el.textContent = open ? 'Open mic' : (Q.ptt.active ? 'Talking' : 'Push to talk (' + Q.keyLabel(Q.pttKey()) + ')');
-      el.classList.toggle('on', open || Q.ptt.active);
+      el.classList.toggle('on', on);
     });
   };
   Q.saveVoiceSettings = function () {
+    if (voiceSaveTimer) { clearTimeout(voiceSaveTimer); voiceSaveTimer = null; }
     const u = Q.session && Q.session.user;
     if (!u) return;
     Q.post('/api/voice/settings', {
       micMode: Q.micMode(), pttKey: Q.pttKey(), micDevice: Q.micDevice(), audioOutput: Q.audioOutput(),
+      micVolume: Q.micVolume(), outputVolume: Q.outputVolume(),
     }).catch(function () {});
   };
+  function scheduleVoiceSave() {
+    if (voiceSaveTimer) clearTimeout(voiceSaveTimer);
+    voiceSaveTimer = setTimeout(function () { voiceSaveTimer = null; Q.saveVoiceSettings(); }, 250);
+  }
   Q.setMicMode = function (mode) {
     try { localStorage.setItem('q-mic-mode', mode === 'push' ? 'push' : 'open'); } catch (_) {}
     Q.ptt.active = false;
@@ -49,8 +76,35 @@
   };
   Q.setMicDevice = function (id) {
     try { localStorage.setItem('q-mic-device', id || ''); } catch (_) {}
+    if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
     if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
     Q.saveVoiceSettings();
+  };
+  Q.setMicVolume = function (value, opts) {
+    const v = clampVolume(value);
+    try { localStorage.setItem('q-mic-volume', String(v)); } catch (_) {}
+    applyOutboundGain();
+    Q.syncVolumeControls();
+    if (!opts || opts.persist !== false) scheduleVoiceSave();
+  };
+  Q.setOutputVolume = function (value, opts) {
+    const v = clampVolume(value);
+    try { localStorage.setItem('q-output-volume', String(v)); } catch (_) {}
+    Q.applyOutputVolumes();
+    Q.syncVolumeControls();
+    if (!opts || opts.persist !== false) scheduleVoiceSave();
+  };
+  Q.syncVolumeControls = function () {
+    const mv = Q.micVolume();
+    const ov = Q.outputVolume();
+    document.querySelectorAll('[data-mic-volume]').forEach(function (el) {
+      if (String(el.value) !== String(mv)) el.value = String(mv);
+    });
+    document.querySelectorAll('[data-output-volume]').forEach(function (el) {
+      if (String(el.value) !== String(ov)) el.value = String(ov);
+    });
+    document.querySelectorAll('[data-mic-volume-val]').forEach(function (el) { el.textContent = mv + '%'; });
+    document.querySelectorAll('[data-output-volume-val]').forEach(function (el) { el.textContent = ov + '%'; });
   };
 
   // Route all active remote voice audio (and local test playback) to the chosen headset/output.
@@ -174,16 +228,24 @@
 
   if (Q.ready && Q.ready.then) Q.ready.then(function () {
     const u = Q.session && Q.session.user;
+    Q.mutedPlayers = {};
     if (u) {
       try {
         if (u.micMode) localStorage.setItem('q-mic-mode', u.micMode);
         if (u.pttKey) localStorage.setItem('q-ptt-key', u.pttKey);
         if (typeof u.micDevice === 'string' && u.micDevice) localStorage.setItem('q-mic-device', u.micDevice);
         if (typeof u.audioOutput === 'string') localStorage.setItem('q-audio-output', u.audioOutput);
+        if (typeof u.micVolume === 'number') localStorage.setItem('q-mic-volume', String(clampVolume(u.micVolume)));
+        if (typeof u.outputVolume === 'number') localStorage.setItem('q-output-volume', String(clampVolume(u.outputVolume)));
       } catch (_) {}
+      if (Array.isArray(u.voiceMutes)) {
+        u.voiceMutes.forEach(function (sid) { if (sid) Q.mutedPlayers[sid] = true; });
+      }
     }
     Q.applyMicMode();
     Q.applyAudioOutput();
+    Q.applyOutputVolumes();
+    Q.syncVolumeControls();
     Q.refreshAudioDevices();
   });
 
@@ -250,12 +312,70 @@
   };
 
   // Voice state supports one friend in a lobby and a mesh of same-team match players.
-  Q.voice = { pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0 };
+  Q.voice = {
+    pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0,
+    outCtx: null, outSource: null, outGain: null, outDest: null, outStream: null, outTrack: null,
+    remoteCtx: null, remoteNodes: {}, localAnalyser: null, localBuf: null,
+    speaking: {}, indicatorRaf: 0,
+  };
   Q.voiceActive = function () { return Object.keys(Q.voice.pcs).length > 0; };
   function voiceStatus(text) {
     const el = document.getElementById('voice-status');
     if (el) el.textContent = text;
   }
+  function mySid() {
+    return (Q.session && Q.session.user && Q.session.user.steamid64) || '';
+  }
+  Q.isPeerMuted = function (sid) {
+    return !!(sid && sid !== mySid() && Q.mutedPlayers && Q.mutedPlayers[sid]);
+  };
+  Q.applyOutputVolumes = function () {
+    const base = Q.outputVolume() / 100;
+    Object.keys(Q.voice.audios || {}).forEach(function (peer) {
+      const target = Q.isPeerMuted(peer) ? 0 : base;
+      const node = Q.voice.remoteNodes[peer];
+      const au = Q.voice.audios[peer];
+      if (node && node.gain) {
+        try { node.gain.gain.value = target; } catch (_) {}
+      } else if (au) {
+        try { au.volume = Math.max(0, Math.min(1, target)); } catch (_) {}
+      }
+    });
+  };
+  function applyOutboundGain() {
+    if (!Q.voice || !Q.voice.outGain) return;
+    try { Q.voice.outGain.gain.value = Q.micVolume() / 100; } catch (_) {}
+  }
+  function clearSpeaking(sid) {
+    if (!sid) return;
+    if (Q.voice.speaking[sid]) { Q.voice.speaking[sid].on = false; Q.voice.speaking[sid].until = 0; }
+    Q.applyVoiceSpeaking();
+  }
+  Q.applyVoiceSpeaking = function () {
+    document.querySelectorAll('[data-voice-sid]').forEach(function (el) {
+      const st = Q.voice.speaking[el.getAttribute('data-voice-sid')];
+      el.classList.toggle('speaking', !!(st && st.on));
+    });
+  };
+  Q.togglePeerMute = function (sid) {
+    const me = mySid();
+    if (!sid || sid === me) return false;
+    const next = !Q.isPeerMuted(sid);
+    if (next) Q.mutedPlayers[sid] = true;
+    else delete Q.mutedPlayers[sid];
+    Q.applyOutputVolumes();
+    if (next) clearSpeaking(sid);
+    Q.post('/api/voice/mute', { steamid64: sid, muted: next }).then(function (d) {
+      if (d && Array.isArray(d.voiceMutes)) {
+        Q.mutedPlayers = {};
+        d.voiceMutes.forEach(function (x) { if (x) Q.mutedPlayers[x] = true; });
+        if (Q.session && Q.session.user) Q.session.user.voiceMutes = d.voiceMutes.slice();
+        Q.applyOutputVolumes();
+      }
+    }).catch(function () { Q.toast('Could not save mute setting', true); });
+    return next;
+  };
+
   function voiceRemoteAudio(peerSid) {
     let au = Q.voice.audios[peerSid];
     if (!au) {
@@ -270,6 +390,169 @@
     return au;
   }
 
+  function stopAudioNode(node) {
+    if (!node) return;
+    ['src', 'gain', 'an', 'sink', 'dest'].forEach(function (k) {
+      try { if (node[k] && node[k].disconnect) node[k].disconnect(); } catch (_) {}
+    });
+  }
+
+  function resetOutboundNodes() {
+    if (Q.voice.outSource) { try { Q.voice.outSource.disconnect(); } catch (_) {} }
+    if (Q.voice.outGain) { try { Q.voice.outGain.disconnect(); } catch (_) {} }
+    if (Q.voice.outDest) { try { Q.voice.outDest.disconnect(); } catch (_) {} }
+    if (Q.voice.localAnalyser) { try { Q.voice.localAnalyser.disconnect(); } catch (_) {} }
+    Q.voice.outSource = Q.voice.outGain = Q.voice.outDest = null;
+    Q.voice.outStream = Q.voice.outTrack = null;
+    Q.voice.localAnalyser = null;
+    Q.voice.localBuf = null;
+  }
+
+  function ensureOutCtx() {
+    if (!Q.voice.outCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      try { Q.voice.outCtx = new Ctx(); } catch (_) { return null; }
+    }
+    if (Q.voice.outCtx.state === 'suspended') Q.voice.outCtx.resume().catch(function () {});
+    return Q.voice.outCtx;
+  }
+
+  function closeOutboundGraph() {
+    resetOutboundNodes();
+    if (Q.voice.outCtx) { try { Q.voice.outCtx.close(); } catch (_) {} }
+    Q.voice.outCtx = null;
+  }
+
+  function buildOutboundMic() {
+    resetOutboundNodes();
+    const ctx = ensureOutCtx();
+    if (!ctx || !Q.micStream) return null;
+    try {
+      const src = ctx.createMediaStreamSource(Q.micStream);
+      const gain = ctx.createGain();
+      gain.gain.value = Q.micVolume() / 100;
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(gain);
+      gain.connect(dest);
+      const an = ctx.createAnalyser();
+      an.fftSize = 512;
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      src.connect(an);
+      an.connect(sink);
+      sink.connect(ctx.destination);
+      Q.voice.outSource = src;
+      Q.voice.outGain = gain;
+      Q.voice.outDest = dest;
+      Q.voice.outStream = dest.stream;
+      Q.voice.outTrack = dest.stream.getAudioTracks()[0] || null;
+      Q.voice.localAnalyser = an;
+      Q.voice.localBuf = new Uint8Array(an.fftSize);
+      if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+      Q.applyMicMode();
+      return Q.voice.outStream;
+    } catch (_) {
+      closeOutboundGraph();
+      return null;
+    }
+  }
+
+  function ensureRemoteCtx() {
+    if (!Q.voice.remoteCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      try { Q.voice.remoteCtx = new Ctx(); } catch (_) { return null; }
+    }
+    if (Q.voice.remoteCtx.state === 'suspended') Q.voice.remoteCtx.resume().catch(function () {});
+    return Q.voice.remoteCtx;
+  }
+
+  function setupRemoteAudio(peerSid, stream) {
+    const au = voiceRemoteAudio(peerSid);
+    const old = Q.voice.remoteNodes[peerSid];
+    if (old) { stopAudioNode(old); delete Q.voice.remoteNodes[peerSid]; }
+    const target = Q.isPeerMuted(peerSid) ? 0 : Q.outputVolume() / 100;
+    const ctx = ensureRemoteCtx();
+    if (ctx && ctx.createMediaStreamDestination) {
+      try {
+        const src = ctx.createMediaStreamSource(stream);
+        const gain = ctx.createGain();
+        gain.gain.value = target;
+        const an = ctx.createAnalyser();
+        an.fftSize = 512;
+        const sink = ctx.createGain();
+        sink.gain.value = 0;
+        const dest = ctx.createMediaStreamDestination();
+        src.connect(gain);
+        gain.connect(dest);
+        src.connect(an);
+        an.connect(sink);
+        sink.connect(ctx.destination);
+        au.srcObject = dest.stream;
+        au.volume = 1;
+        Q.applyAudioOutput(au);
+        au.play().catch(function () {});
+        Q.voice.remoteNodes[peerSid] = {
+          ctx: ctx, src: src, gain: gain, an: an, sink: sink, dest: dest, buf: new Uint8Array(an.fftSize),
+        };
+        return;
+      } catch (_) {
+        delete Q.voice.remoteNodes[peerSid];
+      }
+    }
+    // Fallback without WebAudio: play the raw stream; volume is capped at 100%.
+    au.srcObject = stream;
+    au.volume = Math.max(0, Math.min(1, target));
+    Q.applyAudioOutput(au);
+    au.play().catch(function () {});
+    Q.voice.remoteNodes[peerSid] = { fallback: true };
+  }
+
+  function analyserRms(an, buf) {
+    try {
+      an.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; sum += d * d; }
+      return Math.sqrt(sum / buf.length);
+    } catch (_) { return 0; }
+  }
+
+  function updateSpeaking(sid, active) {
+    if (!sid) return;
+    const nowMs = Date.now();
+    const prev = Q.voice.speaking[sid] || { on: false, until: 0 };
+    if (active) {
+      prev.on = true;
+      prev.until = nowMs + 350;
+    } else if (prev.on && nowMs > prev.until) {
+      prev.on = false;
+    }
+    Q.voice.speaking[sid] = prev;
+  }
+
+  function startSpeakingLoop() {
+    if (Q.voice.indicatorRaf) return;
+    const tick = function () {
+      Q.voice.indicatorRaf = 0;
+      if (!Q.voiceActive()) return;
+      const me = mySid();
+      const micOn = Q.micMode() === 'open' || Q.ptt.active;
+      const localRms = (micOn && Q.micVolume() > 0 && Q.voice.localAnalyser)
+        ? analyserRms(Q.voice.localAnalyser, Q.voice.localBuf) : 0;
+      updateSpeaking(me, localRms > 0.035);
+      Object.keys(Q.voice.remoteNodes).forEach(function (peer) {
+        const node = Q.voice.remoteNodes[peer];
+        const rms = (!Q.isPeerMuted(peer) && node && node.an && node.buf)
+          ? analyserRms(node.an, node.buf) : 0;
+        updateSpeaking(peer, rms > 0.03);
+      });
+      Q.applyVoiceSpeaking();
+      Q.voice.indicatorRaf = requestAnimationFrame(tick);
+    };
+    Q.voice.indicatorRaf = requestAnimationFrame(tick);
+  }
+
   Q.sendVoiceSignal = async function (to, kind, payload) {
     try { await Q.post('/api/voice/signal', { to: to, kind: kind, payload: payload }); } catch (_) {}
   };
@@ -281,19 +564,23 @@
     const raw = Array.isArray(peerSids) ? peerSids : [peerSids];
     const peers = raw.filter(function (x, i) { return x && x !== mySid && raw.indexOf(x) === i; });
     if (!peers.length) return false;
+    // Create/resume audio contexts inside the click before awaiting getUserMedia.
+    ensureOutCtx();
+    ensureRemoteCtx();
     const ok = await Q.ensureMic();
     if (!ok) return false;
+    if (!Q.voice.outStream) buildOutboundMic();
+    const sendTrack = Q.voice.outTrack || (Q.micStream && Q.micStream.getAudioTracks()[0]);
+    const sendStream = Q.voice.outStream || Q.micStream;
     for (const peerSid of peers) {
       if (Q.voice.pcs[peerSid]) continue;
       const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
       Q.voice.pcs[peerSid] = pc;
       Q.voice.pending[peerSid] = [];
-      Q.micStream.getTracks().forEach(function (t) { pc.addTrack(t, Q.micStream); });
+      if (sendTrack) pc.addTrack(sendTrack, sendStream);
       pc.ontrack = function (e) {
-        const au = voiceRemoteAudio(peerSid);
-        au.srcObject = e.streams[0];
-        Q.applyAudioOutput(au);
-        au.play().catch(function () {});
+        const stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+        setupRemoteAudio(peerSid, stream);
       };
       pc.onicecandidate = function (e) {
         if (e.candidate) Q.sendVoiceSignal(peerSid, 'ice', { candidate: e.candidate });
@@ -324,6 +611,7 @@
       }
     }
     if (Q.voiceActive() && !Q.voice.poll) Q.voice.poll = setInterval(Q.pollVoice, 1000);
+    if (Q.voiceActive()) startSpeakingLoop();
     return Q.voiceActive();
   };
 
@@ -367,6 +655,10 @@
       if (pc) { try { pc.close(); } catch (_) {} delete Q.voice.pcs[peerSid]; }
       if (Q.voice.discTimers[peerSid]) { clearTimeout(Q.voice.discTimers[peerSid]); delete Q.voice.discTimers[peerSid]; }
       delete Q.voice.pending[peerSid];
+      const node = Q.voice.remoteNodes[peerSid];
+      if (node) stopAudioNode(node);
+      delete Q.voice.remoteNodes[peerSid];
+      delete Q.voice.speaking[peerSid];
       const au = Q.voice.audios[peerSid];
       if (au) {
         au.srcObject = null;
@@ -379,6 +671,18 @@
       Q.voice.poll = null;
       Q.voice.since = 0;
       Q.voice.pending = {};
+      if (Q.voice.indicatorRaf) {
+        cancelAnimationFrame(Q.voice.indicatorRaf);
+        Q.voice.indicatorRaf = 0;
+      }
+      closeOutboundGraph();
+      if (Q.voice.remoteCtx) {
+        try { Q.voice.remoteCtx.close(); } catch (_) {}
+        Q.voice.remoteCtx = null;
+      }
+      Q.voice.remoteNodes = {};
+      Q.voice.speaking = {};
+      Q.applyVoiceSpeaking();
       if (Q.micStream) {
         Q.micStream.getTracks().forEach(function (t) { t.stop(); });
         Q.micStream = null;
@@ -389,8 +693,23 @@
       if (vb) vb.textContent = 'Join voice';
       const tvb = document.getElementById('team-voice-btn');
       if (tvb) tvb.textContent = 'Join team voice';
+    } else {
+      Q.applyVoiceSpeaking();
     }
   };
+
+  document.addEventListener('input', function (e) {
+    const t = e.target;
+    if (!t || !t.matches) return;
+    if (t.matches('[data-mic-volume]')) Q.setMicVolume(t.value, { persist: false });
+    else if (t.matches('[data-output-volume]')) Q.setOutputVolume(t.value, { persist: false });
+  });
+  document.addEventListener('change', function (e) {
+    const t = e.target;
+    if (!t || !t.matches) return;
+    if (t.matches('[data-mic-volume]')) Q.setMicVolume(t.value);
+    else if (t.matches('[data-output-volume]')) Q.setOutputVolume(t.value);
+  });
 
   Q.micLevel = function (el) {
     if (!Q.micStream || !el) return null;

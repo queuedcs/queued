@@ -59,6 +59,15 @@
       : '';
   };
 
+  Q.voiceMicIcon = function () {
+    return '<span class="voice-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></span>';
+  };
+
+  Q.voiceAvatar = function (innerHtml, sid, extraClass) {
+    return '<span class="voice-avatar' + (extraClass ? ' ' + extraClass : '') + '" data-voice-sid="' + Q.esc(sid || '') + '">' +
+      innerHtml + Q.voiceMicIcon() + '</span>';
+  };
+
   Q.creatorBadge = function () {
     return '<span class="pill creator-chip" title="Queued creator">Creator</span>';
   };

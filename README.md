@@ -14,7 +14,7 @@ simulated queues. Zero means zero and says so.
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
 - Friends, direct messages, forum, support tickets with screenshots
 - Cosmetics, paid-tenure tiers and Stripe-hosted Plus checkout
-- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, 1:1 lobby voice and team voice in matches
+- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, saved mic/headset volumes (0–200%), saved per-player mutes, speaking mic badges on avatars in lobby, match room and veto, 1:1 lobby voice and team-only match voice
 
 ## Structure
 - `app.py` - Python stdlib HTTP server, routes, API, Steam callback, Stripe webhook

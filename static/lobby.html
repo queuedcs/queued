@@ -66,9 +66,16 @@
         <button class="btn btn-sm" id="invite-btn" hidden>Invite friend</button>
         <button class="btn btn-sm" id="leave-btn" hidden>Leave queue</button>
         <button class="btn btn-sm" id="voice-btn" hidden>Join voice</button>
+        <button class="btn btn-sm btn-ghost" id="lobby-mute-btn" hidden>Mute player</button>
         <span class="tiny muted" id="voice-status"></span>
         <label class="tiny muted" for="lobby-output" style="display:inline-flex;align-items:center;gap:6px">Headset
           <select id="lobby-output" data-output-select aria-label="Headset or speakers" style="max-width:190px;padding:4px 8px"><option value="">Default</option></select></label>
+        <label class="tiny muted voice-vol" for="lobby-mic-volume">Mic
+          <input id="lobby-mic-volume" type="range" min="0" max="200" step="5" data-mic-volume aria-label="Microphone volume">
+          <span data-mic-volume-val>100%</span></label>
+        <label class="tiny muted voice-vol" for="lobby-output-volume">Headset vol
+          <input id="lobby-output-volume" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume">
+          <span data-output-volume-val>100%</span></label>
       </div>
     </section>
 

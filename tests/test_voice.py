@@ -23,7 +23,8 @@ with db.connect() as conn:
     conn.executescript(db.SCHEMA)
     db.migrate(conn)
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
-    assert "audio_output" in cols
+    assert {"audio_output", "mic_volume", "output_volume"}.issubset(cols)
+    assert conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='voice_mutes'").fetchone()[0] == 1
     for i, sid in enumerate((A, B, C, D), 1):
         conn.execute(
             "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) "
@@ -36,25 +37,80 @@ with db.connect() as conn:
     h = object.__new__(app.Handler)
     h.send_json = lambda obj, status=200, headers=None: captured.update(obj=obj, status=status)
 
-    # Persist a headset/output device alongside the mic device.
+    defaults = app.user_public(conn, B, private=True)
+    assert defaults["micVolume"] == 100 and defaults["outputVolume"] == 100 and defaults["voiceMutes"] == []
+
+    # Persist a headset/output device alongside the mic device and both volumes.
     captured.clear()
     h.save_voice_settings(conn, A, {
         "micMode": "push", "pttKey": "Mouse5", "micDevice": "mic-abc", "audioOutput": "headset-xyz",
+        "micVolume": 140, "outputVolume": 70,
     })
     assert captured.get("status") == 200
-    row = conn.execute("SELECT mic_mode,ptt_key,mic_device,audio_output FROM users WHERE steamid64=?", (A,)).fetchone()
+    row = conn.execute(
+        "SELECT mic_mode,ptt_key,mic_device,audio_output,mic_volume,output_volume FROM users WHERE steamid64=?", (A,)
+    ).fetchone()
     print("voice settings row:", dict(row))
-    assert dict(row) == {"mic_mode": "push", "ptt_key": "Mouse5", "mic_device": "mic-abc", "audio_output": "headset-xyz"}
+    assert dict(row) == {
+        "mic_mode": "push", "ptt_key": "Mouse5", "mic_device": "mic-abc", "audio_output": "headset-xyz",
+        "mic_volume": 140, "output_volume": 70,
+    }
     pu = app.user_public(conn, A, private=True)
     assert pu["audioOutput"] == "headset-xyz"
-    assert "audio_output" not in pu
-    assert "audioOutput" not in app.user_public(conn, A)
+    assert pu["micVolume"] == 140 and pu["outputVolume"] == 70 and pu["voiceMutes"] == []
+    for hidden in ("audio_output", "mic_volume", "output_volume"):
+        assert hidden not in pu
+    pub_a = app.user_public(conn, A)
+    for hidden in ("audioOutput", "micVolume", "outputVolume", "voiceMutes", "audio_output", "mic_volume", "output_volume"):
+        assert hidden not in pub_a
 
     captured.clear()
     h.save_voice_settings(conn, A, {"micMode": "open", "audioOutput": "bad device!"})
     print("bad output status:", captured.get("status"))
     assert captured.get("status") == 400
     assert conn.execute("SELECT audio_output FROM users WHERE steamid64=?", (A,)).fetchone()[0] == "headset-xyz"
+
+    for bad in ({"micVolume": 250, "outputVolume": 100}, {"micVolume": -1}, {"micVolume": "loud"}, {"outputVolume": True}):
+        captured.clear()
+        h.save_voice_settings(conn, A, {"micMode": "open", **bad})
+        print("bad volume status:", bad, captured.get("status"))
+        assert captured.get("status") == 400
+        row2 = conn.execute("SELECT mic_volume,output_volume FROM users WHERE steamid64=?", (A,)).fetchone()
+        assert (row2["mic_volume"], row2["output_volume"]) == (140, 70)
+
+    # Omitting volumes keeps the saved values (older clients / partial settings calls).
+    captured.clear()
+    h.save_voice_settings(conn, A, {
+        "micMode": "push", "pttKey": "Mouse5", "micDevice": "mic-abc", "audioOutput": "headset-xyz",
+    })
+    assert captured.get("status") == 200
+    row3 = conn.execute("SELECT mic_volume,output_volume FROM users WHERE steamid64=?", (A,)).fetchone()
+    assert (row3["mic_volume"], row3["output_volume"]) == (140, 70)
+    print("voice volume settings persisted + validated: ok")
+
+    # Persisted player mutes: save, read back privately, remove.
+    captured.clear()
+    h.save_voice_mute(conn, A, {"steamid64": D, "muted": True})
+    print("mute save:", captured.get("status"), captured.get("obj"))
+    assert captured.get("status") == 200 and captured["obj"]["muted"] is True
+    assert captured["obj"]["voiceMutes"] == [D]
+    assert conn.execute("SELECT COUNT(*) FROM voice_mutes WHERE muter=? AND muted=?", (A, D)).fetchone()[0] == 1
+    assert app.user_public(conn, A, private=True)["voiceMutes"] == [D]
+    assert "voiceMutes" not in app.user_public(conn, A)
+    assert app.user_public(conn, D, private=True)["voiceMutes"] == []
+
+    captured.clear()
+    h.save_voice_mute(conn, A, {"steamid64": A, "muted": True})
+    assert captured.get("status") == 400
+    captured.clear()
+    h.save_voice_mute(conn, A, {"steamid64": "76561198000009999", "muted": True})
+    assert captured.get("status") == 404
+    captured.clear()
+    h.save_voice_mute(conn, A, {"steamid64": D, "muted": False})
+    print("mute remove:", captured.get("status"), captured.get("obj"))
+    assert captured.get("status") == 200 and captured["obj"]["voiceMutes"] == []
+    assert conn.execute("SELECT COUNT(*) FROM voice_mutes WHERE muter=?", (A,)).fetchone()[0] == 0
+    print("voice mutes persisted + validated: ok")
 
     # Lobby friend only while queued / waiting to accept a match invite.
     conn.execute(
@@ -113,14 +169,45 @@ with db.connect() as conn:
     conn.commit()
     assert app.voice_peers(conn, A) == set()
 
-# Frontend hooks: output selection everywhere, setSinkId routing, multi-peer voice.
-voice_js = (ROOT / "static/js/voice.js").read_text(encoding="utf-8")
-for needle in ("setSinkId", "q-audio-output", "audioOutput", "data-output-select", "Q.startVoice", "Q.applyAudioOutput"):
+# Frontend hooks: output selection everywhere, setSinkId routing, multi-peer voice,
+# speaking badges, saved volume sliders, and per-player mutes.
+def text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+voice_js = text("static/js/voice.js")
+for needle in (
+    "setSinkId", "q-audio-output", "audioOutput", "data-output-select", "Q.startVoice", "Q.applyAudioOutput",
+    "Q.micVolume", "Q.outputVolume", "Q.setMicVolume", "Q.setOutputVolume", "Q.syncVolumeControls",
+    "Q.applyOutputVolumes", "data-voice-sid", "Q.applyVoiceSpeaking", "speaking",
+    "Q.togglePeerMute", "Q.isPeerMuted", "createMediaStreamDestination", "createAnalyser",
+    "outGain", "remoteNodes", "/api/voice/mute", "data-mic-volume", "data-output-volume",
+):
     assert needle in voice_js, "voice.js missing " + needle
 for rel in ("static/lobby.html", "static/js/profile.js", "static/js/match.js"):
-    body = (ROOT / rel).read_text(encoding="utf-8")
-    assert "audio-output" in body or "output-select" in body or "match-output" in body or "lobby-output" in body, rel + " missing output choice"
-assert "/js/voice.js" in (ROOT / "static/match.html").read_text(encoding="utf-8")
-match_js = (ROOT / "static/js/match.js").read_text(encoding="utf-8")
-assert "team-voice-btn" in match_js and "Join team voice" in match_js
+    body = text(rel)
+    assert any(k in body for k in ("audio-output", "output-select", "match-output", "lobby-output", "data-output-select")), rel + " missing output choice"
+    assert "data-mic-volume" in body and "data-output-volume" in body, rel + " missing volume sliders"
+
+app_js = text("static/js/app.js")
+for needle in ("Q.voiceAvatar", "Q.voiceMicIcon", "voice-mic", "data-voice-sid"):
+    assert needle in app_js, "app.js missing " + needle
+lobby_html = text("static/lobby.html")
+for needle in ("lobby-mute-btn", "lobby-mic-volume", "lobby-output-volume", "data-mic-volume", "data-output-volume"):
+    assert needle in lobby_html, "lobby.html missing " + needle
+lobby_js = text("static/js/lobby.js")
+for needle in ("Q.voiceAvatar", "lobby-mute-btn", "Q.togglePeerMute"):
+    assert needle in lobby_js, "lobby.js missing " + needle
+profile_js = text("static/js/profile.js")
+for needle in ("voice-mic-vol", "voice-output-vol", "data-mic-volume", "data-output-volume", "Q.syncVolumeControls"):
+    assert needle in profile_js, "profile.js missing " + needle
+match_js = text("static/js/match.js")
+for needle in ("team-voice-btn", "Join team voice", "Q.voiceAvatar", "voiceMuteRow", "data-voice-mute",
+               "match-mic-vol", "match-output-vol", "data-mic-volume", "data-output-volume", "Q.syncVolumeControls"):
+    assert needle in match_js, "match.js missing " + needle
+css = text("static/css/app.css")
+for needle in (".voice-avatar", ".voice-mic", ".voice-avatar.speaking", ".voice-mute-row", ".voice-vol"):
+    assert needle in css, "app.css missing " + needle
+assert "/js/voice.js" in text("static/match.html")
+assert "/js/voice.js" in text("static/profile.html")
 print("VOICE TEST: ALL PASS")

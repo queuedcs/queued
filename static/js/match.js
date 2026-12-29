@@ -31,11 +31,12 @@
       '<div class="team-col-head"><span class="eyebrow">Team ' + Q.esc(team) + '</span>' +
       (v && v.yourTeam === team ? '<span class="pill">You</span>' : '') + '</div>' +
       (list.length ? list.map(function (p, i) {
+        const av = '<span class="avatar-box match-av ' + Q.esc(p.frame || 'frame-none') + '">' +
+          (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : '') + '</span>';
         return '<div class="team-player' + (i === 0 ? ' captain' : '') + '">' +
           '<div class="tp-top">' + (i === 0 ? '<span class="captain-tag">Captain</span>' : '') +
           '<span class="tiny muted">' + Q.fmt(p.elo) + ' ELO</span></div>' +
-          '<div class="tp-main"><span class="avatar-box match-av ' + Q.esc(p.frame || 'frame-none') + '">' +
-          (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : '') + '</span>' +
+          '<div class="tp-main">' + Q.voiceAvatar(av, p.steamid64, 'sm') +
           '<a href="/u/' + encodeURIComponent(p.steamid64) + '">' + Q.esc(p.display_name || p.steamid64) + '</a></div></div>';
       }).join('') : '<div class="tiny muted">No players.</div>') +
       '</div>';
@@ -113,6 +114,14 @@
       '</div>';
   }
 
+  function voiceMuteRow(p) {
+    const muted = Q.isPeerMuted && Q.isPeerMuted(p.steamid64);
+    return '<div class="voice-mute-row' + (muted ? ' muted' : '') + '">' +
+      '<span class="voice-mute-name">' + Q.esc(p.display_name || p.steamid64) + '</span>' +
+      '<button type="button" class="btn btn-sm ' + (muted ? 'btn-primary' : 'btn-ghost') + '" data-voice-mute="' + Q.esc(p.steamid64) + '">' +
+      (muted ? 'Unmute' : 'Mute') + '</button></div>';
+  }
+
   function voicePanel(m, players, you) {
     if (!you || ['veto', 'knife', 'active'].indexOf(m.state) < 0) return '';
     const me = players.find(function (p) { return p.steamid64 === you; });
@@ -126,8 +135,16 @@
         '<button class="btn btn-sm" id="team-voice-btn">Join team voice</button>' +
         '<span class="tiny muted" id="voice-status"></span>' +
       '</div>' +
-      '<div class="field" style="margin-top:10px;max-width:340px"><label for="match-output">Headset / speakers</label>' +
+      '<div class="form-row" style="margin-top:12px;max-width:560px">' +
+        '<div class="field" style="margin-bottom:0"><label for="match-mic-vol">Mic volume <span data-mic-volume-val>100%</span></label>' +
+          '<input id="match-mic-vol" type="range" min="0" max="200" step="5" data-mic-volume aria-label="Microphone volume"></div>' +
+        '<div class="field" style="margin-bottom:0"><label for="match-output-vol">Headset volume <span data-output-volume-val>100%</span></label>' +
+          '<input id="match-output-vol" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume"></div>' +
+      '</div>' +
+      '<div class="field" style="margin-top:12px;max-width:340px"><label for="match-output">Headset / speakers</label>' +
         '<select id="match-output" data-output-select><option value="">Default</option></select></div>' +
+      '<div class="voice-mute-list"><div class="tiny muted">Mute a teammate for yourself (saved to your account):</div>' +
+        mates.map(voiceMuteRow).join('') + '</div>' +
       '</div>';
   }
 
@@ -184,7 +201,9 @@
           ? '<div class="table-wrap"><table><thead><tr><th>Player</th><th>Result</th><th>K / D / A</th><th>ADR</th><th>HS%</th><th>KAST</th><th>Rating</th><th>ELO Δ</th><th>Confirmed</th></tr></thead><tbody>' +
             players.map(function (p) {
               const delta = (p.elo_after || 0) - (p.elo_before || 0);
-              return '<tr><td><span class="lb-agent">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="" style="width:24px;height:24px">' : '') +
+              const av = '<span class="avatar-box match-av ' + Q.esc(p.frame || 'frame-none') + '">' +
+                (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : '') + '</span>';
+              return '<tr><td><span class="lb-agent">' + Q.voiceAvatar(av, p.steamid64, 'sm') +
                 '<a href="/u/' + encodeURIComponent(p.steamid64) + '">' + Q.esc(p.display_name || p.steamid64) + '</a></span></td>' +
                 '<td class="' + (p.result === 'W' ? 'win' : p.result === 'L' ? 'loss' : 'draw') + '">' + Q.esc(p.result || 'n/a') + '</td>' +
                 '<td>' + p.kills + ' / ' + p.deaths + ' / ' + p.assists + '</td><td>' + p.adr + '</td><td>' + p.hs_pct + '%</td>' +
@@ -208,6 +227,19 @@
             '</div><button class="btn btn-primary" type="submit">Confirm my stats</button></form></div>'
           : '');
 
+      if (Q.syncVolumeControls) Q.syncVolumeControls();
+      if (Q.applyVoiceSpeaking) Q.applyVoiceSpeaking();
+      document.querySelectorAll('[data-voice-mute]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!Q.togglePeerMute) return;
+          const muted = Q.togglePeerMute(b.dataset.voiceMute);
+          b.textContent = muted ? 'Unmute' : 'Mute';
+          b.classList.toggle('btn-primary', muted);
+          b.classList.toggle('btn-ghost', !muted);
+          const row = b.closest('.voice-mute-row');
+          if (row) row.classList.toggle('muted', muted);
+        });
+      });
       document.querySelectorAll('.veto-map[data-map]:not(:disabled)').forEach(function (b) {
         b.addEventListener('click', async function () {
           try {

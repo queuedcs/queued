@@ -327,6 +327,16 @@ def public_config(conn, private: bool = False) -> dict:
     }
 
 
+def clamp_volume(value, default: int = 100) -> int:
+    """Voice volumes are whole percentages from 0 to 200 (100 = normal)."""
+    try:
+        if isinstance(value, bool):
+            return default
+        return max(0, min(200, int(value)))
+    except (TypeError, ValueError):
+        return default
+
+
 def user_public(conn, steamid64: str, private: bool = False) -> dict:
     row = conn.execute("SELECT * FROM users WHERE steamid64=?", (steamid64,)).fetchone()
     if not row:
@@ -409,6 +419,13 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         u["pttKey"] = u.get("ptt_key") or "KeyV"
         u["micDevice"] = u.get("mic_device") or ""
         u["audioOutput"] = u.get("audio_output") or ""
+        u["micVolume"] = clamp_volume(u.get("mic_volume"), 100)
+        u["outputVolume"] = clamp_volume(u.get("output_volume"), 100)
+        u["voiceMutes"] = [
+            r["muted"] for r in conn.execute(
+                "SELECT muted FROM voice_mutes WHERE muter=? ORDER BY created_at, muted", (steamid64,)
+            )
+        ]
     u.pop("invite_code", None)
     u.pop("invited_by", None)
     u.pop("custom_name", None)
@@ -419,6 +436,8 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u.pop("ptt_key", None)
     u.pop("mic_device", None)
     u.pop("audio_output", None)
+    u.pop("mic_volume", None)
+    u.pop("output_volume", None)
     u.pop("readied_at", None)
     u.pop("client_member", None)
     return u
@@ -2055,6 +2074,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.save_voice_settings(conn, sid, data)
                 return
+            if path == "/api/voice/mute":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.save_voice_mute(conn, sid, data)
+                return
             if path == "/api/voice/signal":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -2891,12 +2916,58 @@ class Handler(BaseHTTPRequestHandler):
         if output and not re.fullmatch(r"[A-Za-z0-9_\-]{1,200}", output):
             self.send_json({"error": "bad output device"}, 400)
             return
+        row = conn.execute("SELECT mic_volume, output_volume FROM users WHERE steamid64=?", (sid,)).fetchone()
+        cur_mic = clamp_volume(row["mic_volume"], 100) if row else 100
+        cur_out = clamp_volume(row["output_volume"], 100) if row else 100
+
+        def volume_value(raw):
+            if isinstance(raw, bool):
+                raise ValueError
+            n = int(raw)
+            if n < 0 or n > 200:
+                raise ValueError
+            return n
+
+        try:
+            mic_vol = volume_value(data["micVolume"]) if "micVolume" in data else cur_mic
+            out_vol = volume_value(data["outputVolume"]) if "outputVolume" in data else cur_out
+        except (TypeError, ValueError, KeyError):
+            self.send_json({"error": "micVolume and outputVolume must be whole numbers from 0 to 200"}, 400)
+            return
         conn.execute(
-            "UPDATE users SET mic_mode=?, ptt_key=?, mic_device=?, audio_output=? WHERE steamid64=?",
-            (mode, key or "KeyV", device, output, sid),
+            "UPDATE users SET mic_mode=?, ptt_key=?, mic_device=?, audio_output=?, mic_volume=?, output_volume=? "
+            "WHERE steamid64=?",
+            (mode, key or "KeyV", device, output, mic_vol, out_vol, sid),
         )
         conn.commit()
-        self.send_json({"ok": True})
+        self.send_json({"ok": True, "micVolume": mic_vol, "outputVolume": out_vol})
+
+    def save_voice_mute(self, conn, sid, data):
+        if not rate_ok(sid, "voice-mute", 60, 60):
+            self.send_json({"error": "Too many mute changes. Try again shortly."}, 429)
+            return
+        target = str(data.get("steamid64", "")).strip()
+        muted = bool(data.get("muted", True))
+        if not target or target == sid:
+            self.send_json({"error": "invalid player"}, 400)
+            return
+        if not conn.execute("SELECT 1 FROM users WHERE steamid64=?", (target,)).fetchone():
+            self.send_json({"error": "player not found"}, 404)
+            return
+        if muted:
+            conn.execute(
+                "INSERT OR IGNORE INTO voice_mutes (muter, muted, created_at) VALUES (?,?,?)",
+                (sid, target, now()),
+            )
+        else:
+            conn.execute("DELETE FROM voice_mutes WHERE muter=? AND muted=?", (sid, target))
+        conn.commit()
+        mutes = [
+            r["muted"] for r in conn.execute(
+                "SELECT muted FROM voice_mutes WHERE muter=? ORDER BY created_at, muted", (sid,)
+            )
+        ]
+        self.send_json({"ok": True, "muted": muted, "voiceMutes": mutes})
 
     def voice_signal(self, conn, sid, data):
         if not rate_ok(sid, "voice-signal", 120, 60):

@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS users (
     membership TEXT NOT NULL DEFAULT 'free',
     membership_expires_at INTEGER NOT NULL DEFAULT 0,
     readied_at INTEGER NOT NULL DEFAULT 0,
+    mic_volume INTEGER NOT NULL DEFAULT 100,
+    output_volume INTEGER NOT NULL DEFAULT 100,
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER NOT NULL
 );
@@ -125,6 +127,13 @@ CREATE TABLE IF NOT EXISTS voice_signals (
     kind TEXT NOT NULL,
     payload TEXT NOT NULL,
     created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS voice_mutes (
+    muter TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    muted TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (muter, muted)
 );
 
 CREATE TABLE IF NOT EXISTS match_veto (
@@ -405,6 +414,8 @@ def migrate(conn) -> None:
         "mic_device": "TEXT NOT NULL DEFAULT ''",
         "audio_output": "TEXT NOT NULL DEFAULT ''",
         "readied_at": "INTEGER NOT NULL DEFAULT 0",
+        "mic_volume": "INTEGER NOT NULL DEFAULT 100",
+        "output_volume": "INTEGER NOT NULL DEFAULT 100",
     }
     for col, decl in additions.items():
         if col not in existing:
