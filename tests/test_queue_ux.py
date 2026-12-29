@@ -38,6 +38,12 @@ for needle in (
     "Array.isArray(cfg.openRegions)", "matchmakingOpen",
     "Queueing is closed until the owner opens servers.",
     "if (!locked && !state.lobby) await ensureLobby();",
+    "return { inQueue: branded, inMatch: inMatch, guestInLobby: guestInLobby };",
+    "const leaveBtn = $('leave-btn');",
+    "const canLeave = !!l && !qs.inMatch && (qs.inQueue || qs.guestInLobby);",
+    "leaveBtn.hidden = !canLeave;",
+    "leaveBtn.disabled = !canLeave;",
+    "leaveBtn.textContent = qs.guestInLobby ? 'Leave lobby' : 'Leave queue';",
 ):
     assert needle in lobby_js, "lobby.js missing " + needle
 for bad in ("queue-btn", "Ready up", "Queued up"):
@@ -94,6 +100,13 @@ with db.connect() as conn:
     real_season = app.season_info
     orig_current_user = app.Handler.current_user
     try:
+        # Not in queue yet: leave is rejected server-side and the waiting lobby is untouched.
+        h.lobby_action(conn, SID, "LQ1", {"action": "leave"})
+        row = conn.execute("SELECT host_ready, state FROM lobbies WHERE id='LQ1'").fetchone()
+        print("leave while not queued:", cap["status"], cap["obj"].get("error"))
+        assert cap["status"] == 409 and cap["obj"].get("notQueued") is True
+        assert row["state"] == "waiting" and row["host_ready"] == 0
+        cap.clear()
         app.season_info = lambda: {**season, "state": "upcoming", "name": "Season One"}
         # Owner trigger OFF: Queue up rejected even though the season date is the only other gate.
         h.lobby_action(conn, SID, "LQ1", {"action": "ready", "ready": True})
@@ -152,6 +165,18 @@ with db.connect() as conn:
         h.api_get("/api/lobby", {})
         assert cap["status"] == 200 and cap["obj"]["openRegions"] == [] and cap["obj"]["matchmakingOpen"] is False
         assert cap["obj"]["lobby"]["id"] == "LQ1"
+        # Leave is allowed once actually queued (finding), and cancels the search lobby.
+        cap.clear()
+        h.lobby_action(conn, SID, "LQ1", {"action": "leave"})
+        assert cap["status"] == 409 and cap["obj"].get("notQueued") is True
+        conn.execute("UPDATE settings SET value='1' WHERE key='matchmaking_open'")
+        conn.execute("UPDATE lobbies SET state='finding', host_ready=1, search_started_at=? WHERE id='LQ1'", (now,))
+        conn.commit()
+        cap.clear()
+        h.lobby_action(conn, SID, "LQ1", {"action": "leave"})
+        row = conn.execute("SELECT state FROM lobbies WHERE id='LQ1'").fetchone()
+        print("leave while queued:", cap["status"], row["state"])
+        assert cap["status"] == 200 and row["state"] == "cancelled"
     finally:
         app.season_info = real_season
         app.Handler.current_user = orig_current_user

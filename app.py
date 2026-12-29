@@ -2921,6 +2921,16 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "Your match is already in progress", "inMatch": True, "matchId": live["id"],
                     }, 409)
                     return
+            # Leave queue only applies while actually queued (or to exit/close a paused duo lobby).
+            own_ready = lob["host_ready"] if is_host else lob["guest_ready"]
+            in_queue = lob["state"] == "finding" or (
+                bool(own_ready)
+                and get_settings(conn).get("matchmaking_open", "0") == "1"
+                and region_server_ready(conn, lob["region"])
+            )
+            if not in_queue and not lob["guest"]:
+                self.send_json({"error": "You are not in queue", "notQueued": True}, 409)
+                return
             if is_host:
                 conn.execute("UPDATE lobbies SET state='cancelled', updated_at=? WHERE id=?", (st, lob["id"]))
             else:

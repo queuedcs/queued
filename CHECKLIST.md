@@ -772,6 +772,7 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Season countdown | Banner shows month-level `January 2027` / `March 2027` labels (no ticking days/hours clock, no exact date exposed in public API); exact boundaries stay server-side in `config.py` | `test_queue_ux.py`, `test_seo.py` |
 | Single Queue up button | Removed the old `queue-btn` -> Ready up two-step. The Play lobby creates/mounts the single main button as **Queue up** (disabled until owner trigger + live server region); clicking it sends Queue up and the button flips to a branded **QUEUED** wordmark (Q tile + spaced display caps, glow, reduced-motion safe). Leaving queue returns to Queue up. Copy updated from Ready up to Queue up across site | `test_queue_ux.py`, `test_webapp.py`, `test_voice.py`; check.py |
 | Docs/tests | Added `tests/test_queue_ux.py` to README + GitHub workflow; updated access/SEO/service copy and env docs | full 16-suite run + `check.py` on staging; live smoke after deploy |
+| Leave queue gating | **Leave queue is hidden and disabled unless the player is actually queued** (`QUEUED` state); once queued it appears/enables so they can leave. Paused duo lobby shows `Leave lobby`. Backend rejects `leave` when not queued with 409 `notQueued` (except exiting a duo lobby) | `test_queue_ux.py` (UI strings + 409 notQueued + allowed while finding), `test_audit_fixes.py` (H3/H4) |
 
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).

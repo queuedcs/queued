@@ -431,6 +431,7 @@
     qbtn.disabled = qdisabled;
     qbtn.title = (!queued && !inMatch && !guestInLobby && !openForRegion)
       ? 'Queueing is closed until the owner opens servers.' : '';
+    return { inQueue: branded, inMatch: inMatch, guestInLobby: guestInLobby };
   }
 
   function renderLobby() {
@@ -438,9 +439,14 @@
     const isHost = l && l.host === hostId();
     renderRegion();
     renderMatchStatus();
-    renderQueueButton(l);
+    const qs = renderQueueButton(l);
+    // Leave queue is only actionable while actually queued (or to exit a paused duo lobby).
+    const leaveBtn = $('leave-btn');
+    const canLeave = !!l && !qs.inMatch && (qs.inQueue || qs.guestInLobby);
+    leaveBtn.hidden = !canLeave;
+    leaveBtn.disabled = !canLeave;
+    leaveBtn.textContent = qs.guestInLobby ? 'Leave lobby' : 'Leave queue';
     $('invite-btn').hidden = !l;
-    $('leave-btn').hidden = !l;
 
     if (!l) {
       renderAgent('slot-host', 'figure-host', 'name-host', 'status-host', state.user, false);
@@ -468,7 +474,6 @@
 
     const inMatch = l.state === 'found' && !!l.match_id;
     $('invite-btn').disabled = inMatch || !isHost || !!l.guest || !!l.pendingInvite || ['waiting', 'ready'].indexOf(l.state) < 0;
-    $('leave-btn').disabled = inMatch;
     if (l.state === 'finding' && l.search_started_at) {
       $('search-timer').textContent = Math.max(0, Math.floor(Date.now() / 1000) - l.search_started_at) + 's searching';
     } else {
@@ -625,7 +630,10 @@
       if (!Q.micStream) { Q.micPrompt(doReady); return; }
       doReady();
     });
-    $('leave-btn').addEventListener('click', function () { act('leave'); });
+    $('leave-btn').addEventListener('click', function () {
+      if (!state.lobby || this.hidden || this.disabled) return;
+      act('leave');
+    });
     const lobbyMute = $('lobby-mute-btn');
     if (lobbyMute) lobbyMute.addEventListener('click', function () {
       const sid = this.dataset.sid;

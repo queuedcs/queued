@@ -373,7 +373,8 @@ with db.connect() as conn:
     lobby_js = text("static/js/lobby.js")
     assert "const inMatch = l.state === 'found' && !!l.match_id;" in lobby_js
     assert "inMatch && l.matchState === 'accepting'" in lobby_js
-    assert "$('leave-btn').disabled = inMatch;" in lobby_js
+    assert "const canLeave = !!l && !qs.inMatch && (qs.inQueue || qs.guestInLobby);" in lobby_js
+    assert "leaveBtn.hidden = !canLeave;" in lobby_js and "leaveBtn.disabled = !canLeave;" in lobby_js
     print("H3 finished-match lobby release + stale filter: ok")
 
     # H4: no new lobby / ready / leave while in a live match; matchmaker skips live-match hosts.
