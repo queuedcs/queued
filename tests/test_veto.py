@@ -53,7 +53,8 @@ assert "hero-slide-cache" in home_js and "cache-b" in home_js
 for needle in (
     ".hero-slide img { width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.05);",
     ".hero-slide.hero-slide-cache img { transform:scale(1.14); }",
-    ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 70px; overflow: hidden; }",
+    ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 52px; overflow: hidden; }",
+    ".hero + .section { padding-top: 42px; }",
     ".hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }",
     ".hero-slides { position:relative;min-height:460px;",
 ):
