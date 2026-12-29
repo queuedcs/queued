@@ -29,6 +29,12 @@ def add_lobby(conn, n, sid, region="NA", mode="solo", guest=None):
 with db.connect() as conn:
     conn.executescript(db.SCHEMA)
     db.migrate(conn)
+    for reg in ("NA", "EU", "ASIA"):
+        conn.execute(
+            "INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+            "VALUES (?,?,?,'manual','','203.0.113.10:27015','127.0.0.1:27015','steam://connect/203.0.113.10:27015','online',20,?,?)",
+            ("srv-mm" if reg == "NA" else "srv-mm-" + reg, "Test " + reg, reg, now, now),
+        )
     for i in range(1, 21):
         add_user(conn, i, 1000 + i * 50)
     for i in range(1, 10):
@@ -43,6 +49,9 @@ with db.connect() as conn:
     print("10 players:", made)
     assert len(made) == 1
     mid = made[0]
+    reserved = conn.execute("SELECT server_id FROM matches WHERE id=?", (mid,)).fetchone()["server_id"]
+    print("match reserved server:", reserved)
+    assert reserved == "srv-mm"
     teams = conn.execute("SELECT team, COUNT(*) FROM match_players WHERE match_id=? GROUP BY team", (mid,)).fetchall()
     counts = {r[0]: r[1] for r in teams}
     elos = {r["team"]: r["s"] for r in conn.execute(

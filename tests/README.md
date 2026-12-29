@@ -11,6 +11,7 @@ python3 tests/test_wave2.py        # duo disable, browser-only sessions, subscri
 python3 tests/test_wave3.py        # staff naming cleanup, legacy env mapping, client removal audit
 python3 tests/test_shared.py       # unguessable streaming share links for large files
 python3 tests/test_cs2_plugin.py   # CS2 plugin roster lookup, RCON match push, server key, match_end payload, duplicate report
+python3 tests/test_servers.py      # server inventory: rcon_addr migration, capacity reservation, region gating
 python3 tests/test_voice.py        # headset/output routing, friend-only lobby voice, teammate-only match voice
 python3 tests/test_access.py       # access-code vouch gate, profile codes, ready-up activation, chain redemption
 python3 tests/test_webapp.py       # Play status/web-app cards, popup launcher, backend queue-gate + headers audit

@@ -141,6 +141,11 @@ with db.connect() as conn:
     assert row["host_ready"] == 1 and row["state"] != "finding"
     conn.execute("UPDATE settings SET value='1' WHERE key='matchmaking_open'")
     conn.execute("UPDATE settings SET value='1.2.3.4:27015' WHERE key='server_addr'")
+    conn.execute(
+        "INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+        "VALUES ('srv-sep','Sep NA','NA','manual','','1.2.3.4:27015','127.0.0.1:27015','steam://connect/1.2.3.4:27015','online',1,?,?)",
+        (now, now),
+    )
     conn.execute("UPDATE lobbies SET host_ready=0 WHERE id='L1'")
     conn.commit()
     cap2.clear()
@@ -148,6 +153,26 @@ with db.connect() as conn:
     row = conn.execute("SELECT host_ready, state, search_started_at FROM lobbies WHERE id='L1'").fetchone()
     print("ready with live server:", dict(row))
     assert row["host_ready"] == 1 and row["state"] == "finding" and row["search_started_at"]
+    assert app.public_config(conn, False)["matchmakingOpen"] is True
+    conn.execute("UPDATE servers SET status='offline' WHERE id='srv-sep'")
+    assert app.public_config(conn, False)["matchmakingOpen"] is False
+    conn.execute("UPDATE servers SET status='online' WHERE id='srv-sep'")
+    conn.commit()
+    # Region gate: once the NA server is offline, EU/NA lobbies cannot enter search.
+    conn.execute("UPDATE lobbies SET host_ready=0, state='waiting' WHERE id='L1'")
+    conn.execute("UPDATE servers SET region='EU' WHERE id='srv-sep'")
+    conn.commit()
+    cap2.clear()
+    h2.lobby_action(conn, A, "L1", {"action": "ready", "ready": True})
+    row = conn.execute("SELECT host_ready, state FROM lobbies WHERE id='L1'").fetchone()
+    print("ready with no NA server:", dict(row))
+    assert row["host_ready"] == 1 and row["state"] == "waiting"
+    cap2.clear()
+    h2.lobby_action(conn, A, "L1", {"action": "start"})
+    print("start with no NA server:", cap2["status"], cap2["obj"].get("error"))
+    assert cap2["status"] == 409 and cap2["obj"].get("serverReady") is False
+    conn.execute("UPDATE servers SET region='NA' WHERE id='srv-sep'")
+    conn.commit()
     app.season_info = lambda: {}
     conn.execute("UPDATE lobbies SET host_ready=0, state='waiting' WHERE id='L1'")
     conn.commit()

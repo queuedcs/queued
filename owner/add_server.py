@@ -23,6 +23,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--region", choices=PLAY_REGIONS)
     ap.add_argument("--addr", default="")
+    ap.add_argument("--rcon-addr", default="", help="local/LAN RCON target (default: --addr); use 127.0.0.1:27015 for a same-box server")
     ap.add_argument("--label", default="")
     ap.add_argument("--connect-url", default="")
     ap.add_argument("--provider", default="manual", choices=["manual", "dathost"])
@@ -47,13 +48,17 @@ def main():
         if not re.fullmatch(r"[^\s:]+:\d{2,5}", args.addr):
             print("addr must look like IP:PORT or host:PORT")
             sys.exit(1)
+        rcon_addr = (args.rcon_addr or "").strip()
+        if rcon_addr and not re.fullmatch(r"[^\s:]+:\d{2,5}", rcon_addr):
+            print("--rcon-addr must look like IP:PORT or host:PORT")
+            sys.exit(1)
         sid = secrets.token_hex(6)
         connect_url = args.connect_url or ("steam://connect/" + args.addr)
         conn.execute(
-            """INSERT INTO servers (id,label,region,provider,provider_ref,addr,connect_url,status,max_matches,last_seen_at,created_at)
-               VALUES (?,?,?,?,?,?,?,'online',?,?,?)""",
+            """INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at)
+               VALUES (?,?,?,?,?,?,?,?,'online',?,?,?)""",
             (sid, args.label[:60], args.region, args.provider, args.provider_ref[:80],
-             args.addr[:80], connect_url[:200], max(1, min(20, args.max_matches)), now(), now()),
+             args.addr[:80], rcon_addr[:80], connect_url[:200], max(1, min(20, args.max_matches)), now(), now()),
         )
         conn.commit()
         print("added", sid, args.region, args.addr)

@@ -128,6 +128,7 @@ def push_match_start(mid: str) -> bool:
         if not match or match["state"] != "active":
             return False
         addr = (match["server_addr"] or "").strip()
+        rcon_target = addr
         if match["server_id"]:
             srv = conn.execute("SELECT * FROM servers WHERE id=?", (match["server_id"],)).fetchone()
             if srv:
@@ -135,15 +136,18 @@ def push_match_start(mid: str) -> bool:
                     # DatHost matches start through the DatHost Match API.
                     return False
                 addr = addr or (srv["addr"] or "").strip()
-    if not addr:
+                # A same-box/LAN server can keep RCON on loopback while players
+                # connect through the public address.
+                rcon_target = (srv["rcon_addr"] or "").strip() or addr
+    if not rcon_target:
         return False
     command = "css_queued_match " + mid
     try:
-        reply = send_command(addr, password, command)
+        reply = send_command(rcon_target, password, command)
     except Exception as exc:
-        _log_event(mid, {"addr": addr, "ok": False, "command": command, "error": str(exc)[:300]}, False)
+        _log_event(mid, {"addr": rcon_target, "ok": False, "command": command, "error": str(exc)[:300]}, False)
         return False
-    _log_event(mid, {"addr": addr, "ok": True, "command": command, "reply": reply[:300]}, True)
+    _log_event(mid, {"addr": rcon_target, "ok": True, "command": command, "reply": reply[:300]}, True)
     return True
 
 

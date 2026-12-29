@@ -19,7 +19,21 @@ def balance_teams(players: list[dict]) -> tuple[list[dict], list[dict]]:
     return t1, t2
 
 
-def make_match(conn, region: str, rows: list) -> str:
+def pick_server(conn, region: str) -> dict:
+    """Pick an online server with spare capacity in this region, if any."""
+    row = conn.execute(
+        """SELECT s.* FROM servers s WHERE s.region=? AND s.status='online'
+             AND (SELECT COUNT(*) FROM matches m WHERE m.server_id=s.id
+                  AND m.state IN ('accepting','scheduled','veto','knife','active')) < s.max_matches
+           ORDER BY (SELECT COUNT(*) FROM matches m WHERE m.server_id=s.id
+                     AND m.state IN ('accepting','scheduled','veto','knife','active')) ASC,
+                    s.created_at ASC LIMIT 1""",
+        (region,),
+    ).fetchone()
+    return dict(row) if row else {}
+
+
+def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
     players = []
     for r in rows:
         u = conn.execute(
@@ -33,8 +47,8 @@ def make_match(conn, region: str, rows: list) -> str:
     mid = secrets.token_hex(8)
     t = now()
     conn.execute(
-        "INSERT INTO matches (id,region,mode,map,state,accept_deadline,created_at) VALUES (?,?,'solo','','accepting',?,?)",
-        (mid, region, t + ACCEPT_WINDOW, t),
+        "INSERT INTO matches (id,region,mode,map,state,accept_deadline,created_at,server_id) VALUES (?,?,'solo','','accepting',?,?,?)",
+        (mid, region, t + ACCEPT_WINDOW, t, server_id),
     )
     for team, group in (("T1", t1), ("T2", t2)):
         for p in group:
@@ -136,7 +150,12 @@ def form_matches(conn) -> list[str]:
             if len(rows) < 10:
                 conn.commit()
                 break
-            mid = make_match(conn, region, rows)
+            srv = pick_server(conn, region)
+            if not srv:
+                # Wait for a free server instead of forming a match nobody can host.
+                conn.commit()
+                break
+            mid = make_match(conn, region, rows, srv["id"])
             if not mid:
                 conn.commit()
                 break

@@ -18,17 +18,20 @@ two matches to the same instance.
 1. Install SteamCMD and download the CS2 dedicated server (app 730) to `~/cs2`.
 2. Sign in to Steam once for the server files, and create a Game Server Login Token (GSLT) for the
    server account.
-3. Put a `queued.cfg` in `~/cs2/game/cs2/cfg/` with the competitive settings
+3. Put a `queued.cfg` in `~/cs2/game/csgo/cfg/` with the competitive settings
    (round time, buy time, overtime, max rounds, `sv_setsteamaccount`).
-4. Forward 27015 UDP/TCP (and GOTV 27020) on the router to the Linux box.
+4. Forward only UDP 27015 (game) and UDP 27020 (GOTV) on the router to the Linux
+   box's reserved LAN IP. Do not forward TCP 27015: RCON stays on loopback.
 5. Copy `systemd/cs2-server.service` to `~/.config/systemd/user/`, run
    `systemctl --user daemon-reload && systemctl --user enable --now cs2-server.service`.
 6. Register it:
-   `python3 owner/add_server.py --region NA --addr <public-ip>:27015 --label "Home NA" --max-matches 1`.
-7. The site assigns it when a veto finishes, sends the match id to the server over
-   RCON (`CS2_RCON_PASSWORD` in `owner/queued.env`, same as `rcon_password`), and
-   shows the `connect IP:PORT` command. See `deploy/LINUX.md` for the plugin and
-   RCON setup.
+   `python3 owner/add_server.py --region NA --addr <public-ip>:27015 --rcon-addr 127.0.0.1:27015 --label "Home NA" --max-matches 1`.
+7. Open matchmaking with `python3 owner/set_server.py --addr <public-ip>:27015 --open`.
+   Lobbies in a region without an online server stay in `waiting`/`finding`, and
+   no match forms until a server in that region has spare capacity. When a veto
+   finishes, the site sends the match id to the server over local RCON
+   (`CS2_RCON_PASSWORD` in `owner/queued.env`, same as `rcon_password`) and shows
+   the `connect IP:PORT` command. See `deploy/LINUX.md` for the plugin and RCON setup.
 
 ## More than one instance
 Run a second copy on port 27016 with its own unit and a second `add_server.py` entry. Keep

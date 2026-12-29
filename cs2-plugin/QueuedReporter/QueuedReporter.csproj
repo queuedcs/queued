@@ -1,18 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <AssemblyName>QueuedReporter</AssemblyName>
     <RootNamespace>QueuedReporter</RootNamespace>
     <CssApiPath Condition="'$(CssApiPath)' == ''">$(HOME)/cs2/game/csgo/addons/counterstrikesharp/api/CounterStrikeSharp.API.dll</CssApiPath>
+    <CssApiDir>$([System.IO.Path]::GetDirectoryName('$(CssApiPath)'))</CssApiDir>
   </PropertyGroup>
 
   <ItemGroup>
     <Reference Include="CounterStrikeSharp.API">
       <HintPath>$(CssApiPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions">
+      <HintPath>$(CssApiDir)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

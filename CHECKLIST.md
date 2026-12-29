@@ -721,6 +721,15 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Backend audit | Added defense-in-depth `has_queue_access` check to lobby `invite` action (host can only invite while verified); safe `.get("canMatchmake")`; added `X-Frame-Options: DENY`, `Permissions-Policy: microphone=(self), camera=(), geolocation=()`, CSP `object-src 'none'` + `form-action 'self'`; existing CSP/XCTO/Referrer-Policy kept | `test_webapp.py` header assertions + invite/ready/start/accept gates; live `smoke.py` checks headers |
 | Focus | Main priority remains browser-only web app experience; no EXE/client/PWA-install/download artifacts restored | `check.py`, `test_wave3.py`, `test_webapp.py` |
 
+## Round 58: hosted CS2 server readiness (inventory, capacity, local RCON, plugin build)
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Local RCON target | `servers.rcon_addr` column (migrated in place); `owner/add_server.py --rcon-addr 127.0.0.1:27015` keeps RCON on loopback for a same-box server while players still connect to the public `addr`. RCON pushes use `rcon_addr` when set | `test_servers.py` migration + `test_cs2_plugin.py` local-rcon case; live DB migrated after backup |
+| Capacity + region gating | `matchmaker.pick_server` picks only online servers in the region with spare capacity; matches reserve `server_id` at formation and wait in `finding` if no slot is free. Lobby ready/start require an online server for the lobby region; veto cannot finish into an active match without a server (last ban rolled back, 409 `serverReady:false`); `matchmakingOpen` in `/api/config` requires an online server | `test_servers.py` (reservation, capacity 1/2, release on cancel/finish, EU without server, GSLT helper), `test_matchmaking.py`, `test_separation.py`, `test_cs2_plugin.py` |
+| Plugin build | CounterStrikeSharp 1.0.381 `with-runtime` runs on .NET 10; `QueuedReporter.csproj` targets `net10.0` and references `Microsoft.Extensions.Logging.Abstractions` from the CSS API folder. Built clean (0 warnings, 0 errors) on the Linux box against the real CSS 1.0.381 API | `dotnet build -c Release` on box |
+| Host + docs | Ethernet `enp0s31f6` switched from link-local to DHCP (`192.168.1.31`, default route); `owner/set_gslt.py` hidden-prompt GSLT helper; LINUX.md/GAME_SERVER.md/tests README/CI updated for `--rcon-addr`, UDP-only public ports, GSLT helper and .NET 10 | all 12 suites + `check.py` + live `smoke.py`; live `/api/server/*` returns 401 without key |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

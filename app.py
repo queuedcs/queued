@@ -305,7 +305,11 @@ def public_config(conn, private: bool = False) -> dict:
         "mapPool": MAP_POOL,
         "announcement": s.get("announcement", ""),
         "serverAddr": s.get("server_addr", "") if private else "",
-        "matchmakingOpen": s.get("matchmaking_open", "0") == "1",
+        "matchmakingOpen": (
+            s.get("matchmaking_open", "0") == "1"
+            and bool(s.get("server_addr"))
+            and any_server_online(conn)
+        ),
         "rewards": rank_rewards(),
         "rewardSlots": 10,
         "counts": {
@@ -639,14 +643,35 @@ def match_region(conn, mid: str, fallback: str = "NA") -> str:
 def assign_server(conn, region: str) -> dict:
     row = conn.execute(
         """SELECT s.*, (SELECT COUNT(*) FROM matches m
-                        WHERE m.server_id=s.id AND m.state IN ('scheduled','veto','knife','active')) AS load
+                        WHERE m.server_id=s.id AND m.state IN ('accepting','scheduled','veto','knife','active')) AS load
            FROM servers s WHERE s.region=? AND s.status='online'
              AND (SELECT COUNT(*) FROM matches m
-                  WHERE m.server_id=s.id AND m.state IN ('scheduled','veto','knife','active')) < s.max_matches
+                  WHERE m.server_id=s.id AND m.state IN ('accepting','scheduled','veto','knife','active')) < s.max_matches
            ORDER BY load ASC, s.created_at ASC LIMIT 1""",
         (region,),
     ).fetchone()
     return rowdict(row) if row else {}
+
+
+def reserved_server(conn, server_id: str) -> dict:
+    if not server_id:
+        return {}
+    row = conn.execute(
+        "SELECT * FROM servers WHERE id=? AND status='online'", (server_id,)
+    ).fetchone()
+    return rowdict(row) if row else {}
+
+
+def region_has_server(conn, region: str) -> bool:
+    return bool(conn.execute(
+        "SELECT 1 FROM servers WHERE region=? AND status='online' LIMIT 1", (region,)
+    ).fetchone())
+
+
+def any_server_online(conn) -> bool:
+    return bool(conn.execute(
+        "SELECT 1 FROM servers WHERE status='online' LIMIT 1"
+    ).fetchone())
 
 
 def has_shared_match(conn, a: str, b: str) -> bool:
@@ -2487,7 +2512,12 @@ class Handler(BaseHTTPRequestHandler):
                 mark_readied(conn, sid)
             host_ready = val if is_host else lob["host_ready"]
             cfg_now = get_settings(conn)
-            if host_ready and cfg_now.get("matchmaking_open") == "1" and cfg_now.get("server_addr"):
+            if (
+                host_ready
+                and cfg_now.get("matchmaking_open") == "1"
+                and cfg_now.get("server_addr")
+                and region_has_server(conn, lob["region"])
+            ):
                 conn.execute(
                     "UPDATE lobbies SET state='finding', search_started_at=?, updated_at=? WHERE id=?",
                     (st, st, lob["id"]),
@@ -2508,6 +2538,12 @@ class Handler(BaseHTTPRequestHandler):
             if cfg.get("matchmaking_open", "0") != "1" or not cfg.get("server_addr"):
                 self.send_json({
                     "error": "Matchmaking opens when an owner-configured game server is live.",
+                    "serverReady": False,
+                }, 409)
+                return
+            if not region_has_server(conn, lob["region"]):
+                self.send_json({
+                    "error": "No game server is online for " + str(lob["region"] or "this region") + " yet.",
                     "serverReady": False,
                 }, 409)
                 return
@@ -3306,20 +3342,23 @@ class Handler(BaseHTTPRequestHandler):
         push_mid = ""
         if len(left) <= 1:
             region = match_region(conn, mid, match["region"])
-            srv = assign_server(conn, region)
-            if srv:
-                cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
-                conn.execute(
-                    "UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=? WHERE id=?",
-                    (left[0] if left else "", region, srv["id"], srv["addr"], cu, mid),
-                )
-                if srv.get("provider") == "dathost":
-                    provision = mid
-                else:
-                    push_mid = mid
+            srv = reserved_server(conn, match["server_id"] or "") or assign_server(conn, region)
+            if not srv:
+                conn.rollback()
+                self.send_json({
+                    "error": "No game server is online for this match right now. Try your veto pick again once a server is available.",
+                    "serverReady": False,
+                }, 409)
+                return
+            cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
+            conn.execute(
+                "UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=? WHERE id=?",
+                (left[0] if left else "", region, srv["id"], srv["addr"], cu, mid),
+            )
+            if srv.get("provider") == "dathost":
+                provision = mid
             else:
-                conn.execute("UPDATE matches SET map=?, state='active', region=? WHERE id=?",
-                             (left[0] if left else "", region, mid))
+                push_mid = mid
         conn.commit()
         if provision:
             import dathost

@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS servers (
     provider TEXT NOT NULL DEFAULT 'manual',
     provider_ref TEXT NOT NULL DEFAULT '',
     addr TEXT NOT NULL DEFAULT '',
+    rcon_addr TEXT NOT NULL DEFAULT '',
     connect_url TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'online',
     max_matches INTEGER NOT NULL DEFAULT 1,
@@ -512,6 +513,8 @@ def migrate(conn) -> None:
     srv_cols = {r["name"] for r in conn.execute("PRAGMA table_info(servers)")}
     if "max_matches" not in srv_cols:
         conn.execute("ALTER TABLE servers ADD COLUMN max_matches INTEGER NOT NULL DEFAULT 1")
+    if "rcon_addr" not in srv_cols:
+        conn.execute("ALTER TABLE servers ADD COLUMN rcon_addr TEXT NOT NULL DEFAULT ''")
     msg_cols = {r["name"] for r in conn.execute("PRAGMA table_info(messages)")}
     if "read_at" not in msg_cols:
         conn.execute("ALTER TABLE messages ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0")

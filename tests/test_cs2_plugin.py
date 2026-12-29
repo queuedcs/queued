@@ -278,6 +278,32 @@ try:
             assert row["state"] == "active" and row["map"] == MAP_POOL[7]
             assert row["server_id"] == "srv1" and row["server_addr"] == fake.addr
 
+            # 6a. A veto cannot finish into an unhostable active match: with no
+            # online server in the region the last ban is refused and rolled back.
+            NMID = "cs2noserver"
+            conn.execute(
+                "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES (?,?,?,?,?,'veto',?)",
+                (NMID, "EU", "solo", "", "", now),
+            )
+            for sid_, team_ in ((A, "T1"), (B, "T2")):
+                conn.execute(
+                    "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,?,'',1000,1000,0)",
+                    (NMID, sid_, team_),
+                )
+            for i, banned in enumerate(MAP_POOL[:6]):
+                conn.execute(
+                    "INSERT INTO match_veto (match_id,steamid64,team,action,map,created_at) VALUES (?,?,?,?,?,?)",
+                    (NMID, A if i % 2 == 0 else B, "T1" if i % 2 == 0 else "T2", "ban", banned, now + i),
+                )
+            conn.commit()
+            captured.clear()
+            hv.match_veto_action(conn, A, NMID, {"map": MAP_POOL[6]})
+            print("veto without server:", captured["status"], captured["obj"].get("error"))
+            assert captured["status"] == 409 and captured["obj"].get("serverReady") is False
+            nrow = conn.execute("SELECT state, server_id, server_addr FROM matches WHERE id=?", (NMID,)).fetchone()
+            nbans = conn.execute("SELECT COUNT(*) FROM match_veto WHERE match_id=?", (NMID,)).fetchone()[0]
+            assert nrow["state"] == "veto" and nrow["server_id"] == "" and nbans == 6, (dict(nrow), nbans)
+
             # 6. A pending active match is pushed by the retry loop, once.
             RMID = "cs2retry"
             conn.execute(
@@ -295,6 +321,29 @@ try:
                 "SELECT processed FROM server_events WHERE match_id=? AND kind='match_start'", (RMID,)
             ).fetchone()
             assert ev and ev["processed"] == 1
+
+            # 6b. rcon_addr sends RCON to loopback while players connect to the public address.
+            conn.execute(
+                "INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                "VALUES ('srv2','Home NA','NA','manual','','203.0.113.10:27015',?,?,'online',1,?,?)",
+                (fake.addr, "steam://connect/203.0.113.10:27015", now, now),
+            )
+            LMID = "cs2localrcon"
+            conn.execute(
+                "INSERT INTO matches (id,region,mode,pair_key,map,state,server_id,server_addr,created_at) "
+                "VALUES (?,?,?,?,?,'active','srv2',?,?)",
+                (LMID, "NA", "solo", "", "Mirage", "203.0.113.10:27015", now),
+            )
+            conn.commit()
+            fake.commands.clear()
+            ok_local = cs2_rcon.push_match_start(LMID)
+            ev_local = conn.execute(
+                "SELECT processed, payload FROM server_events WHERE match_id=? AND kind='match_start'", (LMID,)
+            ).fetchone()
+            print("local rcon_addr:", ok_local, fake.commands, json.loads(ev_local["payload"]) if ev_local else None)
+            assert ok_local is True and fake.commands == ["css_queued_match " + LMID]
+            assert ev_local and ev_local["processed"] == 1
+            assert json.loads(ev_local["payload"])["addr"] == fake.addr
 
             # 7. A wrong RCON password is logged as an error and never sends a command.
             BMID = "cs2badrcon"

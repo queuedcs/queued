@@ -129,40 +129,60 @@ The official server is installed by SteamCMD and runs as a systemd user service.
 
 1. Install SteamCMD and download app 730 to `~/cs2`:
    `steamcmd +force_install_dir ~/cs2 +login anonymous +app_update 730 validate +quit`.
-2. Create a Game Server Login Token (GSLT) for the server Steam account.
-3. Copy `deploy/cs2/queued.cfg.example` to
-   `~/cs2/game/csgo/cfg/queued.cfg` and set the GSLT, hostname and RCON password.
-4. Allow inbound UDP 27015 (game) and 27020 (GOTV) in the firewall/router.
-   Allow TCP 27015 (RCON) only from the app host IP. Never open TCP 27015 to the
-   internet: the Source RCON protocol sends the password as plain text.
-5. Install the user service:
+2. Copy `deploy/cs2/queued.cfg.example` to
+   `~/cs2/game/csgo/cfg/queued.cfg` and set `hostname` and `rcon_password` (the
+   same value as `CS2_RCON_PASSWORD` in `owner/queued.env`). Leave the GSLT line
+   for the next step.
+3. Install the user service (enable only; it starts after the GSLT is saved):
    ```
    cp systemd/cs2-server.service ~/.config/systemd/user/cs2-server.service
    systemctl --user daemon-reload
-   systemctl --user enable --now cs2-server.service
-   systemctl --user status cs2-server.service --no-pager
+   systemctl --user enable cs2-server.service
    ```
    The unit passes `-usercon` so the server accepts RCON on TCP 27015. It caps
    the server at 3.5 CPU cores, 6 GB RAM and lower priority so the web app stays
    responsive.
+4. Create a Game Server Login Token at
+   https://steamcommunity.com/dev/managegameservers (App ID 730) and save it
+   without pasting it into chat:
+   ```
+   python3 owner/set_gslt.py
+   ```
+   The hidden prompt writes `sv_setsteamaccount "..."` into `queued.cfg` (chmod
+   600) and enables/restarts `cs2-server.service`. Check it with
+   `systemctl --user status cs2-server.service --no-pager`.
+5. Allow inbound UDP 27015 (game) and 27020 (GOTV) in the firewall/router.
+   Do not forward TCP 27015 on the router. When the app runs on the same box,
+   RCON stays on loopback (`127.0.0.1:27015`): no TCP firewall rule is needed.
+   For a separate app host, allow TCP 27015 only from that host's IP. Never open
+   TCP 27015 to the internet: Source RCON sends the password as plain text.
 6. Register the server in Queued and open matchmaking:
    ```
-   python3 owner/add_server.py --region NA --addr <public-ip>:27015 --label "Official NA" --max-matches 1
+   python3 owner/add_server.py --region NA --addr <public-ip>:27015 --rcon-addr 127.0.0.1:27015 --label "Official NA" --max-matches 1
    python3 owner/set_server.py --addr <public-ip>:27015 --open
    ```
-   With Docker Compose, prefix these with `docker compose exec queued`.
+   With Docker Compose, prefix these with `docker compose exec queued` (use
+   `host.docker.internal:27015` or the box LAN IP for `--rcon-addr`).
+   Matchmaking only opens lobbies for regions that have an online `servers` row,
+   and a match is only formed when a server in that region has spare capacity.
+   With `--max-matches 1`, ten players wait in `finding` until the running match
+   finishes and frees the server.
 
 ### Match assignment from the app (RCON)
 
-When the map veto ends, the app sets the match active, picks the server and
-sends the match id to the official server: `css_queued_match <matchId>`. It uses
-Source RCON on TCP 27015 of the server address.
+When the map veto ends, the app sets the match active, picks the reserved server
+and sends the match id to the official server: `css_queued_match <matchId>`. It
+uses Source RCON on TCP 27015 at the server's `rcon_addr` when set (for a
+same-box server, `127.0.0.1:27015`), otherwise at the public `addr`. Players
+still connect through the public `addr`.
 
 Set these values:
 - `rcon_password` in `~/cs2/game/csgo/cfg/queued.cfg`.
 - `CS2_RCON_PASSWORD` in `owner/queued.env` with the same value.
 - `-usercon` in the server start line (`systemd/cs2-server.service` has it).
-- Firewall: TCP 27015 open only to the app host IP.
+- `--rcon-addr 127.0.0.1:27015` on `owner/add_server.py` for a same-box server.
+- Firewall: leave TCP 27015 closed on the router; for a remote app host open it
+  only to that host's IP.
 
 When the push works, the plugin replies `Queued match set to <matchId>` and the
 app records a `match_start` row in `server_events` with `processed=1`. If the
@@ -192,7 +212,10 @@ stays available as a manual fallback.
 1. Install Metamod:Source 2.x and CounterStrikeSharp (the `with-runtime` build)
    into `~/cs2/game/csgo/addons/`, and add the Metamod line to
    `~/cs2/game/csgo/gameinfo.gi` as their install guides say.
-2. Install the .NET 8 SDK on the host or build on another machine.
+2. Install the .NET 10 SDK on the host or build on another machine. The
+   CounterStrikeSharp 1.0.381 `with-runtime` build runs on .NET 10, so the
+   plugin targets `net10.0` (for a different CounterStrikeSharp release, change
+   `TargetFramework` in `QueuedReporter.csproj` to match its runtime).
 3. Build the plugin:
    ```
    cd ~/queued/cs2-plugin/QueuedReporter
@@ -204,8 +227,8 @@ stays available as a manual fallback.
 4. Copy the plugin files. The folder name must match the DLL name:
    ```
    mkdir -p ~/cs2/game/csgo/addons/counterstrikesharp/plugins/QueuedReporter
-   cp bin/Release/net8.0/QueuedReporter.dll \
-      bin/Release/net8.0/QueuedReporter.deps.json \
+   cp bin/Release/net10.0/QueuedReporter.dll \
+      bin/Release/net10.0/QueuedReporter.deps.json \
       ~/cs2/game/csgo/addons/counterstrikesharp/plugins/QueuedReporter/
    ```
 5. Create the plugin config from the example:
