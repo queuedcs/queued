@@ -161,6 +161,9 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
         });
 
         LoadAssignment();
+        // After a server restart mid-match, pick the roster and map back up so
+        // the warmup check and stat tracking can continue.
+        if (_assignedMatchId.Length > 0) _ = FetchRosterAsync(_generation);
         AddTimer(2.0f, CheckWarmupReady, TimerFlags.REPEAT);
         if (Config.ServerApiKey.Length == 0)
             Logger.LogWarning("QueuedReporter: ServerApiKey is empty. Set it in the plugin config.");
@@ -443,7 +446,7 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
             string id = File.ReadAllText(AssignmentFile).Trim();
             if (id.Length == 0 || id.Length > 64 || !id.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '-'))
                 return;
-            lock (_lock) { _assignedMatchId = id; }
+            lock (_lock) { _assignedMatchId = id; _matchId = id; }
             Logger.LogInformation("QueuedReporter: loaded assigned match {MatchId} from disk.", id);
         }
         catch (Exception ex)
