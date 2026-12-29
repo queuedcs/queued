@@ -347,6 +347,8 @@ textarea { min-height: 110px; resize: vertical; }
   background-image: var(--scene-img); background-size: cover; background-position: center;
   opacity: .47; transition: opacity .4s;
 }
+/* Cache scene background: zoomed in only a tad. */
+.stage.has-scene.scene-cache::before { transform: scale(1.05); }
 .stage > * { position: relative; z-index: 1; }
 .queue-pfp { flex: none; }
 

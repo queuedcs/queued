@@ -60,8 +60,11 @@ for needle in (
 ):
     assert needle in css, "app.css missing " + needle
 ljs = text("static/js/lobby.js")
-assert "never in the Play scene slot" in ljs and "b.city !== 'Cache'" in ljs
-print("veto UI/content copy + home slideshow + play scene filter: ok")
+# Cache is back in the Play queue-screen backgrounds, with only a slight zoom on its scene.
+assert "never in the Play scene slot" not in ljs and "b.city !== 'Cache'" not in ljs
+assert "return !!b.image;" in ljs and "scene-cache" in ljs and "classList.toggle('scene-cache', isCache)" in ljs
+assert ".stage.has-scene.scene-cache::before { transform: scale(1.05); }" in css
+print("veto UI/content copy + home slideshow + play scene backgrounds (Cache slight zoom): ok")
 
 
 def handler():

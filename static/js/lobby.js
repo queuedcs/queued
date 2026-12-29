@@ -152,9 +152,9 @@
   let scene = (function () { try { return localStorage.getItem('q-play-scene') || 'tactical'; } catch (_) { return 'tactical'; } })();
 
   function scenePresets() {
-    // Cache stays in the home slideshow and veto tiles, never in the Play scene slot.
+    // Every backdrop (including Cache) can be used as the queue screen background.
     const shots = (state.config.backdrops || []).filter(function (b) {
-      return b.image && b.city !== 'Cache' && String(b.image).indexOf('cache-b') < 0;
+      return !!b.image;
     });
     return [{ id: 'tactical', label: 'No scene' }].concat(shots.map(function (b) {
       return { id: b.image, label: b.city + (b.site ? ' · ' + b.site : ''), image: b.image };
@@ -165,11 +165,14 @@
     const stage = $('stage');
     if (!stage) return;
     if (!scenePresets().some(function (p) { return p.id === scene; })) scene = 'tactical';
+    const isCache = scene !== 'tactical' && String(scene).indexOf('cache-b') >= 0;
     if (scene === 'tactical') {
       stage.classList.remove('has-scene');
+      stage.classList.remove('scene-cache');
       stage.style.removeProperty('--scene-img');
     } else {
       stage.classList.add('has-scene');
+      stage.classList.toggle('scene-cache', isCache);
       stage.style.setProperty('--scene-img', 'url(' + scene + ')');
     }
     document.querySelectorAll('#scene-picks [data-scene]').forEach(function (b) {
