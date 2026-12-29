@@ -96,6 +96,17 @@ wm_block = wm_block[:wm_block.index('}')]
 assert 'color: var(--gold);' in wm_block and '-webkit-text-stroke' not in wm_block, "top-rank #1 watermark should be filled gold in every theme"
 print("home 3 stat cards + exclusive top-rank champion card: ok")
 
+# Home Season One banner restyle stays scoped to #season-strip and keeps the base size metrics.
+for needle in (
+    "#season-strip .season-banner {", "#season-strip .season-banner::before", "#season-strip .season-banner::after",
+    "@keyframes seasonDrift", "@keyframes seasonSheen", "@keyframes seasonDot",
+    "#season-strip .season-copy::before", "#season-strip .season-kicker::before", "#season-strip .season-count",
+    '[data-theme="light"] #season-strip .season-banner',
+):
+    assert needle in home_css, "app.css missing home season banner style " + needle
+assert ".season-banner {\n  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;\n  padding: 16px 22px; margin-bottom: 20px;" in home_css
+print("home Season One banner restyle (size preserved): ok")
+
 # Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,
 # access code from a verified player's profile and the one-match queue code reward.
 # (Brand check in tools/check.py keeps the hero brand-first: no literal "CS2" there.)
