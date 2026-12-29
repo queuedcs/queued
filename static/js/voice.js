@@ -6,6 +6,7 @@
   Q.ptt = { active: false, installed: false, capture: false };
   Q.mutedPlayers = {};
   let voiceSaveTimer = null;
+  let micPending = null;
 
   function clampVolume(v) {
     const n = Number(v);
@@ -270,29 +271,33 @@
   };
   Q.installPTT();
 
-  Q.ensureMic = async function () {
-    if (Q.micStream) return true;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+  Q.ensureMic = function () {
+    if (Q.micStream) return Promise.resolve(true);
+    if (micPending) return micPending;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(false);
     const dev = Q.micDevice();
-    try {
-      Q.micStream = await navigator.mediaDevices.getUserMedia(dev ? { audio: { deviceId: { exact: dev } } } : { audio: true });
-      Q.applyMicMode();
-      ensureLocalAnalyser();
-      Q.refreshAudioDevices();
-      return true;
-    } catch (e) {
-      if (dev) {
-        try {
-          localStorage.removeItem('q-mic-device');
-          Q.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          Q.applyMicMode();
-          ensureLocalAnalyser();
-          Q.refreshAudioDevices();
-          return true;
-        } catch (_) {}
+    micPending = (async function () {
+      try {
+        Q.micStream = await navigator.mediaDevices.getUserMedia(dev ? { audio: { deviceId: { exact: dev } } } : { audio: true });
+        Q.applyMicMode();
+        ensureLocalAnalyser();
+        Q.refreshAudioDevices();
+        return true;
+      } catch (e) {
+        if (dev) {
+          try {
+            localStorage.removeItem('q-mic-device');
+            Q.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            Q.applyMicMode();
+            ensureLocalAnalyser();
+            Q.refreshAudioDevices();
+            return true;
+          } catch (_) {}
+        }
+        return false;
       }
-      return false;
-    }
+    })().then(function (ok) { micPending = null; return ok; }, function () { micPending = null; return false; });
+    return micPending;
   };
 
   if (Q.ready && Q.ready.then) Q.ready.then(function () {

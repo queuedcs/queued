@@ -399,9 +399,16 @@
 
   function renderMatchStatus() {
     const text = $('server-status-text');
+    const card = $('server-status-card');
     const cfg = state.config || {};
     const openRegions = Array.isArray(cfg.openRegions) ? cfg.openRegions : [];
-    if (cfg.matchmakingOpen) {
+    const live = !!cfg.matchmakingOpen;
+    if (card) {
+      card.classList.toggle('on', live);
+      card.classList.toggle('off', !live);
+      card.setAttribute('aria-label', 'Server status: ' + (live ? 'live, queueing open' : 'offline, queueing closed'));
+    }
+    if (live) {
       const where = openRegions.length ? ' for ' + openRegions.join(', ') : '';
       if (text) text.textContent = 'Queueing is open' + where + '. Click Queue up to enter the ladder.';
     } else if (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed') {
@@ -411,7 +418,7 @@
     }
     const mm = $('mm-open');
     if (mm) {
-      mm.textContent = cfg.matchmakingOpen
+      mm.textContent = live
         ? ('Open' + (openRegions.length ? ' · ' + openRegions.join(', ') : ''))
         : (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed' ? 'Closed by owner' : 'Closed. Waiting for a live server');
     }
@@ -611,6 +618,8 @@
       state.invites = d.invites || [];
       if (typeof d.matchmakingOpen === 'boolean') state.config.matchmakingOpen = d.matchmakingOpen;
       if (Array.isArray(d.openRegions)) state.config.openRegions = d.openRegions;
+      if (typeof d.serverAddr === 'string') state.config.serverAddr = d.serverAddr;
+      if (typeof d.serverMode === 'string') state.config.serverMode = d.serverMode;
       renderLobby();
     } catch (e) {
       if (!silent) notice(e.message, true);

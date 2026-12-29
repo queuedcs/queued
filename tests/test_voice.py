@@ -261,7 +261,7 @@ print("remote audio keepalive for Chromium playout: ok")
 # separate from the outbound call graph) drives the local marker with or without peers.
 for needle in ("ensureLocalAnalyser", "closeLocalAnalyser", "Q.startLocalMonitor", "Q.stopLocalMonitor",
                "Q.voice.monitor", "getFloatTimeDomainData", "LOCAL_SPEAK_RMS", "REMOTE_SPEAK_RMS",
-               "SPEAK_HOLD_MS", "Q.voice.localFloat"):
+               "SPEAK_HOLD_MS", "Q.voice.localFloat", "micPending"):
     assert needle in voice_js, "voice.js missing local mic monitor " + needle
 assert "Q.startLocalMonitor()" in lobby_js, "lobby.js must start the local mic monitor in Play"
 assert "Q.startLocalMonitor()" in match_js, "match.js must start the local mic monitor in match rooms"

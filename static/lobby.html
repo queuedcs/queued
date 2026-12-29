@@ -80,23 +80,15 @@
         <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button></div>
       </div>
     </div>
-    <div class="notice" style="margin-top:14px">Pick the region where you are playing. Everyone in a match must queue in the same region — switch regions before you queue up.</div>
-    <div id="season-play"></div>
-    <div class="panel" id="referral-box" hidden style="margin-bottom:20px">
-      <div class="panel-head"><h3>Queue access locked</h3><span class="pill pill-muted">Access code needed</span></div>
-      <p class="tiny muted">Signing in with Steam creates your account, but queueing unlocks only after an access code from a verified player — the creator, staff, or someone who has already queued up. Open an eligible profile to copy its code.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <input id="referral-code" maxlength="40" placeholder="Access code" style="max-width:280px">
-        <button class="btn btn-primary" id="referral-save">Unlock queueing</button>
-      </div>
-      <div class="tiny" id="referral-msg" style="margin-top:8px"></div>
-      <div id="voucher-list" style="margin-top:14px"></div>
-    </div>
-    <div class="play-top-row" id="play-top-row">
-      <div class="play-top-card" id="server-status-card">
+    <div class="server-status-card off" id="server-status-card" role="status" aria-live="polite">
+      <span class="server-status-dot" aria-hidden="true"></span>
+      <div class="server-status-copy">
         <div class="eyebrow">Server status</div>
         <p id="server-status-text" style="margin:0;font-weight:600">Matchmaking opens when the Queued game server is live.</p>
       </div>
+    </div>
+    <div class="play-top-row" id="play-top-row">
+      <div id="season-play"></div>
       <div class="play-top-card webapp-card" id="webapp-card">
         <div class="eyebrow">Web app</div>
         <p style="margin:0 0 8px;font-weight:600">Use the web app for matchmaking</p>
@@ -106,6 +98,16 @@
           <span class="tiny muted" id="webapp-status"></span>
         </div>
       </div>
+    </div>
+    <div class="panel" id="referral-box" hidden style="margin-bottom:20px">
+      <div class="panel-head"><h3>Queue access locked</h3><span class="pill pill-muted">Access code needed</span></div>
+      <p class="tiny muted">Signing in with Steam creates your account, but queueing unlocks only after an access code from a verified player — the creator, staff, or someone who has already queued up. Open an eligible profile to copy its code.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input id="referral-code" maxlength="40" placeholder="Access code" style="max-width:280px">
+        <button class="btn btn-primary" id="referral-save">Unlock queueing</button>
+      </div>
+      <div class="tiny" id="referral-msg" style="margin-top:8px"></div>
+      <div id="voucher-list" style="margin-top:14px"></div>
     </div>
     <div id="notice"></div>
     <div class="notice" id="mic-banner" hidden style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">

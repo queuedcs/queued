@@ -1755,6 +1755,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "lobby": d, "invites": invites,
                     "openRegions": regions_open, "matchmakingOpen": bool(regions_open),
+                    "serverAddr": get_settings(conn).get("server_addr") or "",
+                    "serverMode": server_mode(conn),
                 })
                 return
             if path == "/api/friends":

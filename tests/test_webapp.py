@@ -224,6 +224,20 @@ for needle in (
 ):
     assert needle in css, "app.css missing " + needle
 
+# Play layout: Server status banner (red offline / green pulsing live) above the
+# Season One (left) + Web app (right) row; the old region-picker notice is gone.
+assert "Pick the region where you are playing" not in lobby_html
+assert lobby_html.index('id="server-status-card"') < lobby_html.index('id="play-top-row"')
+row_html = lobby_html[lobby_html.index('id="play-top-row"'):lobby_html.index('id="referral-box"')]
+assert row_html.index('id="season-play"') < row_html.index('id="webapp-card"')
+assert 'class="server-status-card off"' in lobby_html and 'class="server-status-dot"' in lobby_html
+for needle in ("classList.toggle('on', live)", "classList.toggle('off', !live)",
+               "Queueing is closed. The owner opens it when servers are live."):
+    assert needle in lobby_js, "lobby.js missing server status state " + needle
+for needle in (".server-status-card", ".server-status-card.on", ".server-status-card.off", ".server-status-dot",
+               "@keyframes serverPulse", "animation: serverPulse", "#season-play .season-banner"):
+    assert needle in css, "app.css missing server status style " + needle
+
 # Nothing from the old client/EXE/PWA install era came back.
 for gone in (
     "static/client.html", "static/client-login.html", "static/js/client.js",
