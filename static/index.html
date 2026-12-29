@@ -163,9 +163,28 @@
           <h3 itemprop="name">Which regions and maps are supported?</h3>
           <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Queued has NA, EU and Asia queue regions. The solo map pool includes Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone, decided by a captain map veto before each match.</p></div>
         </div>
-        <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <div class="card elo-faq-card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">How is CS2 ELO calculated?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Every player starts at 1,000 ELO, and only confirmed match results reported by the game server can change it — self-reported results never move ELO. ELO movement is flat, not opponent-based: in solo queue every win is +35 ELO and every loss is −35 ELO regardless of who you beat or lose to, while a draw leaves ELO unchanged; ELO never drops below 100. Players queued as a duo will receive +20 ELO for a win and −50 ELO for a loss on their shared duo-pair ladder — their solo ELO stays untouched, and solo-queued players in the same lobby still use +35 / −35. Matchmaking only places players within 3,000 ELO of each other in a match, and teams are balanced by ELO. Rank is determined by your current ELO: a new rank design unlocks at every 1,000 ELO step, 15 tiers in all from Recruit at 1,000 through Contender, Challenger, Elite, Master, Apex, Veteran, Vanguard, Legend, Mythic, Ascendant, Immortal, Paragon and Sovereign up to Supreme at 15,000 (below 1,000 is Unranked), with real rankings shown on the regional and global leaderboards.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
+            <p itemprop="text">Only server-confirmed results change ELO, and everyone starts at 1,000. Solo queue is +35 for a win and −35 for a loss; players queued as a duo receive +20 for a win and −50 for a loss on their duo-pair ladder. Rank rises every 1,000 ELO across 15 tiers up to 15,000, and matchmaking pairs players within 3,000 ELO.</p>
+            <div class="elo-chart" role="img" aria-label="ELO chart: solo queue win +35, loss −35. Players queued as a duo win +20, loss −50 on the duo-pair ladder. 15 rank tiers from 1,000 Recruit to 15,000 Supreme, one per 1,000 ELO. Matchmaking pairs players within 3,000 ELO. Below 1,000 ELO is Unranked. Draws are 0 ELO.">
+              <div class="elo-moves">
+                <div class="elo-move">
+                  <div class="elo-move-mode">Solo queue</div>
+                  <div class="elo-move-pills"><span class="streak-chip win">Win +35</span><span class="streak-chip loss">Loss −35</span></div>
+                </div>
+                <div class="elo-move">
+                  <div class="elo-move-mode">Queued as duo <span>pair ladder only</span></div>
+                  <div class="elo-move-pills"><span class="streak-chip win">Win +20</span><span class="streak-chip loss">Loss −50</span></div>
+                </div>
+              </div>
+              <div class="elo-ladder">
+                <div class="elo-ladder-top"><span><strong>1,000</strong> · Recruit</span><span>15 tiers · every 1,000 ELO</span><span><strong>15,000</strong> · Supreme</span></div>
+                <div class="elo-ladder-bar" aria-hidden="true"><i style="background:#8ea9c9" title="1,000 · Recruit"></i><i style="background:#6cb4ff" title="2,000 · Contender"></i><i style="background:#4da3ff" title="3,000 · Challenger"></i><i style="background:#38d0ff" title="4,000 · Elite"></i><i style="background:#3fe0c5" title="5,000 · Master"></i><i style="background:#6ee7a0" title="6,000 · Apex"></i><i style="background:#a3e66b" title="7,000 · Veteran"></i><i style="background:#e8d76a" title="8,000 · Vanguard"></i><i style="background:#f5c451" title="9,000 · Legend"></i><i style="background:#f59e4a" title="10,000 · Mythic"></i><i style="background:#f07b4f" title="11,000 · Ascendant"></i><i style="background:#f25f6b" title="12,000 · Immortal"></i><i style="background:#e0559b" title="13,000 · Paragon"></i><i style="background:#b47cf5" title="14,000 · Sovereign"></i><i style="background:#f3e8c8" title="15,000 · Supreme"></i></div>
+              </div>
+              <div class="elo-chart-foot"><span class="elo-chip">Matched within 3,000 ELO</span><span class="elo-chip">Below 1,000 = Unranked</span><span class="elo-chip">Draw = 0 ELO</span></div>
+            </div>
+          </div>
         </div>
         <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Do I need to download a Queued client?</h3>
