@@ -254,5 +254,12 @@ lobby_notes = app_js + lobby_html + lobby_js
 for bad in ("Queued-Client", "Queued-App-Window", "manifest.webmanifest", "/sw.js", "/api/client/"):
     assert bad not in lobby_notes, "stale client reference: " + bad
 
+# Site-wide auto-hiding custom scrollbar: hidden by default, shown while scrolling.
+for needle in ("initScrollFeel", "q-scrolling", "HIDE_MS = 900", "pointermove", "'scroll'", "{ passive: true }"):
+    assert needle in app_js, "app.js missing auto-hide scrollbar " + needle
+for needle in ("::-webkit-scrollbar", "::-webkit-scrollbar-thumb", ".q-scrolling::-webkit-scrollbar-thumb",
+               "background-clip: padding-box", "not selector(::-webkit-scrollbar)", "scrollbar-color: transparent transparent"):
+    assert needle in css, "app.css missing auto-hide scrollbar style " + needle
+
 app.season_info = real_season
 print("WEB APP TEST: ALL PASS")

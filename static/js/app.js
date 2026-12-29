@@ -160,7 +160,36 @@
     return Q.session;
   };
 
+  // Custom scrollbars stay hidden and only appear while the page or a panel is
+  // being scrolled (plus a gentle wake-up when the pointer reaches the right edge).
+  function initScrollFeel() {
+    const HIDE_MS = 900;
+    const root = document.documentElement;
+    const timers = new WeakMap();
+    function reveal(el) {
+      if (!el || el.nodeType !== 1 || !el.classList) return;
+      if (!el.classList.contains('q-scrolling')) el.classList.add('q-scrolling');
+      const prev = timers.get(el);
+      if (prev) clearTimeout(prev);
+      timers.set(el, setTimeout(function () {
+        timers.delete(el);
+        el.classList.remove('q-scrolling');
+      }, HIDE_MS));
+    }
+    window.addEventListener('scroll', function () { reveal(root); }, { passive: true });
+    document.addEventListener('scroll', function (e) {
+      const t = e.target;
+      if (t && t.nodeType === 1) reveal(t);
+      else reveal(root);
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch') return;
+      if (e.clientX >= window.innerWidth - 14) reveal(root);
+    }, { passive: true });
+  }
+
   async function initShell() {
+    initScrollFeel();
     if (Q.isWebAppWindow()) document.body.classList.add('webapp-window');
     if (!document.querySelector('link[rel="icon"]')) {
       [['32x32', '/assets/icon-32.png'], ['16x16', '/assets/icon-16.png']].forEach(function (pair) {
