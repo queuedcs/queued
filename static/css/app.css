@@ -408,7 +408,7 @@ textarea { min-height: 110px; resize: vertical; }
 
 /* Home FAQ: no-download answer + centered web app button */
 .faq-no { font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1; letter-spacing: .03em; color: var(--accent); margin-right: 3px; vertical-align: -2px; }
-.faq-client-action { display: flex; justify-content: center; margin-top: 28px; }
+.faq-client-action { display: flex; justify-content: center; margin-top: 56px; }
 @media (max-width: 520px) { .elo-moves { grid-template-columns: 1fr; } .elo-ladder-top { flex-wrap: wrap; white-space: normal; } }
 [data-theme="light"] .streak-chip.win { color: #1c7c4a; background: rgba(31, 138, 84, .10); border-color: rgba(31, 138, 84, .35); }
 [data-theme="light"] .streak-chip.loss { color: #a83a44; background: rgba(180, 69, 79, .10); border-color: rgba(180, 69, 79, .35); }
