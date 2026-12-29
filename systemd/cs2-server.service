@@ -1,12 +1,12 @@
 [Unit]
-Description=CS2 dedicated server for Queued
+Description=Official CS2 dedicated server for Queued
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/jacob-martinez/cs2/game
-ExecStart=/home/jacob-martinez/cs2/game/cs2.sh -dedicated -port 27015 +game_type 0 +game_mode 1 +map de_mirage +exec queued.cfg
+WorkingDirectory=%h/cs2/game
+ExecStart=%h/cs2/game/cs2.sh -dedicated -usercon -port 27015 +game_type 0 +game_mode 1 +map de_mirage +exec queued.cfg
 Restart=always
 RestartSec=10
 # Keep the Queued site responsive even during a match.
@@ -14,6 +14,9 @@ Nice=10
 CPUQuota=350%
 MemoryMax=6G
 IOWeight=50
+LimitNOFILE=1048576
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=default.target

@@ -1,0 +1,23 @@
+// Queued official CS2 server config example.
+// Copy to ~/cs2/game/csgo/cfg/queued.cfg on the Linux game server.
+// Replace the token and RCON password. Never commit the real file.
+
+hostname "Queued Official"
+sv_setsteamaccount "PASTE_YOUR_GSLT_HERE"
+// The app sends the starting match id over RCON. Set the same value in
+// owner/queued.env as CS2_RCON_PASSWORD. Keep TCP 27015 closed to the internet.
+rcon_password "PASTE_A_LONG_RANDOM_RCON_PASSWORD"
+
+// Match settings: adjust to the season rules before launch.
+mp_autoteambalance 0
+mp_limitteams 0
+mp_maxrounds 24
+mp_overtime_enable 1
+mp_overtime_maxrounds 6
+mp_friendlyfire 0
+mp_freezetime 15
+mp_buytime 20
+mp_roundtime 1.92
+
+// Keep the server ready for match assignment.
+sv_lan 0

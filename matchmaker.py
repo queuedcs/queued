@@ -4,6 +4,7 @@ from __future__ import annotations
 import secrets
 import time
 
+import cs2_rcon
 from db import connect, now
 
 ACCEPT_WINDOW = 30
@@ -86,9 +87,18 @@ def accept_match(conn, mid: str, sid: str) -> tuple[str, int]:
 
 
 def decline_match(conn, mid: str, sid: str) -> tuple[str, int]:
-    m = conn.execute("SELECT state FROM matches WHERE id=?", (mid,)).fetchone()
+    m = conn.execute("SELECT state, accept_deadline FROM matches WHERE id=?", (mid,)).fetchone()
     if not m or m["state"] != "accepting":
         return "not accepting", 409
+    mp = conn.execute(
+        "SELECT accepted FROM match_players WHERE match_id=? AND steamid64=?", (mid, sid)
+    ).fetchone()
+    if not mp:
+        return "not in match", 403
+    if m["accept_deadline"] < now():
+        cancel_match(conn, mid)
+        conn.commit()
+        return "expired", 409
     conn.execute("UPDATE match_players SET accepted=-1 WHERE match_id=? AND steamid64=?", (mid, sid))
     cancel_match(conn, mid, sid)
     conn.commit()
@@ -140,6 +150,7 @@ def loop() -> None:
             with connect() as conn:
                 expire_accepting(conn)
                 form_matches(conn)
+                cs2_rcon.push_pending(conn)
         except Exception:
             pass
         time.sleep(3)

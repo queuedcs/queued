@@ -1,0 +1,14 @@
+# Cloudflare named tunnel config for Queued.
+# Save as ~/.cloudflared/config.yml and replace the tunnel ID and paths.
+# cloudflared sets CF-Connecting-IP and X-Forwarded-For. The app trusts these
+# only from a loopback peer, so keep the origin on 127.0.0.1:8798.
+
+tunnel: REPLACE_WITH_TUNNEL_ID
+credentials-file: /home/REPLACE_WITH_USER/.cloudflared/REPLACE_WITH_TUNNEL_ID.json
+
+ingress:
+  - hostname: queuedcs.com
+    service: http://127.0.0.1:8798
+  - hostname: www.queuedcs.com
+    service: http://127.0.0.1:8798
+  - service: http_status:404

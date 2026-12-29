@@ -1,8 +1,8 @@
 """Queued achievement badges and paid-tenure tiers.
 
 Every badge is computed from real platform rows (confirmed matches, ELO, QID,
-signed Stripe subscription history, accepted friend invites). Nothing is ever
-awarded by guesswork or seeded inventory.
+signed Stripe subscription history, referrals). Nothing is ever awarded by
+guesswork or seeded inventory.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ BADGES = [
     {"id": "tenure-12", "name": "One Year", "shape": "shield", "tier": "platinum",
      "desc": "12 cumulative paid months of Plus.", "kind": "paid_months", "target": 12},
     {"id": "inviter", "name": "Trusted Inviter", "shape": "hex", "tier": "blue",
-     "desc": "Bring in an accepted friend through your private invite code.", "kind": "invites", "target": 1},
+     "desc": "Bring in a player who joins Queued with your private invite code.", "kind": "invites", "target": 1},
 ]
 
 # Paid tenure tiers: cumulative months accrued only from signed Stripe events.
@@ -108,8 +108,17 @@ def compute_badges(conn, steamid64: str, user: dict | None = None) -> list[dict]
     aces = sum(1 for r in rows if int(r["kills"] or 0) >= 5)
     streak = longest_win_streak([r["result"] for r in rows])
     qid = int(u.get("qid") or 0)
-    is_creator = bool(CFG.get("CREATOR_STEAMID64", "")) and steamid64 == CFG["CREATOR_STEAMID64"]
-    is_pro = u.get("membership") == "duo" or is_creator
+    creator = CFG.get("CREATOR_STEAMID64", "").strip()
+    is_creator = bool(creator) and steamid64 == creator
+    staff_ids = {x.strip() for x in CFG.get("STAFF_STEAMID64", "").split(",") if x.strip()}
+    is_staff = steamid64 in staff_ids
+    friend_of_creator = False
+    if creator and not is_creator:
+        a, b = (creator, steamid64) if creator < steamid64 else (steamid64, creator)
+        fr = conn.execute("SELECT status FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
+        friend_of_creator = bool(fr and fr["status"] == "accepted")
+    # Match has_plus(): paid membership, creator/staff access, or creator friend.
+    is_pro = u.get("membership") == "duo" or is_creator or is_staff or friend_of_creator
     months = paid_months_of(conn, steamid64)
     invites = conn.execute(
         "SELECT COUNT(*) FROM users WHERE invited_by=?", (steamid64,)

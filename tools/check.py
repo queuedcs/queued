@@ -83,6 +83,15 @@ if db.exists():
             except sqlite3.Error as e:
                 failures.append(f"db {table}: {e}")
 
+exe_files = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix.lower() == ".exe" and ".git" not in p.parts]
+check(not exe_files, "exe files present: " + ", ".join(str(p.relative_to(ROOT)) for p in exe_files[:5]))
+check(not (ROOT / "desktop").exists(), "desktop exe client folder should be removed")
+check(not (ROOT / ".github" / "workflows" / "build-client.yml").exists(), "exe build workflow should be removed")
+for _rel in ("app.py", "static/js/app.js", "static/js/client.js", "static/client.html"):
+    _body = (ROOT / _rel).read_text(encoding="utf-8")
+    for _needle in ("Queued-Client-win.exe", "/api/client/download", "/api/client/info", "client-hash"):
+        check(_needle not in _body, f"{_rel}: stale exe reference {_needle}")
+
 if failures:
     print("RESULT: FAIL")
     for f in failures:

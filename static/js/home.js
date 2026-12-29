@@ -19,9 +19,9 @@
     });
     const srv = document.getElementById('srv-state');
     if (srv) {
-      srv.textContent = cfg.serverAddr
-        ? (cfg.matchmakingOpen ? 'Live · ' + cfg.serverAddr : 'Configured · queue paused')
-        : 'Not configured. Queues open when a real server is live';
+      srv.textContent = cfg.matchmakingOpen
+        ? ('Live' + (cfg.serverAddr ? ' · ' + cfg.serverAddr : ''))
+        : (cfg.serverAddr ? 'Configured · queue paused' : 'Not configured. Queues open when a real server is live');
       document.querySelector('#live-strip .live-dot').className =
         'live-dot' + (cfg.matchmakingOpen ? ' on' : '');
     }

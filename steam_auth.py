@@ -47,6 +47,8 @@ def verify_openid(query: dict[str, str], base: str) -> str | None:
         return None
     if query.get("openid.mode") != "id_res":
         return None
+    if query.get("openid.op_endpoint") != OPENID_URL:
+        return None
     m = STEAM_ID_RE.match(query.get("openid.claimed_id", ""))
     if not m or query.get("openid.identity") != query.get("openid.claimed_id"):
         return None

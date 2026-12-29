@@ -83,6 +83,15 @@ with db.connect() as conn:
     assert len(made2) == 1
     m2 = made2[0]
     decliner = conn.execute("SELECT steamid64 FROM match_players WHERE match_id=? LIMIT 1", (m2,)).fetchone()["steamid64"]
+    # A user who is not in the match cannot cancel it.
+    outsider = conn.execute(
+        "SELECT steamid64 FROM users WHERE steamid64 NOT IN (SELECT steamid64 FROM match_players WHERE match_id=?) LIMIT 1",
+        (m2,),
+    ).fetchone()["steamid64"]
+    msg, code = matchmaker.decline_match(conn, m2, outsider)
+    st_still = conn.execute("SELECT state FROM matches WHERE id=?", (m2,)).fetchone()["state"]
+    print("outsider decline:", msg, code, "state", st_still)
+    assert code == 403 and msg == "not in match" and st_still == "accepting"
     matchmaker.decline_match(conn, m2, decliner)
     st2 = conn.execute("SELECT state FROM matches WHERE id=?", (m2,)).fetchone()["state"]
     states = {r["state"]: r["c"] for r in conn.execute(

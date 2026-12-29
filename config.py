@@ -27,7 +27,7 @@ DEFAULTS = {
     "DATHOST_API_KEY": "",
     "DATHOST_API_HEADER": "X-Dathost-Api-Key",
     "SERVER_API_KEY": "",
-    "CLIENT_REQUIRED_FOR_PLAY": "0",
+    "CS2_RCON_PASSWORD": "",
     "SMTP_HOST": "smtp.gmail.com",
     "SMTP_PORT": "587",
     "SMTP_USER": "",
@@ -71,12 +71,13 @@ def load_env() -> dict[str, str]:
                     "DISCORD_CLIENT_ID",
                     "DISCORD_CLIENT_SECRET",
                     "DISCORD_REDIRECT_URI",
-                    "DATHOST_API_KEY", "DATHOST_API_HEADER", "SERVER_API_KEY",
+                    "DATHOST_API_KEY", "DATHOST_API_HEADER", "SERVER_API_KEY", "CS2_RCON_PASSWORD",
                     "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "SUPPORT_EMAIL",
                     "STRIPE_PAYMENT_LINK_DUO",
                     "STRIPE_PAYMENT_LINK_PLUS",
                     "STRIPE_PAYMENT_LINK_COSMETICS",
                     "CLIENT_SIGNING_SECRET",
+                    "COFOUNDER_STEAMID64",
                 ):
                     if data.get(key):
                         cfg[key] = str(data[key]).strip()
@@ -87,9 +88,18 @@ def load_env() -> dict[str, str]:
     legacy_staff = cfg.pop("COFOUNDER_STEAMID64", "")
     if not cfg.get("STAFF_STEAMID64") and legacy_staff:
         cfg["STAFF_STEAMID64"] = legacy_staff
-    for key in ("HOST", "PORT", "PUBLIC_BASE", "PRIVATE_ACCESS_KEY"):
+    for key in ("HOST", "PUBLIC_BASE", "PRIVATE_ACCESS_KEY"):
         if key in os.environ:
             cfg[key] = os.environ[key]
+    # A valid PORT environment value wins. Ignore empty or out-of-range values
+    # such as PORT=0, so the configured port is never replaced by a random one.
+    if "PORT" in os.environ:
+        try:
+            env_port = int(str(os.environ["PORT"]).strip())
+        except ValueError:
+            env_port = 0
+        if 1 <= env_port <= 65535:
+            cfg["PORT"] = str(env_port)
     return cfg
 
 

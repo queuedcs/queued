@@ -72,6 +72,21 @@ _m = me.get("config", {}).get("counts", {}).get("matches")
 if not isinstance(_m, int) or _m < 0:
     failures.append("/api/config: matches count must be a non-negative integer")
 
+# Local health check must answer without sign-in or JSON body.
+status, body = req("/healthz")
+try:
+    health = json.loads(body.decode("utf-8"))
+except Exception:
+    health = {}
+if status != 200 or health.get("ok") is not True:
+    failures.append(f"/healthz: HTTP {status}, body {health}")
+
+# Removed exe client endpoints must be gone.
+for gone in ("/api/client/download", "/api/client/info"):
+    status, _ = req(gone)
+    if status != 404:
+        failures.append(f"{gone}: expected 404 after exe removal, got {status}")
+
 # Unauthenticated protected actions must be rejected
 for path, payload in (
     ("/api/lobby", {"region": "NA", "mode": "solo"}),

@@ -1,0 +1,15 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+*.exe
+.env
+data
+owner
+desktop
+tests
+*.md
+deploy
+systemd
+tools
+docs

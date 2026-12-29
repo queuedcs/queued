@@ -1,0 +1,25 @@
+services:
+  queued:
+    build: .
+    image: queued:latest
+    restart: unless-stopped
+    init: true
+    ports:
+      # The image listens on 0.0.0.0:8798 inside the container. Publish only on
+      # host loopback so the app stays behind the tunnel or reverse proxy.
+      - "127.0.0.1:8798:8798"
+    volumes:
+      # SQLite database, rate limits, uploads and cached icons.
+      - queued_data:/app/data
+      # Owner env and secrets stay on the host and are read-only in the container.
+      - ./owner:/app/owner:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  queued_data:

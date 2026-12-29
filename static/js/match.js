@@ -109,8 +109,7 @@
       '<div style="margin-top:10px"><button class="btn btn-sm" id="set-match-region"' + (setRegion ? ' disabled' : '') + '>' +
         (setRegion ? 'Your queue region is ' + Q.esc(m.region) : 'Set my queue region to ' + Q.esc(m.region)) +
       '</button></div>' +
-      '<label class="check-row" style="margin-top:12px"><input type="checkbox" id="auto-connect"> Auto-connect when a match is ready (client only)</label>' +
-      '<div class="tiny muted" style="margin-top:4px">If your browser asks to open Steam links, choose Allow.</div>' +
+      '<div class="tiny muted" style="margin-top:8px">If your browser asks to open Steam links, choose Allow.</div>' +
       '</div>';
   }
 
@@ -150,7 +149,7 @@
           ? '<div class="panel" style="margin-bottom:20px"><div class="panel-head"><h3>Waiting for players</h3>' +
             '<span class="pill">' + players.filter(function (p) { return p.accepted === 1; }).length +
             ' / ' + players.length + ' accepted</span></div>' +
-            '<p class="tiny muted">Everyone must accept in the client before the veto starts.</p></div>'
+            '<p class="tiny muted">Everyone must accept before the veto starts.</p></div>'
           : '') +
         scene(m, v, players) +
         connectPanel(m) +
@@ -175,9 +174,9 @@
             }).join('') + '</tbody></table></div>'
           : '<div class="empty"><strong>No players assigned</strong></div>') +
         '</div>' +
-        (mine && !mine.confirmed && m.state === 'active'
+        (mine && !mine.confirmed && (m.state === 'active' || m.state === 'knife')
           ? '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Report your match stats</h3></div>' +
-            '<p class="tiny muted">Stats are applied to ELO, leaderboard and profile history only after all participants confirm.</p>' +
+            '<p class="tiny muted">Stats are saved with your match. ELO and the final result update when the game server confirms the match.</p>' +
             '<form id="report-form"><div class="form-row">' +
             '<div class="field"><label>Result</label><select name="result"><option value="W">Win</option><option value="L">Loss</option><option value="D">Draw</option></select></div>' +
             '<div class="field"><label>Kills</label><input name="kills" type="number" min="0" value="0"></div>' +
@@ -223,15 +222,6 @@
         document.getElementById('copy-link').addEventListener('click', function () {
           Q.copy(steam, 'Steam link copied');
         });
-        const ac = document.getElementById('auto-connect');
-        try { ac.checked = localStorage.getItem('q_auto_connect') === '1'; } catch (_) {}
-        ac.addEventListener('change', function () {
-          try { localStorage.setItem('q_auto_connect', ac.checked ? '1' : '0'); } catch (_) {}
-        });
-        if (ac.checked && Q.isClient() && !window.__autoConnected) {
-          window.__autoConnected = true;
-          setTimeout(go, 1200);
-        }
       }
       const form = document.getElementById('report-form');
       if (form) form.addEventListener('submit', async function (e) {
@@ -243,7 +233,7 @@
         });
         try {
           await Q.post('/api/matches/' + encodeURIComponent(id) + '/report', payload);
-          Q.toast('Stats confirmed');
+          Q.toast('Stats saved');
           load();
         } catch (err) { Q.toast(err.message, true); }
       });

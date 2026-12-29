@@ -5,6 +5,3 @@ owner/cosmetic_links.json
 owner/cosmetic_prices.json
 __pycache__/
 *.pyc
-desktop/electron/node_modules/
-desktop/electron/dist/
-static/assets/downloads/

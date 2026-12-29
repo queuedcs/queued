@@ -25,7 +25,6 @@ simulated queues. Zero means zero and says so.
 - `mailer.py` - optional support-ticket email
 - `config.py` - owner env/secrets loading
 - `static/` - pages, JS and CSS
-- `desktop/electron/` - desktop client shell and build docs
 - `systemd/` - user services
 - `tools/` - static checks and live smoke test
 

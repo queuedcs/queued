@@ -225,15 +225,15 @@
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(v.host)) + '</strong>' +
         '<span class="tiny muted">' + Q.esc(v.region) + ' · ' + Q.esc(v.mode.toUpperCase()) + ' · ' + Q.timeAgo(v.createdAt) + '</span></div>' +
         '<div class="friend-actions">' +
-          '<button class="btn btn-sm btn-primary" data-accept="' + Q.esc(v.id) + '">Join</button>' +
-          '<button class="btn btn-sm btn-ghost" data-decline="' + Q.esc(v.id) + '">Decline</button>' +
+          '<button class="btn btn-sm btn-primary" data-accept="' + Q.esc(v.id) + '" data-lobby="' + Q.esc(v.lobbyId) + '">Join</button>' +
+          '<button class="btn btn-sm btn-ghost" data-decline="' + Q.esc(v.id) + '" data-lobby="' + Q.esc(v.lobbyId) + '">Decline</button>' +
         '</div></div>';
     }).join('');
     box.querySelectorAll('[data-accept]').forEach(function (b) {
-      b.addEventListener('click', function () { act('accept-invite', { inviteId: b.dataset.accept }); });
+      b.addEventListener('click', function () { act('accept-invite', { inviteId: b.dataset.accept }, b.dataset.lobby); });
     });
     box.querySelectorAll('[data-decline]').forEach(function (b) {
-      b.addEventListener('click', function () { act('decline-invite', { inviteId: b.dataset.decline }); });
+      b.addEventListener('click', function () { act('decline-invite', { inviteId: b.dataset.decline }, b.dataset.lobby); });
     });
   }
 
@@ -330,8 +330,10 @@
     }
 
     const ready = isHost ? l.host_ready : l.guest_ready;
-    $('ready-btn').textContent = l.state === 'finding' ? 'Queued up' : (ready ? 'Not ready' : 'Ready up');
-    $('ready-btn').disabled = l.state === 'finding' || (!isHost && !l.guest);
+    const guestInLobby = !!l.guest;
+    $('ready-btn').textContent = l.state === 'finding' ? 'Queued up'
+      : (guestInLobby ? 'Duo queue paused' : (ready ? 'Not ready' : 'Ready up'));
+    $('ready-btn').disabled = l.state === 'finding' || (!isHost && !l.guest) || guestInLobby;
     $('invite-btn').disabled = !isHost || !!l.guest || !!l.pendingInvite;
     if (l.state === 'finding' && l.search_started_at) {
       $('search-timer').textContent = Math.max(0, Math.floor(Date.now() / 1000) - l.search_started_at) + 's searching';
@@ -501,14 +503,6 @@
       $('mic-banner').hidden = !!Q.micStream;
       Q.toast(ok ? 'Microphone connected' : 'Microphone permission was not granted', !ok);
     });
-    const locked = !state.user.canMatchmake;
-    state.locked = locked;
-    $('referral-box').hidden = !locked;
-    $('queue-btn').disabled = locked;
-    if (state.config.clientRequiredForPlay && !Q.isClient()) {
-      notice('Play is available in the Queued client. Download it from the Client page.');
-      $('queue-btn').disabled = true;
-    }
     $('server-addr').textContent = state.config.serverAddr || 'Not configured';
     $('mm-open').textContent = state.config.matchmakingOpen ? 'Open' : 'Closed. Waiting for a live server';
     renderScenes();
@@ -516,6 +510,7 @@
       $('stage').hidden = true;
       $('play-lower').hidden = true;
       $('invites-card').hidden = true;
+      $('referral-box').hidden = true;
       const auth = $('play-auth');
       auth.hidden = false;
       auth.innerHTML = '<div class="empty"><strong>Sign in with Steam to queue up</strong>' +
@@ -523,6 +518,10 @@
         '<div style="margin-top:18px">' + Q.steamButton('Sign in through Steam', '/lobby') + '</div></div>';
       return;
     }
+    const locked = !state.user.canMatchmake;
+    state.locked = locked;
+    $('referral-box').hidden = !locked;
+    $('queue-btn').disabled = locked;
     initControls();
     if (!state.config.matchmakingOpen) {
       notice('Matchmaking opens when the Queued game server is live.');

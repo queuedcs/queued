@@ -9,16 +9,6 @@
       document.querySelectorAll('.download-only').forEach(function (el) { el.hidden = true; });
       const st = document.getElementById('client-state');
       if (st) st.textContent = 'You are running the Queued client.';
-    } else {
-      const dl = document.getElementById('client-download');
-      const u = Q.session.user;
-      if (dl && !u) {
-        dl.outerHTML = '<a class="btn btn-primary" href="/signin?next=%2Fclient">Sign in to download</a>';
-      } else if (dl && !u.canMatchmake) {
-        dl.outerHTML = '<a class="btn btn-primary" href="/lobby">Enter a referral code to download</a>';
-      } else if (dl && !u.clientInviteOk) {
-        dl.outerHTML = '<span class="pill pill-muted">Ask a client member for a referral</span>';
-      }
     }
     const themeButtons = function () {
       const cur = document.documentElement.getAttribute('data-theme');
@@ -32,12 +22,6 @@
     });
     themeButtons();
 
-    if (!inClient) {
-      Q.get('/api/client/info').then(function (d) {
-        const el = document.getElementById('client-hash');
-        if (el) el.textContent = 'SHA-256: ' + d.sha256 + ' · ' + Math.round(d.size / 1048576) + ' MB';
-      }).catch(function () {});
-    }
     const installBtn = document.getElementById('install-btn');
     const installMsg = document.getElementById('install-msg');
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;

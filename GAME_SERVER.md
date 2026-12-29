@@ -1,5 +1,8 @@
 # Game server plan
 
+For the full Linux setup (systemd unit, config template, firewall ports and
+result reporting to `POST /api/server/event`), see `deploy/LINUX.md`.
+
 ## Where it runs
 - **Never on the gaming PC.** The client can run there, but matches are hosted elsewhere.
 - First choice: the Linux box (OptiPlex). It has 20 cores, 14 GB RAM and plenty of disk. The site uses
@@ -22,7 +25,10 @@ two matches to the same instance.
    `systemctl --user daemon-reload && systemctl --user enable --now cs2-server.service`.
 6. Register it:
    `python3 owner/add_server.py --region NA --addr <public-ip>:27015 --label "Home NA" --max-matches 1`.
-7. The site assigns it when a veto finishes and shows the `connect IP:PORT` command.
+7. The site assigns it when a veto finishes, sends the match id to the server over
+   RCON (`CS2_RCON_PASSWORD` in `owner/queued.env`, same as `rcon_password`), and
+   shows the `connect IP:PORT` command. See `deploy/LINUX.md` for the plugin and
+   RCON setup.
 
 ## More than one instance
 Run a second copy on port 27016 with its own unit and a second `add_server.py` entry. Keep

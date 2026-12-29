@@ -588,7 +588,7 @@ The 5v5 team rating model is still solo/duo only: team-mode events are stored bu
 |---|---------|--------|---------------------|
 | 1 | You can't download the client without a referral from a member | Done | Installer moved from public static into `data/client`; `/api/client/download` requires sign-in and `canMatchmake` |
 | 2 | Actually enforce it | Done | Test: signed out → 303 to sign-in; signed in without referral → 403; referred member → 200 with attachment; founder → 200 |
-| 3 | Maybe require the client to play | Flag added, off by default | `CLIENT_REQUIRED_FOR_PLAY`; when on, Play shows a client notice and the server rejects queue creation without the client marker |
+| 3 | Maybe require the client to play | Removed | The Windows client was removed, so the client-only queue gate was removed. The Play page has no client requirement. |
 | 4 | Integrity/trust angle | Noted | The Electron client is the same web app, so it doesn't stop cheating by itself. It controls onboarding; authoritative results and server-side checks are the real integrity layer. |
 
 `CLIENT DOWNLOAD TEST: ALL PASS`; `smoke.py` ALL PASS (32 pages/assets after the public launcher was removed).

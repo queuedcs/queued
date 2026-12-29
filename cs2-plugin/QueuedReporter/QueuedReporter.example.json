@@ -1,0 +1,7 @@
+﻿{
+  "ConfigVersion": 1,
+  "ApiBase": "https://www.queuedcs.com",
+  "ServerAddr": "203.0.113.10:27015",
+  "MatchId": "",
+  "ServerApiKey": "PASTE_YOUR_SERVER_API_KEY_HERE"
+}

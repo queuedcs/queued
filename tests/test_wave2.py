@@ -18,7 +18,6 @@ db.DB_FILE = TMP / "queued.db"
 app.BG_DIR = TMP / "backgrounds"
 app.BG_DIR.mkdir(parents=True, exist_ok=True)
 app.CFG["CLIENT_SIGNING_SECRET"] = "wave2-test-signing-secret"
-app.CFG["CLIENT_REQUIRED_FOR_PLAY"] = "1"
 app.CFG["PRIVATE_ACCESS_KEY"] = "wave2-test-access-key"
 
 SID = "76561198000000050"
@@ -71,10 +70,12 @@ with db.connect() as conn:
     assert conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()["membership"] == "duo"
 print("subscription keying: tenure + membership ok")
 
-# --- #1: duo queue temporarily disabled; solo still works with signed client ---
-app.CFG["CLIENT_REQUIRED_FOR_PLAY"] = "0"
+# --- #1 + #10: duo queue disabled; browser sessions can play solo (no dead client gate) ---
 with db.connect() as conn:
     plain = session_token(conn, SID, 0)
+    h, cap = handler("q_session=" + plain)
+    h.api_get("/api/me", {})
+    assert "clientRequiredForPlay" not in cap["obj"]["config"]
     h, cap = handler("q_session=" + plain)
     h.lobby_create(conn, SID, {"mode": "duo", "region": "NA"}, plain)
     print("duo attempt:", cap.get("status"), cap.get("obj"))
@@ -82,18 +83,8 @@ with db.connect() as conn:
     assert conn.execute("SELECT COUNT(*) FROM lobbies").fetchone()[0] == 0
     h, cap = handler("q_session=" + plain)
     h.lobby_create(conn, SID, {"mode": "solo", "region": "NA"}, plain)
-    print("solo with client requirement off:", cap.get("status"), cap.get("obj"))
+    print("solo with browser session:", cap.get("status"), cap.get("obj"))
     assert cap.get("status") == 200 and cap["obj"].get("ok") is True
-app.CFG["CLIENT_REQUIRED_FOR_PLAY"] = "1"
-with db.connect() as conn:
-    h, cap = handler("q_session=" + plain)
-    h.lobby_create(conn, SID, {"mode": "solo", "region": "NA"}, plain)
-    print("client-required solo with no marker:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 403 and cap.get("obj", {}).get("clientRequired") is True
-    h, cap = handler("q_session=" + plain + "; q_client=1")
-    h.lobby_create(conn, SID, {"mode": "solo", "region": "NA"}, plain)
-    print("client-required solo with raw cookie:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 403 and cap.get("obj", {}).get("clientRequired") is True
 
 # --- #4 + #9: device-code handshake, signed marker, possession secret, nonce ---
 with db.connect() as conn:
@@ -246,5 +237,40 @@ with sqlite3.connect(str(LEGACY)) as c:
     assert row["steamid64"] == SID and row["paid_seconds"] == 86400 * 62
     assert row["stripe_subscription_id"] == "sub_legacy" and len(hist) == 1
     assert c.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_subscriptions_user'").fetchone()
+
+# --- Medium: redirect targets reject control characters; invite codes are not profile IDs ---
+assert app.safe_local_path("/match/abc?x=1") == "/match/abc?x=1"
+assert app.safe_local_path("/x%0d%0aSet-Cookie:%20a=b", "/") == "/"
+assert app.safe_local_path("/x\r\nSet-Cookie: a=b", "/") == "/"
+assert app.safe_local_path("//evil.example", "/") == "/"
+redir = []
+h = object.__new__(app.Handler)
+h.send_response = lambda code: redir.append(("status", code))
+h.send_header = lambda k, v: redir.append((k, v))
+h.end_headers = lambda: None
+h.send_redirect("/lobby\r\nSet-Cookie: x=1")
+loc = [v for k, v in redir if k == "Location"][0]
+print("redirect location sanitized:", repr(loc))
+assert "\r" not in loc and "\n" not in loc and loc == "/lobbySet-Cookie: x=1"
+with db.connect() as conn:
+    assert app.resolve_user(conn, "W2CODE01") is None
+    assert app.resolve_user(conn, SID) == SID
+print("invite code is not a public lookup key: ok")
+
+# --- Proxy-aware rate-limit IPs ---
+# A loopback proxy may pass the client IP. A direct remote peer cannot spoof it.
+hp, _ = handler()
+hp.headers = {"CF-Connecting-IP": "198.51.100.7"}
+assert hp.client_ip() == "198.51.100.7"
+hp.headers = {"X-Forwarded-For": "203.0.113.5, 10.0.0.1"}
+assert hp.client_ip() == "203.0.113.5"
+hp.headers = {"X-Real-IP": "198.51.100.8", "X-Forwarded-For": "203.0.113.5"}
+assert hp.client_ip() == "198.51.100.8"
+hp.headers = {"CF-Connecting-IP": "not-an-ip"}
+assert hp.client_ip() == "127.0.0.1"
+hp.client_address = ("198.51.100.9", 12345)
+hp.headers = {"CF-Connecting-IP": "1.2.3.4", "X-Forwarded-For": "5.6.7.8"}
+assert hp.client_ip() == "198.51.100.9"
+print("proxy-aware client IP: ok")
 
 print("WAVE 2 TEST: ALL PASS")

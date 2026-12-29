@@ -1,5 +1,7 @@
 """Wave 3 item 10: neutral staff naming and removal of unused preload IPC."""
 import base64
+import json
+import os
 import re
 import shutil
 import sys
@@ -10,6 +12,8 @@ sys.path.insert(0, str(ROOT))
 import config  # noqa: E402
 import db  # noqa: E402
 import app  # noqa: E402
+import badges  # noqa: E402
+import steam_auth  # noqa: E402
 
 TMP = Path("/tmp/qwave3test")
 shutil.rmtree(TMP, ignore_errors=True)
@@ -135,15 +139,165 @@ assert ".staff-chip" in css and ".cofounder-chip" not in css
 assert "p.isStaff" in profile_js and "Creator and staff only" in profile_js
 assert "u.isStaff" in upgrade_js and "Staff access includes every tier." in upgrade_js
 
-# The renderer keeps only a static marker bridge: no IPC channel, no preload invoke.
-preload = text("desktop/electron/preload.js")
-main_js = text("desktop/electron/main.js")
-print("preload lines:", len(preload.splitlines()), "main has ipc:", "ipcMain" in main_js)
-assert "ipcRenderer" not in preload and "browserLogin" not in preload and "queued:browser-login" not in preload
-assert "exposeInMainWorld('queuedClient'" in preload
-assert "ipcMain" not in main_js and "queued:browser-login" not in main_js and "net.fetch" not in main_js
-assert "require('electron')" in main_js and "preload: path.join(__dirname, 'preload.js')" in main_js
-assert "?client=1" not in main_js
+# The exe client build path and every exe artifact must stay removed.
+assert not (ROOT / "desktop").exists(), "desktop client folder should be removed"
+assert not (ROOT / ".github" / "workflows" / "build-client.yml").exists(), "exe build workflow should be removed"
+assert not (ROOT / "static" / "assets" / "Queued-Client.bat").exists(), "exe launcher script should be removed"
+exe_files = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix.lower() == ".exe" and ".git" not in p.parts]
+assert not exe_files, "exe files found: " + ", ".join(str(p.relative_to(ROOT)) for p in exe_files[:5])
+for rel in ("app.py", "static/js/app.js", "static/js/client.js", "static/client.html"):
+    body = text(rel)
+    for needle in ("Queued-Client-win.exe", "/api/client/download", "/api/client/info", "client-hash"):
+        assert needle not in body, f"{rel}: stale exe reference {needle}"
 for p in (ROOT / "static" / "js").glob("*.js"):
     assert "browserLogin" not in p.read_text(encoding="utf-8"), f"{p.name}: still calls removed IPC"
+# --- Low audit fixes ---
+# Owner helper saves Plus link and signing secret; secrets.json maps legacy staff key.
+helper = text("owner/write_queued_config.py")
+assert "STRIPE_PAYMENT_LINK_PLUS" in helper and "CLIENT_SIGNING_SECRET" in helper
+saved_env, saved_secrets = config.ENV_FILE, config.SECRETS_FILE
+saved_port = os.environ.get("PORT")
+try:
+    config.ENV_FILE = TMP / "low.env"
+    config.ENV_FILE.write_text("PORT=9001\n", encoding="utf-8")
+    config.SECRETS_FILE = TMP / "low-secrets.json"
+    config.SECRETS_FILE.write_text(json.dumps({
+        "COFOUNDER_STEAMID64": STAFF,
+        "STRIPE_PAYMENT_LINK_PLUS": "https://buy.example/plus",
+        "CLIENT_SIGNING_SECRET": "low-secret",
+    }), encoding="utf-8")
+    os.environ["PORT"] = "0"
+    cfg = config.load_env()
+    print("low config:", cfg["PORT"], cfg.get("STAFF_STEAMID64"), "legacy key gone:", "COFOUNDER_STEAMID64" not in cfg)
+    assert cfg["PORT"] == "9001" and cfg["STAFF_STEAMID64"] == STAFF
+    assert "COFOUNDER_STEAMID64" not in cfg
+    assert cfg["STRIPE_PAYMENT_LINK_PLUS"] == "https://buy.example/plus"
+    assert cfg["CLIENT_SIGNING_SECRET"] == "low-secret"
+    os.environ["PORT"] = "9123"
+    assert config.load_env()["PORT"] == "9123"
+finally:
+    config.ENV_FILE, config.SECRETS_FILE = saved_env, saved_secrets
+    if saved_port is None:
+        os.environ.pop("PORT", None)
+    else:
+        os.environ["PORT"] = saved_port
+
+# Ticket body limit fits three maximum-size images as base64 plus JSON text.
+assert app.MAX_BODY >= 3 * (4 * ((app.MAX_ATTACH_BYTES + 2) // 3)) + 64 * 1024
+
+# Steam OpenID endpoint check rejects a non-Steam endpoint before any network call.
+bad_openid = {
+    "openid.ns": "http://specs.openid.net/auth/2.0", "openid.mode": "id_res",
+    "openid.op_endpoint": "https://evil.example/openid",
+    "openid.claimed_id": "https://steamcommunity.com/openid/id/" + MEMBER,
+    "openid.identity": "https://steamcommunity.com/openid/id/" + MEMBER,
+    "openid.return_to": "http://127.0.0.1:8798/api/auth/steam/callback",
+    "openid.response_nonce": "nonce", "openid.assoc_handle": "handle",
+    "openid.signed": "signed", "openid.sig": "sig",
+}
+assert steam_auth.verify_openid(bad_openid, "http://127.0.0.1:8798") is None
+
+# Steam icon cache serves JPG and WebP files, not only PNG.
+img_dir = TMP / "steamimg"
+img_dir.mkdir(exist_ok=True)
+saved_img_dir = app.STEAM_IMG_DIR
+app.STEAM_IMG_DIR = img_dir
+try:
+    jpg_icon, webp_icon = "steamIconABC123", "steamIconABC124"
+    (img_dir / (jpg_icon + ".jpg")).write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 16)
+    (img_dir / (webp_icon + ".webp")).write_bytes(b"RIFFxxxxWEBP" + b"0" * 16)
+    cap2 = {}
+    h2 = object.__new__(app.Handler)
+    h2.send_json = lambda obj, status=200, headers=None: cap2.update(obj=obj, status=status)
+    h2.send_bytes = lambda body, status, ctype, extra=None: cap2.update(body=body, status=status, ctype=ctype)
+    h2.steam_item_image(jpg_icon)
+    assert cap2["status"] == 200 and cap2["ctype"] == "image/jpeg" and cap2["body"].startswith(b"\xff\xd8")
+    cap2.clear()
+    h2.steam_item_image(webp_icon)
+    assert cap2["status"] == 200 and cap2["ctype"] == "image/webp" and cap2["body"].startswith(b"RIFF")
+    print("icon cache jpg/webp: ok")
+finally:
+    app.STEAM_IMG_DIR = saved_img_dir
+
+with db.connect() as conn:
+    # Badges: staff and creator friends have Plus; inviter text matches referrals.
+    staff_badges = {b["id"]: b for b in badges.compute_badges(conn, STAFF)}
+    assert staff_badges["plus-active"]["earned"] is True
+    assert "private invite code" in staff_badges["inviter"]["desc"]
+    mem_badges = {b["id"]: b for b in badges.compute_badges(conn, MEMBER)}
+    assert mem_badges["plus-active"]["earned"] is False
+    fa, fb = sorted([CREATOR, MEMBER])
+    conn.execute(
+        "INSERT INTO friends (a,b,status,requested_by,created_at,updated_at) VALUES (?,?,'accepted',?,?,?)",
+        (fa, fb, CREATOR, now, now),
+    )
+    conn.commit()
+    mem_badges = {b["id"]: b for b in badges.compute_badges(conn, MEMBER)}
+    assert mem_badges["plus-active"]["earned"] is True
+    print("badges plus/inviter: ok")
+
+    # Public config hides the server address; match list needs sign-in.
+    conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('server_addr','1.2.3.4:27015')")
+    conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('matchmaking_open','1')")
+    conn.commit()
+    assert app.public_config(conn, False)["serverAddr"] == ""
+    assert app.public_config(conn, True)["serverAddr"] == "1.2.3.4:27015"
+
+    OTHER = "76561198000000111"
+    conn.execute(
+        "INSERT OR IGNORE INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,membership) "
+        "VALUES (?,?,?,?,?,?,'free')",
+        (OTHER, 4, "W3CODE04", "Other", now, now),
+    )
+    conn.execute(
+        "INSERT INTO tickets (id,steamid64,subject,body,created_at) VALUES ('T-LOW',?,'Need help','Details here',?)",
+        (MEMBER, now),
+    )
+    att_dir = TMP / "attachments"
+    att_dir.mkdir(exist_ok=True)
+    (att_dir / "A-LOW.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)
+    conn.execute(
+        "INSERT INTO ticket_attachments (id,ticket_id,steamid64,filename,mime,size,created_at) "
+        "VALUES ('A-LOW','T-LOW',?,'A-LOW.png','image/png',40,?)",
+        (MEMBER, now),
+    )
+    conn.commit()
+
+    def api_get_as(who, path):
+        cap = {}
+        hh = object.__new__(app.Handler)
+        hh.headers = {"Cookie": ""}
+        hh.client_address = ("127.0.0.1", 10001)
+        hh.current_user = lambda c: (who, "tok" if who else None)
+        hh.send_json = lambda obj, status=200, headers=None: cap.update(obj=obj, status=status)
+        hh.send_bytes = lambda body, status, ctype, extra=None: cap.update(obj=body, status=status)
+        hh.api_get(path, {})
+        return cap
+
+    saved_att = app.ATTACH_DIR
+    app.ATTACH_DIR = att_dir
+    try:
+        assert api_get_as(None, "/api/config")["obj"]["serverAddr"] == ""
+        assert api_get_as(MEMBER, "/api/config")["obj"]["serverAddr"] == "1.2.3.4:27015"
+        assert api_get_as(None, "/api/matches")["status"] == 401
+        staff_tickets = api_get_as(STAFF, "/api/tickets")
+        assert any(t["id"] == "T-LOW" for t in staff_tickets["obj"]["tickets"])
+        assert api_get_as(STAFF, "/api/attachments/A-LOW")["status"] == 200
+        assert api_get_as(MEMBER, "/api/attachments/A-LOW")["status"] == 200
+        assert api_get_as(OTHER, "/api/attachments/A-LOW")["status"] == 403
+        print("public config/match list + staff attachments: ok")
+    finally:
+        app.ATTACH_DIR = saved_att
+
+# Local health check reports ok when SQLite answers.
+cap_h = {}
+hh = object.__new__(app.Handler)
+hh.send_json = lambda obj, status=200, headers=None: cap_h.update(obj=obj, status=status)
+hh.healthz()
+assert cap_h["status"] == 200 and cap_h["obj"] == {"ok": True}
+print("healthz: ok")
+
+# The old client-only flag line is gone from CHECKLIST.md.
+assert "CLIENT_REQUIRED_FOR_PLAY" not in text("CHECKLIST.md")
+
 print("WAVE 3 TEST: ALL PASS")

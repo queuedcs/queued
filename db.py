@@ -541,8 +541,11 @@ def migrate(conn) -> None:
 
 
 def init_db() -> None:
-    DATA.mkdir(parents=True, exist_ok=True)
-    OWNER.mkdir(parents=True, exist_ok=True)
+    # owner/ may be a read-only mount (Docker Compose). Create only when missing.
+    if not DATA.exists():
+        DATA.mkdir(parents=True, exist_ok=True)
+    if not OWNER.exists():
+        OWNER.mkdir(parents=True, exist_ok=True)
     (DATA / "attachments").mkdir(parents=True, exist_ok=True)
     (DATA / "backgrounds").mkdir(parents=True, exist_ok=True)
     with connect() as conn:

@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import sqlite3
 import time
+import urllib.parse
+import urllib.request
 
 from config import CFG, cosmetic_prices
 from db import connect, now
@@ -110,6 +113,58 @@ def expected_price_id(product: str) -> str:
     if product.startswith("cosmetic:"):
         return cosmetic_prices().get(product.split(":", 1)[1], "")
     return ""
+
+
+def fetch_session_price(session_id: str) -> str:
+    """Read the first line item price of a Checkout Session from Stripe.
+
+    Stripe does not include line_items in webhook payloads unless expanded.
+    """
+    key = CFG.get("STRIPE_SECRET_KEY", "").strip()
+    if not key or not session_id:
+        return ""
+    url = (
+        "https://api.stripe.com/v1/checkout/sessions/"
+        + urllib.parse.quote(session_id, safe="") + "/line_items?limit=1"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={"Authorization": "Bearer " + key, "User-Agent": "Queued/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read(65536).decode("utf-8"))
+    except Exception:
+        return ""
+    items = data.get("data") or []
+    if not items or not isinstance(items[0], dict):
+        return ""
+    return str((items[0].get("price") or {}).get("id", ""))
+
+
+def subscription_period_end(data: dict) -> int:
+    """Read the paid period end from a Subscription object.
+
+    Newer Stripe API versions move current_period_end to each subscription item.
+    """
+    try:
+        pe = int(data.get("current_period_end", 0) or 0)
+    except (TypeError, ValueError):
+        pe = 0
+    if pe > 0:
+        return pe
+    items = data.get("items")
+    if isinstance(items, dict):
+        for it in items.get("data") or []:
+            if not isinstance(it, dict):
+                continue
+            try:
+                pe = int(it.get("current_period_end", 0) or 0)
+            except (TypeError, ValueError):
+                pe = 0
+            if pe > 0:
+                return pe
+    return 0
 
 
 def sync_membership(conn, steamid: str) -> None:
@@ -259,6 +314,12 @@ def handle_event(event: dict) -> tuple[str, int]:
                 li = data["line_items"].get("data") or []
                 if li:
                     price_id = str((li[0].get("price") or {}).get("id", ""))
+            # Stripe stores the real line item. Prefer that over metadata, which
+            # is only our own fallback for checkout and payment-intent events.
+            if product and not price_id and etype == "checkout.session.completed":
+                price_id = fetch_session_price(str(data.get("id", "")))
+            if product and not price_id:
+                price_id = str(metadata.get("price_id", "") or "")
             if product:
                 expected = expected_price_id(product)
                 if not expected or not price_id or price_id != expected:
@@ -309,7 +370,13 @@ def handle_event(event: dict) -> tuple[str, int]:
         elif etype in ("customer.subscription.deleted", "customer.subscription.updated"):
             status = str(data.get("status", ""))
             sub_id = str(data.get("id", ""))
-            period_end = int(data.get("current_period_end", 0) or 0)
+            period_end = subscription_period_end(data)
+            existing = conn.execute(
+                "SELECT current_period_end FROM subscriptions WHERE stripe_subscription_id=?", (sub_id,)
+            ).fetchone() if sub_id else None
+            # Never replace a known paid period with 0 when an event omits it.
+            if period_end <= 0 and existing and existing["current_period_end"]:
+                period_end = int(existing["current_period_end"] or 0)
             target = resolve_steamid(conn, data, custom, sub_id, customer_id)
             if target:
                 accrue_tenure(conn, target, status == "active", sub_id)

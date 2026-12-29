@@ -4,6 +4,15 @@ Queued is an original invite-only solo queue ranking platform. It lives **separa
 and shares nothing except the Linux box. Real data only: zero players, zero matches,
 zero revenue until real Steam sign-ins, real matches, and signed Stripe webhooks.
 
+## Linux deployment path
+
+See `deploy/LINUX.md` for the prepared Linux path:
+- `Dockerfile` + `docker-compose.yml` for the web app with a named database volume and health checks.
+- `systemd/queued.service` and `systemd/cs2-server.service` for the non-Docker path.
+- `deploy/queued.env.example`, `deploy/nginx/queued.conf`, `deploy/cloudflared/config.yml.example`,
+  and `deploy/cs2/queued.cfg.example`.
+- `GET /healthz` for Docker, systemd, proxy and uptime health checks.
+
 ## 1. Copy to the Linux box (once SSH is reachable)
 From this Windows folder:
 ```

@@ -70,6 +70,16 @@ with db.connect() as conn:
     captured = {}
     h.send_json = lambda obj, status=200, headers=None: captured.update(obj=obj, status=status)
 
+    # These rows are finished for stats checks above; reopen them as active so
+    # finalize_match can claim them once.
+    conn.execute("UPDATE matches SET state='active', ended_at=0 WHERE id IN ('solo1','duo1')")
+    # Matchmaker solo rows use T1/T2 teams. Give the fixture the same shape.
+    conn.execute("UPDATE match_players SET team='T1' WHERE match_id='solo1' AND steamid64=?", (A,))
+    conn.execute("UPDATE match_players SET team='T2' WHERE match_id='solo1' AND steamid64=?", (D,))
+    conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES ('solo1','T1','W','server',?)", (now,))
+    conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES ('solo1','T2','L','server',?)", (now,))
+    conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES ('duo1',?,'W','server',?)", (":".join(sorted([A, B])), now))
+    conn.commit()
     h.finalize_match(conn, "solo1")
     elo_after_solo = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (A,)).fetchone()
     print("after solo finalize:", dict(elo_after_solo))
@@ -80,6 +90,15 @@ with db.connect() as conn:
     print("after duo finalize: user elo", elo_after_duo, "pair", dict(pair))
     assert elo_after_duo == 1018
     assert pair["elo"] == 1018
+
+    # Double-finalize is a no-op: ELO and history do not move twice.
+    hist_before = conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0]
+    h.finalize_match(conn, "solo1")
+    h.finalize_match(conn, "duo1")
+    assert conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0] == hist_before
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1018
+    assert conn.execute("SELECT elo FROM duo_pairs").fetchone()["elo"] == 1018
+    print("double finalize: no extra ELO")
 
     h.api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["duo"]})
     print("duo ladder:", [(p["a"]["display_name"], p["b"]["display_name"], p["elo"], p["matches"], p["wins"]) for p in captured["obj"]["pairs"]])
@@ -138,9 +157,9 @@ with db.connect() as conn:
     assert row["host_ready"] == 1
     app.season_info = real_season
 
-    # Team result agreement: partners must agree, and two teams cannot both win.
-    conn.execute("INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M1','NA','duo','A:B','Mirage','active',?)", (now,))
-    for sid, team in ((A, "T1"), (B, "T1"), (C, "T2")):
+    # Player reports are stats claims only. They never write team results or move ELO.
+    conn.execute("INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M1','NA','solo','','Mirage','active',?)", (now,))
+    for sid, team in ((A, "T1"), (B, "T2")):
         conn.execute(
             """INSERT INTO match_players
                (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
@@ -148,22 +167,126 @@ with db.connect() as conn:
             (sid, team),
         )
     conn.commit()
+    elo_before_report = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
     h3 = object.__new__(app.Handler)
     cap3 = {}
     h3.send_json = lambda obj, status=200, headers=None: cap3.update(obj=obj, status=status)
-    h3.match_report(conn, A, "M1", {"result": "W"})
-    print("first team report:", cap3["status"])
-    cap3.clear(); h3.match_report(conn, B, "M1", {"result": "L"})
-    print("partner disagrees:", cap3["status"], cap3["obj"].get("error"))
-    assert cap3["status"] == 409
+    h3.match_report(conn, A, "M1", {"result": "W", "kills": 20})
+    print("player report:", cap3["status"], cap3["obj"].get("finalized"))
+    assert cap3["status"] == 200 and cap3["obj"].get("finalized") is False
+    assert conn.execute("SELECT COUNT(*) FROM match_results WHERE match_id='M1'").fetchone()[0] == 0
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == elo_before_report
+    assert conn.execute("SELECT state FROM matches WHERE id='M1'").fetchone()["state"] == "active"
     cap3.clear(); h3.match_report(conn, C, "M1", {"result": "W"})
-    print("other team also wins:", cap3["status"], cap3["obj"].get("error"))
-    assert cap3["status"] == 409
-    cap3.clear(); h3.match_report(conn, C, "M1", {"result": "L"})
-    print("other team loses:", cap3["status"])
+    print("non-participant report:", cap3["status"])
+    assert cap3["status"] == 403
+
+    # Both players report stats, but a partial server event (one team only) must
+    # not finalize the match or move ELO.
+    cap3.clear(); h3.match_report(conn, B, "M1", {"result": "L"})
     assert cap3["status"] == 200
-    stored = {r["team"]: r["result"] for r in conn.execute("SELECT team,result FROM match_results WHERE match_id='M1'")}
-    print("stored team results:", stored)
-    assert stored == {"T1": "W", "T2": "L"}
+    msg_p, status_p = h3.apply_server_result(conn, "M1", {
+        "teams": {"T1": 16, "T2": 12},
+        "players": [{"steamid64": A, "team": "T1", "kills": 20}],
+    })
+    conn.commit()
+    st_p = conn.execute("SELECT state FROM matches WHERE id='M1'").fetchone()["state"]
+    elo_p = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
+    print("partial server result:", msg_p, status_p, st_p, elo_p)
+    assert status_p == 200 and st_p == "active" and elo_p == elo_before_report
+
+    # Only the authenticated game server result finalizes the match and moves ELO.
+    msg, status = h3.apply_server_result(conn, "M1", {
+        "teams": {"T1": 16, "T2": 12},
+        "players": [
+            {"steamid64": A, "team": "T1", "kills": 21, "deaths": 10, "assists": 4, "adr": 95, "hs_pct": 50, "kast": 75, "rating": 1.3},
+            {"steamid64": B, "team": "T2", "kills": 10, "deaths": 21, "assists": 2, "adr": 60, "hs_pct": 40, "kast": 60, "rating": 0.7},
+        ],
+    })
+    conn.commit()
+    elo_a = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
+    elo_b = conn.execute("SELECT elo FROM users WHERE steamid64=?", (B,)).fetchone()["elo"]
+    state = conn.execute("SELECT state FROM matches WHERE id='M1'").fetchone()["state"]
+    print("server result:", msg, status, "state", state, "elo", elo_a, elo_b)
+    assert status == 200 and state == "finished"
+    assert elo_a == elo_before_report + 18 and elo_b == 984
+
+    # A repeated server result cannot finalize twice.
+    msg2, status2 = h3.apply_server_result(conn, "M1", {
+        "teams": {"T1": 16, "T2": 12},
+        "players": [{"steamid64": A, "team": "T1"}, {"steamid64": B, "team": "T2"}],
+    })
+    assert status2 == 200 and msg2 == "already finished"
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == elo_a
+
+    # Server results are rejected before the match is active (for example in veto).
+    conn.execute("INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M0','NA','solo','','Mirage','veto',?)", (now,))
+    conn.execute(
+        """INSERT INTO match_players
+           (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
+           VALUES ('M0',?,'T1','',1000,1000,0,0,0,0,0,0,0,0)""",
+        (A,),
+    )
+    conn.commit()
+    msg0, status0 = h3.apply_server_result(conn, "M0", {
+        "teams": {"T1": 16, "T2": 12},
+        "players": [{"steamid64": A, "team": "T1"}],
+    })
+    print("server result before active:", msg0, status0)
+    assert status0 == 409 and conn.execute("SELECT state FROM matches WHERE id='M0'").fetchone()["state"] == "veto"
+
+    # Manual duo matches use T1/T2 team labels. The pair still gets its server result.
+    cd = ":".join(sorted([C, D]))
+    conn.execute(
+        "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('DUO-M','NA','duo',?,'Nuke','active',?)",
+        (cd, now),
+    )
+    for sid in (C, D):
+        conn.execute(
+            """INSERT INTO match_players
+               (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
+               VALUES ('DUO-M',?,'T1','W',1000,1000,0,0,0,0,0,0,0,1)""",
+            (sid,),
+        )
+    conn.execute(
+        "INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES ('DUO-M','T1','W','server',?)",
+        (now,),
+    )
+    conn.commit()
+    h.finalize_match(conn, "DUO-M")
+    pair_cd = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([C, D]))).fetchone()
+    print("manual duo server result:", dict(pair_cd) if pair_cd else None)
+    assert pair_cd and pair_cd["elo"] == 1018
+
+    # A late player report completes a match when the server result is ready
+    # for every team and the late report matches its team result.
+    conn.execute(
+        "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M2','NA','solo','','Inferno','active',?)",
+        (now,),
+    )
+    for sid, team in ((A, "T1"), (B, "T2"), (C, "T2")):
+        conn.execute(
+            """INSERT INTO match_players
+               (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
+               VALUES ('M2',?,?,'',1000,1000,0,0,0,0,0,0,0,0)""",
+            (sid, team),
+        )
+    conn.commit()
+    msg_s, st_s = h3.apply_server_result(conn, "M2", {
+        "teams": {"T1": 16, "T2": 12},
+        "players": [
+            {"steamid64": A, "team": "T1", "kills": 20, "deaths": 10},
+            {"steamid64": B, "team": "T2", "kills": 10, "deaths": 20},
+        ],
+    })
+    conn.commit()
+    st_m2 = conn.execute("SELECT state FROM matches WHERE id='M2'").fetchone()["state"]
+    print("server result before late report:", msg_s, st_s, st_m2)
+    assert st_s == 200 and st_m2 == "active"
+    cap3.clear()
+    h3.match_report(conn, C, "M2", {"result": "L", "kills": 8})
+    st_m2 = conn.execute("SELECT state FROM matches WHERE id='M2'").fetchone()["state"]
+    print("late report finalizes:", cap3["status"], cap3["obj"].get("finalized"), st_m2)
+    assert cap3["status"] == 200 and cap3["obj"].get("finalized") is True and st_m2 == "finished"
 
 print("SEPARATION TEST: ALL PASS")

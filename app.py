@@ -10,6 +10,7 @@ import base64
 import hashlib
 import html as html_lib
 import hmac
+import ipaddress
 import json
 import mimetypes
 import re
@@ -49,13 +50,10 @@ BG_DIR = DATA / "backgrounds"
 BG_DIR.mkdir(parents=True, exist_ok=True)
 STEAM_IMG_DIR = DATA / "steamimg"
 STEAM_IMG_DIR.mkdir(parents=True, exist_ok=True)
-CLIENT_DIR = DATA / "client"
-CLIENT_DIR.mkdir(parents=True, exist_ok=True)
-CLIENT_INSTALLER = CLIENT_DIR / "Queued-Client-win.exe"
-CLIENT_INFO: dict = {}
 COOKIE_RE = re.compile(r"(?:^|;\s*)q_session=([A-Za-z0-9_\-]+)")
 ACCESS_COOKIE = "q_access"
-MAX_BODY = 12 * 1024 * 1024
+# 3 max-size ticket images (3 MB each) become about 12.6 MB as base64 + JSON.
+MAX_BODY = 16 * 1024 * 1024
 MAX_JSON_BODY = 512 * 1024
 MAX_ATTACH_BYTES = 3 * 1024 * 1024
 MAX_ATTACH_COUNT = 3
@@ -276,7 +274,7 @@ def public_config(conn, private: bool = False) -> dict:
         "modes": MODES,
         "mapPool": MAP_POOL,
         "announcement": s.get("announcement", ""),
-        "serverAddr": s.get("server_addr", ""),
+        "serverAddr": s.get("server_addr", "") if private else "",
         "matchmakingOpen": s.get("matchmaking_open", "0") == "1",
         "rewards": rank_rewards(),
         "rewardSlots": 10,
@@ -292,7 +290,6 @@ def public_config(conn, private: bool = False) -> dict:
         "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if private else "",
         "plusCheckout": bool(CFG.get("STRIPE_SECRET_KEY") and CFG.get("STRIPE_PRICE_PLUS")),
         "discordConfigured": bool(CFG.get("DISCORD_CLIENT_ID") and CFG.get("DISCORD_CLIENT_SECRET")),
-        "clientRequiredForPlay": CFG.get("CLIENT_REQUIRED_FOR_PLAY", "0") == "1",
         "cosmeticsPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if private else "",
         "csstRipBase": "https://csst.at/profile/",
         "csstApiConfigured": bool(CFG.get("CSST_API_KEY", "")),
@@ -679,14 +676,13 @@ def pair(a: str, b: str) -> tuple[str, str]:
 
 
 def resolve_user(conn, ident: str) -> str | None:
-    """Resolve SteamID64, vanity URL, private invite code, or QID (Q1, Q2...)."""
+    """Resolve SteamID64, vanity URL, or QID (Q1, Q2...). Never a private invite code."""
     ident = (ident or "").strip()
     if not ident:
         return None
     row = conn.execute(
-        """SELECT steamid64 FROM users
-           WHERE steamid64=? OR lower(vanity)=lower(?) OR upper(invite_code)=upper(?)""",
-        (ident, ident, ident),
+        "SELECT steamid64 FROM users WHERE steamid64=? OR lower(vanity)=lower(?)",
+        (ident, ident),
     ).fetchone()
     if row:
         return row["steamid64"]
@@ -708,6 +704,26 @@ def resolve_invite_code(conn, code: str) -> str | None:
     return row["steamid64"] if row else None
 
 
+def safe_local_path(raw: str, default: str = "/") -> str:
+    """Return a safe local redirect target (path + query). Reject control characters."""
+    raw = str(raw or "").strip()
+    if not raw.startswith("/") or raw.startswith("//") or "\\" in raw:
+        return default
+    if any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        return default
+    decoded = urllib.parse.unquote(raw)
+    if (not decoded.startswith("/") or decoded.startswith("//") or "\\" in decoded
+            or any(ord(c) < 32 or ord(c) == 127 for c in decoded)):
+        return default
+    pn = urllib.parse.urlparse(raw)
+    clean = pn.path or "/"
+    if not clean.startswith("/") or clean.startswith("//"):
+        return default
+    if pn.query:
+        clean += "?" + pn.query
+    return clean
+
+
 def presence_of(conn, sid: str) -> dict:
     """Real activity state derived from lobbies, scheduled matches and last_seen_at."""
     lob = conn.execute(
@@ -720,7 +736,7 @@ def presence_of(conn, sid: str) -> dict:
         return {"state": label, "lobbyId": lob["id"], "online": True}
     mat = conn.execute(
         """SELECT m.id FROM matches m JOIN match_players mp ON mp.match_id=m.id
-           WHERE mp.steamid64=? AND m.state IN ('scheduled','active') LIMIT 1""",
+           WHERE mp.steamid64=? AND m.state IN ('scheduled','knife','active') LIMIT 1""",
         (sid,),
     ).fetchone()
     if mat:
@@ -843,12 +859,38 @@ class Handler(BaseHTTPRequestHandler):
         body = path.read_bytes()
         self.send_bytes(body, status, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
 
+    def client_ip(self) -> str:
+        """Real client IP. Trust proxy headers only when the proxy is on loopback."""
+        addr = getattr(self, "client_address", None)
+        remote = addr[0] if addr else ""
+        try:
+            from_proxy = ipaddress.ip_address(remote).is_loopback
+        except ValueError:
+            from_proxy = False
+        if from_proxy:
+            headers = getattr(self, "headers", None) or {}
+            candidates = [headers.get("CF-Connecting-IP", ""), headers.get("X-Real-IP", "")]
+            xff = str(headers.get("X-Forwarded-For", "") or "")
+            if xff:
+                candidates.append(xff.split(",")[0])
+            for raw in candidates:
+                raw = str(raw or "").strip()
+                if not raw:
+                    continue
+                try:
+                    return str(ipaddress.ip_address(raw))
+                except ValueError:
+                    continue
+        return remote or "?"
+
     def send_redirect(self, location: str, headers: dict | None = None):
+        # Strip control characters so no redirect target can inject a header.
+        location = re.sub(r"[\x00-\x1f\x7f]", "", str(location))
         self.send_response(303)
         self.send_header("Location", location)
         self.send_header("Content-Length", "0")
         for k, v in (headers or {}).items():
-            self.send_header(k, v)
+            self.send_header(re.sub(r"[\x00-\x1f\x7f]", "", str(k)), re.sub(r"[\x00-\x1f\x7f]", "", str(v)))
         self.end_headers()
 
     def serve_static(self, rel: str):
@@ -867,9 +909,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def serve_shared(self, q: dict):
         """Stream a large file from data/shares by unguessable token (links are public)."""
-        addr = getattr(self, "client_address", None)
-        ip = addr[0] if addr else "?"
-        if not rate_ok("ip:" + ip, "shared-file", 120, 3600):
+        if not rate_ok("ip:" + self.client_ip(), "shared-file", 120, 3600):
             self.send_json({"error": "Too many downloads. Try again later."}, 429)
             return
         token = str((q.get("k") or [""])[0])
@@ -1023,17 +1063,64 @@ class Handler(BaseHTTPRequestHandler):
                 "Set-Cookie": cookie_header(token, row["expires_at"] - now(), SECURE_COOKIE)
             })
 
+    def healthz(self):
+        """Local health check: 200 when the database schema answers."""
+        try:
+            with connect() as conn:
+                conn.execute("SELECT COUNT(*) FROM settings").fetchone()
+            self.send_json({"ok": True}, 200, {"Cache-Control": "no-store"})
+        except Exception:
+            self.send_json({"ok": False}, 503, {"Cache-Control": "no-store"})
+
+    def server_match_info(self, q: dict):
+        """Active match and roster for the official CS2 server plugin."""
+        key = CFG.get("SERVER_API_KEY", "")
+        if not key:
+            self.send_json({"error": "server API is not configured"}, 503)
+            return
+        auth = self.headers.get("Authorization", "") or self.headers.get("X-Server-Key", "")
+        given = auth[7:] if auth.lower().startswith("bearer ") else auth
+        if not secrets.compare_digest(given, key):
+            self.send_json({"error": "bad server key"}, 401)
+            return
+        addr = (q.get("addr") or [""])[0].strip()
+        mid = (q.get("matchId") or q.get("match_id") or [""])[0].strip()
+        if not addr and not mid:
+            self.send_json({"error": "addr or matchId is required"}, 400)
+            return
+        with connect() as conn:
+            if mid:
+                match = conn.execute(
+                    "SELECT id, map, state, server_addr FROM matches WHERE id=? AND state='active'", (mid,)
+                ).fetchone()
+            else:
+                match = conn.execute(
+                    "SELECT id, map, state, server_addr FROM matches WHERE server_addr=? AND state='active' ORDER BY created_at DESC LIMIT 1",
+                    (addr,),
+                ).fetchone()
+            if not match:
+                self.send_json({"error": "no active match for this server"}, 404)
+                return
+            players = conn.execute(
+                "SELECT steamid64, team FROM match_players WHERE match_id=? ORDER BY team, steamid64",
+                (match["id"],),
+            ).fetchall()
+        self.send_json({"match": {
+            "id": match["id"],
+            "map": match["map"],
+            "state": match["state"],
+            "serverAddr": match["server_addr"],
+            "players": [{"steamid64": r["steamid64"], "team": r["team"] or ""} for r in players],
+        }}, 200, {"Cache-Control": "no-store"})
+
     def enter_site(self, q: dict):
         key = CFG.get("PRIVATE_ACCESS_KEY", "").strip()
         if not key:
             self.send_redirect("/")
             return
         given = (q.get("key") or [""])[0]
-        next_path = (q.get("next") or ["/"])[0]
-        if not next_path.startswith("/") or next_path.startswith("//"):
-            next_path = "/"
-        ip = self.client_address[0] if self.client_address else "?"
-        if given and not rate_ok("ip:" + ip, "enter", 15, 600):
+        next_path = safe_local_path((q.get("next") or ["/"])[0], "/")
+        if given and not rate_ok("ip:" + self.client_ip(), "enter", 15, 600):
             self.send_gate(429, False, next_path)
             return
         if given and secrets.compare_digest(given, key):
@@ -1051,8 +1138,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/enter":
             self.enter_site(q)
             return
+        if path == "/healthz":
+            self.healthz()
+            return
         if path == "/shared":
             self.serve_shared(q)
+            return
+        if path == "/api/server/match":
+            self.server_match_info(q)
             return
         if not self.access_ok() and not (path == "/favicon.svg" or path.startswith(("/assets/", "/css/", "/js/"))):
             self.send_gate(403, False, self.path)
@@ -1104,8 +1197,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.discord_callback(conn, sid, q)
                 return
             if path == "/api/invite/check":
-                ip = self.client_address[0] if self.client_address else "?"
-                if not rate_ok("ip:" + ip, "invite-check", 20, 600):
+                if not rate_ok("ip:" + self.client_ip(), "invite-check", 20, 600):
                     self.send_json({"error": "Too many checks. Try again later."}, 429)
                     return
                 code = (q.get("code") or [""])[0].strip()
@@ -1114,9 +1206,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"valid": bool(inviter), "inviter": inviter})
                 return
             if path == "/api/auth/steam/login":
-                next_path = (q.get("next") or ["/lobby"])[0]
-                if not next_path.startswith("/") or next_path.startswith("//"):
-                    next_path = "/lobby"
+                next_path = safe_local_path((q.get("next") or ["/lobby"])[0], "/lobby")
                 if (q.get("ack") or [""])[0] != "1":
                     self.send_steam_notice(next_path)
                     return
@@ -1287,7 +1377,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not row:
                     self.send_json({"error": "attachment not found"}, 404)
                     return
-                if row["steamid64"] != sid and not is_creator(sid or ""):
+                if row["steamid64"] != sid and not has_full_access(sid or ""):
                     self.send_json({"error": "not allowed"}, 403)
                     return
                 fp = ATTACH_DIR / row["filename"]
@@ -1297,6 +1387,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_bytes(fp.read_bytes(), 200, row["mime"])
                 return
             if path == "/api/matches":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
                 rows = conn.execute(
                     "SELECT id, region, mode, map, state, created_at, ended_at "
                     "FROM matches ORDER BY created_at DESC LIMIT 50"
@@ -1419,6 +1512,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"region": region, "mode": "solo", "players": out, "rewards": rewards})
                 return
             if path.startswith("/api/profile/"):
+                if not rate_ok("ip:" + self.client_ip(), "profile-lookup", 120, 600):
+                    self.send_json({"error": "Too many lookups. Try again later."}, 429)
+                    return
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
                 target = resolve_user(conn, ident)
                 if not target:
@@ -1493,12 +1589,6 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/client/approval":
                 self.client_approval_nonce(conn, sid, token, q)
                 return
-            if path == "/api/client/download":
-                self.client_download(conn, sid)
-                return
-            if path == "/api/client/info":
-                self.client_info()
-                return
             if path.startswith("/api/inventory/"):
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
                 target = resolve_user(conn, ident)
@@ -1528,10 +1618,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
-                rows = conn.execute(
-                    "SELECT * FROM tickets WHERE steamid64=? ORDER BY created_at DESC LIMIT 50",
-                    (sid,),
-                ).fetchall()
+                if has_full_access(sid):
+                    # Creator and staff can review all tickets and their attachments.
+                    rows = conn.execute(
+                        "SELECT * FROM tickets ORDER BY created_at DESC LIMIT 100"
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT * FROM tickets WHERE steamid64=? ORDER BY created_at DESC LIMIT 50",
+                        (sid,),
+                    ).fetchall()
                 out = []
                 for r in rows:
                     d = rowdict(r)
@@ -1672,11 +1768,12 @@ class Handler(BaseHTTPRequestHandler):
         if not re.fullmatch(r"[A-Za-z0-9_\-]{10,220}", icon or ""):
             self.send_json({"error": "bad icon"}, 400)
             return
-        cached = STEAM_IMG_DIR / (icon + ".png")
-        if cached.is_file():
-            self.send_bytes(cached.read_bytes(), 200, "image/png",
-                            {"Cache-Control": "public, max-age=2592000"})
-            return
+        for ext, mime in ((".png", "image/png"), (".jpg", "image/jpeg"), (".webp", "image/webp")):
+            cached = STEAM_IMG_DIR / (icon + ext)
+            if cached.is_file():
+                self.send_bytes(cached.read_bytes(), 200, mime,
+                                {"Cache-Control": "public, max-age=2592000"})
+                return
         url = "https://community.steamstatic.com/economy/image/" + icon + "/128fx96f"
         try:
             req = urllib.request.Request(
@@ -2094,9 +2191,7 @@ class Handler(BaseHTTPRequestHandler):
         profile = fetch_steam_profile(steamid)
         token = new_session()
         expires = now() + int(CFG.get("SESSION_DAYS", "14")) * 86400
-        next_path = qflat.get("next", "/lobby")
-        if not next_path.startswith("/") or next_path.startswith("//"):
-            next_path = "/lobby"
+        next_path = safe_local_path(qflat.get("next", "/lobby"), "/lobby")
         inv_code = (urllib.parse.parse_qs(urllib.parse.urlparse(next_path).query).get("inv") or [""])[0]
         with connect() as conn:
             nonce = qflat.get("openid.response_nonce", "")
@@ -2172,21 +2267,12 @@ class Handler(BaseHTTPRequestHandler):
                 (hash_token(token), steamid, now(), expires),
             )
             conn.commit()
-        pn = urllib.parse.urlparse(next_path)
-        clean_next = pn.path or "/"
-        if pn.query:
-            clean_next += "?" + pn.query
-        if not clean_next.startswith("/") or clean_next.startswith("//"):
-            clean_next = "/lobby"
-        self.send_redirect(clean_next, {
+        self.send_redirect(next_path, {
             "Set-Cookie": cookie_header(token, expires - now(), SECURE_COOKIE)
         })
 
     # ---------- actions ----------
     def lobby_create(self, conn, sid, data, token=None):
-        if CFG.get("CLIENT_REQUIRED_FOR_PLAY", "0") == "1" and not self.client_bound_ok(conn, sid, token):
-            self.send_json({"error": "Use the Queued client to play", "clientRequired": True}, 403)
-            return
         u = user_public(conn, sid)
         if not u["canMatchmake"]:
             self.send_json({"error": "Enter a referral code to unlock matchmaking", "referralRequired": True}, 403)
@@ -2282,9 +2368,26 @@ class Handler(BaseHTTPRequestHandler):
             if not lob or lob["state"] not in ("waiting", "ready") or lob["guest"]:
                 self.send_json({"error": "lobby is no longer accepting friends"}, 409)
                 return
+            # One active lobby per player: cancel a lobby you host, leave a lobby
+            # where you were the guest, and clear other pending invites.
+            conn.execute(
+                "UPDATE lobbies SET state='cancelled', updated_at=? "
+                "WHERE host=? AND id<>? AND state IN ('waiting','ready','finding')",
+                (st, sid, lob["id"]),
+            )
+            conn.execute(
+                "UPDATE lobbies SET guest=NULL, guest_ready=0, state='waiting', mode='solo', updated_at=? "
+                "WHERE guest=? AND id<>? AND state IN ('waiting','ready','finding')",
+                (st, sid, lob["id"]),
+            )
+            conn.execute(
+                "UPDATE lobby_invites SET status='declined', responded_at=? "
+                "WHERE to_sid=? AND status='pending' AND id<>?",
+                (st, sid, iid),
+            )
             conn.execute("UPDATE lobby_invites SET status='accepted', responded_at=? WHERE id=?", (st, iid))
             conn.execute(
-                "UPDATE lobbies SET guest=?, state='ready', mode='duo', updated_at=? WHERE id=?",
+                "UPDATE lobbies SET guest=?, guest_ready=0, state='ready', mode='duo', updated_at=? WHERE id=?",
                 (sid, st, lob["id"]),
             )
             conn.commit()
@@ -2301,6 +2404,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "not in this lobby"}, 403)
             return
         if action in ("ready", "start"):
+            if lob["guest"]:
+                self.send_json({
+                    "error": "Duo queue is temporarily disabled. Solo 5v5 only.",
+                    "duoDisabled": True,
+                }, 403)
+                return
             u = user_public(conn, sid)
             if not u["canMatchmake"]:
                 self.send_json({"error": "Enter a referral code to unlock matchmaking", "referralRequired": True}, 403)
@@ -2320,10 +2429,8 @@ class Handler(BaseHTTPRequestHandler):
             val = 1 if data.get("ready", True) else 0
             conn.execute(f"UPDATE lobbies SET {col}=?, updated_at=? WHERE id=?", (val, st, lob["id"]))
             host_ready = val if is_host else lob["host_ready"]
-            guest_ready = val if is_guest else lob["guest_ready"]
             cfg_now = get_settings(conn)
-            if host_ready and (not lob["guest"] or guest_ready) and \
-                    cfg_now.get("matchmaking_open") == "1" and cfg_now.get("server_addr"):
+            if host_ready and cfg_now.get("matchmaking_open") == "1" and cfg_now.get("server_addr"):
                 conn.execute(
                     "UPDATE lobbies SET state='finding', search_started_at=?, updated_at=? WHERE id=?",
                     (st, st, lob["id"]),
@@ -2347,7 +2454,7 @@ class Handler(BaseHTTPRequestHandler):
                     "serverReady": False,
                 }, 409)
                 return
-            if not lob["host_ready"] or (lob["guest"] and not lob["guest_ready"]):
+            if not lob["host_ready"]:
                 self.send_json({"error": "all agents must be ready"}, 409)
                 return
             conn.execute(
@@ -2379,10 +2486,13 @@ class Handler(BaseHTTPRequestHandler):
         action = str(data.get("action", ""))
         st = now()
         if action == "add":
+            if not rate_ok(sid, "friend-add", 20, 600):
+                self.send_json({"error": "Too many friend requests. Try again later."}, 429)
+                return
             ident = str(data.get("ident", "")).strip()
             target = resolve_user(conn, ident)
             if not target:
-                self.send_json({"error": "no Queued agent matches that QID, vanity, SteamID64 or invite code"}, 404)
+                self.send_json({"error": "no Queued agent matches that QID, vanity or SteamID64"}, 404)
                 return
             if target == sid:
                 self.send_json({"error": "that is your own account"}, 400)
@@ -2660,6 +2770,9 @@ class Handler(BaseHTTPRequestHandler):
             return "match not found", 404
         if match["state"] == "finished":
             return "already finished", 200
+        # Results are only accepted while the match is in play.
+        if match["state"] != "active":
+            return "match is not active", 409
         if match["mode"] not in ("solo", "duo"):
             return "stored; team rating is not implemented", 200
         payload = data.get("players")
@@ -2789,9 +2902,7 @@ class Handler(BaseHTTPRequestHandler):
         return clean[:4] + "-" + clean[4:] if len(clean) == 8 else clean
 
     def client_device(self, conn):
-        addr = getattr(self, "client_address", None)
-        ip = addr[0] if addr else "?"
-        if not rate_ok("ip:" + ip, "client-device", 10, 3600):
+        if not rate_ok("ip:" + self.client_ip(), "client-device", 10, 3600):
             self.send_json({"error": "Too many client sign-ins. Try later."}, 429)
             return
         t = now()
@@ -2860,9 +2971,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True})
 
     def client_token(self, conn, data):
-        addr = getattr(self, "client_address", None)
-        ip = addr[0] if addr else "?"
-        if not rate_ok("ip:" + ip, "client-token", 240, 60):
+        if not rate_ok("ip:" + self.client_ip(), "client-token", 240, 60):
             self.send_json({"error": "Too many polls"}, 429)
             return
         device = str(data.get("deviceCode", ""))
@@ -2908,6 +3017,10 @@ class Handler(BaseHTTPRequestHandler):
         ]})
 
     def redeem_referral(self, conn, sid, data):
+        if (not rate_ok(sid, "referral", 10, 600)
+                or not rate_ok("ip:" + self.client_ip(), "referral", 60, 600)):
+            self.send_json({"error": "Too many code attempts. Try again later."}, 429)
+            return
         code = str(data.get("code", "")).strip()
         if not code:
             self.send_json({"error": "Enter an invite code"}, 400)
@@ -2950,8 +3063,10 @@ class Handler(BaseHTTPRequestHandler):
             "client_reference_id": sid,
             "metadata[steamid64]": sid,
             "metadata[product]": product,
+            "metadata[price_id]": price,
             "payment_intent_data[metadata][steamid64]": sid,
             "payment_intent_data[metadata][product]": product,
+            "payment_intent_data[metadata][price_id]": price,
             "success_url": BASE + "/shop?checkout=success",
             "cancel_url": BASE + "/shop?checkout=cancel",
         }).encode("utf-8")
@@ -2988,8 +3103,10 @@ class Handler(BaseHTTPRequestHandler):
             "client_reference_id": sid,
             "metadata[steamid64]": sid,
             "metadata[product]": "duo",
+            "metadata[price_id]": price,
             "subscription_data[metadata][steamid64]": sid,
             "subscription_data[metadata][product]": "duo",
+            "subscription_data[metadata][price_id]": price,
             "success_url": BASE + "/upgrade?checkout=success",
             "cancel_url": BASE + "/upgrade?checkout=cancel",
         }).encode("utf-8")
@@ -3014,56 +3131,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Stripe did not return a checkout URL"}, 502)
             return
         self.send_json({"url": url})
-
-    def client_info(self):
-        if not CLIENT_INSTALLER.is_file():
-            self.send_json({"error": "client is not published yet"}, 404)
-            return
-        st = CLIENT_INSTALLER.stat()
-        global CLIENT_INFO
-        if (not CLIENT_INFO or CLIENT_INFO.get("mtime") != st.st_mtime
-                or CLIENT_INFO.get("fileSize") != st.st_size):
-            h = hashlib.sha256()
-            size = 0
-            with open(CLIENT_INSTALLER, "rb") as f:
-                for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                    h.update(chunk)
-                    size += len(chunk)
-            CLIENT_INFO = {"sha256": h.hexdigest(), "size": size, "mtime": st.st_mtime, "fileSize": st.st_size}
-        self.send_json({"sha256": CLIENT_INFO["sha256"], "size": CLIENT_INFO["size"]})
-
-    def client_download(self, conn, sid):
-        if not sid:
-            self.send_redirect("/signin?next=/client")
-            return
-        u = user_public(conn, sid)
-        if not u["canMatchmake"]:
-            self.send_json({"error": "Enter a referral code to download the client", "referralRequired": True}, 403)
-            return
-        if not u["clientInviteOk"]:
-            self.send_json({"error": "Ask someone who already uses the client for a code", "clientInviteRequired": True}, 403)
-            return
-        if not rate_ok(sid, "client-download", 5, 3600):
-            self.send_json({"error": "Too many downloads. Try again later."}, 429)
-            return
-        if not CLIENT_INSTALLER.is_file():
-            self.send_json({"error": "client is not published yet"}, 404)
-            return
-        conn.execute("UPDATE users SET client_member=1 WHERE steamid64=?", (sid,))
-        conn.commit()
-        size = CLIENT_INSTALLER.stat().st_size
-        self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(size))
-        self.send_header("Content-Disposition", 'attachment; filename="Queued-Client-win.exe"')
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        try:
-            with open(CLIENT_INSTALLER, "rb") as f:
-                shutil.copyfileobj(f, self.wfile, 64 * 1024)
-        except BrokenPipeError:
-            pass
 
     def upload_background(self, conn, sid, data):
         if not has_full_access(sid):
@@ -3249,24 +3316,30 @@ class Handler(BaseHTTPRequestHandler):
             return
         left = [m for m in v["remaining"] if m != map_name]
         provision = None
+        push_mid = ""
         if len(left) <= 1:
             region = match_region(conn, mid, match["region"])
             srv = assign_server(conn, region)
             if srv:
                 cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
                 conn.execute(
-                    "UPDATE matches SET map=?, state='knife', region=?, server_id=?, server_addr=?, connect_url=? WHERE id=?",
+                    "UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=? WHERE id=?",
                     (left[0] if left else "", region, srv["id"], srv["addr"], cu, mid),
                 )
                 if srv.get("provider") == "dathost":
                     provision = mid
+                else:
+                    push_mid = mid
             else:
-                conn.execute("UPDATE matches SET map=?, state='knife', region=? WHERE id=?",
+                conn.execute("UPDATE matches SET map=?, state='active', region=? WHERE id=?",
                              (left[0] if left else "", region, mid))
         conn.commit()
         if provision:
             import dathost
             threading.Thread(target=dathost.provision_match, args=(provision,), daemon=True).start()
+        if push_mid:
+            import cs2_rcon
+            threading.Thread(target=cs2_rcon.push_match_start, args=(push_mid,), daemon=True).start()
         self.send_json({"ok": True, "veto": veto_state(conn, mid, sid)})
 
     def match_report(self, conn, sid, mid, data):
@@ -3274,7 +3347,7 @@ class Handler(BaseHTTPRequestHandler):
         if not row:
             self.send_json({"error": "match not found"}, 404)
             return
-        if row["state"] != "active":
+        if row["state"] not in ("active", "knife"):
             self.send_json({"error": "match is not in play"}, 409)
             return
         mp = conn.execute(
@@ -3299,25 +3372,14 @@ class Handler(BaseHTTPRequestHandler):
         team = mp["team"] or (
             row["pair_key"] if row["mode"] == "duo" and row["pair_key"] else "player:" + sid
         )
+        # Player reports are stat claims only. They never write team results or
+        # move ELO; only the authenticated game server result is authoritative.
         agreed = conn.execute(
-            "SELECT result FROM match_results WHERE match_id=? AND team=?", (mid, team)
+            "SELECT result FROM match_results WHERE match_id=? AND team=? AND reported_by='server'", (mid, team)
         ).fetchone()
         if agreed and agreed["result"] != res:
-            self.send_json({"error": "Your team already reported a different result. Contact support if that is wrong."}, 409)
+            self.send_json({"error": "Result conflicts with the server result"}, 409)
             return
-        others = conn.execute(
-            "SELECT result FROM match_results WHERE match_id=? AND team<>?", (mid, team)
-        ).fetchall()
-        for o in others:
-            conflict = ((res == "D") != (o["result"] == "D")) or (res != "D" and res == o["result"])
-            if conflict:
-                self.send_json({"error": "Result conflicts with the other team's report"}, 409)
-                return
-        if not agreed:
-            conn.execute(
-                "INSERT INTO match_results (match_id, team, result, reported_by, created_at) VALUES (?,?,?,?,?)",
-                (mid, team, res, sid, now()),
-            )
         conn.execute(
             """UPDATE match_players SET result=?, kills=?, deaths=?, assists=?, adr=?,
                hs_pct=?, kast=?, rating=?, confirmed=1 WHERE match_id=? AND steamid64=?""",
@@ -3332,25 +3394,55 @@ class Handler(BaseHTTPRequestHandler):
             "SELECT COUNT(*) FROM match_players WHERE match_id=? AND confirmed=0", (mid,)
         ).fetchone()[0]
         if pending == 0:
+            # A late player report can complete a match whose server result is ready.
             self.finalize_match(conn, mid)
-        self.send_json({"ok": True, "finalized": pending == 0})
+        finalized = conn.execute("SELECT state FROM matches WHERE id=?", (mid,)).fetchone()["state"] == "finished"
+        self.send_json({"ok": True, "finalized": finalized})
 
     def finalize_match(self, conn, mid):
         rows = conn.execute("SELECT * FROM match_players WHERE match_id=?", (mid,)).fetchall()
         if not rows:
             return
         match = conn.execute("SELECT mode, pair_key FROM matches WHERE id=?", (mid,)).fetchone()
+        if not match:
+            return
+        # Only game-server results can finalize a match. Every player must hold
+        # the server result for their team, so self-reported rows cannot move ELO.
+        server_results = {
+            r["team"]: r["result"] for r in conn.execute(
+                "SELECT team, result FROM match_results WHERE match_id=? AND reported_by='server'", (mid,)
+            )
+        }
+        if not server_results:
+            return
+        for r in rows:
+            key = r["team"] or (
+                match["pair_key"] if match["mode"] == "duo" and match["pair_key"] else "player:" + r["steamid64"]
+            )
+            expected = server_results.get(match["pair_key"]) if (
+                match["mode"] == "duo" and match["pair_key"] in server_results
+            ) else server_results.get(key)
+            if expected != r["result"]:
+                return
         st = now()
-        if match and match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:
+        # Claim the finalization atomically. A second caller sees zero rows and stops,
+        # so ELO is never applied twice.
+        claimed = conn.execute(
+            "UPDATE matches SET state='finished', ended_at=? WHERE id=? AND state<>'finished'",
+            (st, mid),
+        )
+        if claimed.rowcount == 0:
+            return
+        if match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:
             a, b = match["pair_key"].split(":", 1)
             pr = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (a, b)).fetchone()
             before = pr["elo"] if pr else 1000
             peak = pr["peak_elo"] if pr else 1000
-            agreed = conn.execute(
-                "SELECT result FROM match_results WHERE match_id=? AND team=?",
-                (mid, match["pair_key"]),
-            ).fetchone()
-            result = agreed["result"] if agreed else rows[0]["result"]
+            # Use the server result for the pair key or for the players' team
+            # label (manual duo matches use T1/T2 instead of the pair key).
+            result = server_results.get(match["pair_key"]) or server_results.get(rows[0]["team"] or "")
+            if result not in ("W", "L", "D"):
+                result = rows[0]["result"]
             delta = 18 if result == "W" else (-16 if result == "L" else 0)
             after = max(100, before + delta)
             if pr:
@@ -3373,7 +3465,7 @@ class Handler(BaseHTTPRequestHandler):
                     "VALUES (?,?,'duo',?,?,?)",
                     (r["steamid64"], mid, match["pair_key"], after, st),
                 )
-        elif match and match["mode"] == "solo":
+        elif match["mode"] == "solo":
             for r in rows:
                 before = conn.execute(
                     "SELECT elo, peak_elo FROM users WHERE steamid64=?", (r["steamid64"],)
@@ -3396,9 +3488,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
         conn.execute(
             "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-            ("system", "match-finalized", mid + " mode=" + ((match["mode"] if match else "") or ""), st),
+            ("system", "match-finalized", mid + " mode=" + (match["mode"] or ""), st),
         )
-        conn.execute("UPDATE matches SET state='finished', ended_at=? WHERE id=?", (st, mid))
         conn.commit()
 
 
