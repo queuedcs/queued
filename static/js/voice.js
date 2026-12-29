@@ -10,7 +10,7 @@
   Q.micDevice = function () { try { return localStorage.getItem('q-mic-device') || ''; } catch (_) { return ''; } };
   Q.audioOutput = function () { try { return localStorage.getItem('q-audio-output') || ''; } catch (_) { return ''; } };
   Q.supportsAudioOutput = function () {
-    return !!(window.HTMLMediaElement && HTMLMediaElement.prototype && HTMLMediaElement.prototype.setSinkId);
+    return !!(window.HTMLMediaElement && window.HTMLMediaElement.prototype && window.HTMLMediaElement.prototype.setSinkId);
   };
   Q.keyLabel = function (code) {
     if (!code) return '';
@@ -56,6 +56,11 @@
   // Route all active remote voice audio (and local test playback) to the chosen headset/output.
   Q.applyAudioOutput = function (el) {
     const list = el ? [el] : Array.prototype.slice.call(document.querySelectorAll('audio[data-voice-audio]'));
+    if (!el && Q.voice && Q.voice.audios) {
+      Object.keys(Q.voice.audios).forEach(function (peer) {
+        if (list.indexOf(Q.voice.audios[peer]) < 0) list.push(Q.voice.audios[peer]);
+      });
+    }
     const id = Q.audioOutput() || '';
     list.forEach(function (a) {
       if (!a || typeof a.setSinkId !== 'function') return;
