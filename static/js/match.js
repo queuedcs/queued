@@ -158,17 +158,40 @@
       (muted ? 'Unmute' : 'Mute') + '</button></div>';
   }
 
-  function voicePanel(m, players, you) {
-    if (!you || ['veto', 'active'].indexOf(m.state) < 0) return '';
+  function voiceContext(m, players, you) {
+    if (!you || ['accepting', 'scheduled', 'veto', 'active'].indexOf(m.state) < 0) return null;
     const me = players.find(function (p) { return p.steamid64 === you; });
-    const team = me && me.team;
-    const mates = team ? players.filter(function (p) { return p.team === team && p.steamid64 !== you; }) : [];
-    if (!mates.length) return '';
+    if (!me) return null;
+    if (m.state === 'active') {
+      const team = me.team || '';
+      if (!team) return null;
+      const mates = players.filter(function (p) { return p.team === team && p.steamid64 !== you; });
+      if (!mates.length) return null;
+      return {
+        team: true, label: 'Team voice', pill: team + ' teammates only',
+        desc: 'Only your teammates in this match can hear you. Enemies cannot connect. ' + mates.length + ' teammate(s).',
+        peers: mates, joinLabel: 'Join team voice', leaveLabel: 'Leave team voice',
+        muteLabel: 'Mute a teammate for yourself (saved to your account):',
+      };
+    }
+    const others = players.filter(function (p) { return p.steamid64 !== you; });
+    if (!others.length) return null;
+    return {
+      team: false, label: 'Match lobby voice', pill: 'All players · pre-game lobby',
+      desc: 'All players in this pre-game lobby can hear each other. The moment the game server is created, voice switches to teammates only. ' + others.length + ' other player(s).',
+      peers: others, joinLabel: 'Join lobby voice', leaveLabel: 'Leave lobby voice',
+      muteLabel: 'Mute a player for yourself (saved to your account):',
+    };
+  }
+
+  function voicePanel(m, players, you) {
+    const ctx = voiceContext(m, players, you);
+    if (!ctx) return '';
     return '<div class="panel" id="team-voice-panel" style="margin-top:20px">' +
-      '<div class="panel-head"><h3>Team voice</h3><span class="pill pill-muted">' + Q.esc(team) + ' teammates only</span></div>' +
-      '<p class="tiny muted">Only your teammates in this match can hear you. Enemies cannot connect. ' + mates.length + ' teammate(s).</p>' +
+      '<div class="panel-head"><h3>' + Q.esc(ctx.label) + '</h3><span class="pill pill-muted">' + Q.esc(ctx.pill) + '</span></div>' +
+      '<p class="tiny muted">' + Q.esc(ctx.desc) + '</p>' +
       '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
-        '<button class="btn btn-sm" id="team-voice-btn">Join team voice</button>' +
+        '<button class="btn btn-sm" id="team-voice-btn">' + Q.esc(ctx.joinLabel) + '</button>' +
         '<span class="tiny muted" id="voice-status"></span>' +
       '</div>' +
       '<div class="form-row" style="margin-top:12px;max-width:560px">' +
@@ -179,8 +202,8 @@
       '</div>' +
       '<div class="field" style="margin-top:12px;max-width:340px"><label for="match-output">Headset / speakers</label>' +
         '<select id="match-output" data-output-select><option value="">Default</option></select></div>' +
-      '<div class="voice-mute-list"><div class="tiny muted">Mute a teammate for yourself (saved to your account):</div>' +
-        mates.map(voiceMuteRow).join('') + '</div>' +
+      '<div class="voice-mute-list"><div class="tiny muted">' + Q.esc(ctx.muteLabel) + '</div>' +
+        ctx.peers.map(voiceMuteRow).join('') + '</div>' +
       '</div>';
   }
 
@@ -190,19 +213,12 @@
     const state = m && m.state;
     let delay = 0;
     if (state === 'accepting') delay = 2000;           // advance to veto as soon as all 10 accept
-    else if (state === 'veto') delay = 4000;
-    else if (state === 'active') delay = m.server_addr ? 5000 : 3000; // provisioning, then result/cancel updates
+    else if (state === 'veto') delay = 2000;           // quick switch from lobby voice to team-only at final pick
+    else if (state === 'active') delay = m.server_addr ? 5000 : 2000; // provisioning, then result/cancel updates
     if (!delay) return;
-    if (document.visibilityState === 'visible') {
-      pollTimer = setTimeout(load, delay);
-    } else {
-      const once = function () {
-        if (document.visibilityState !== 'visible') return;
-        document.removeEventListener('visibilitychange', once);
-        load();
-      };
-      document.addEventListener('visibilitychange', once);
-    }
+    // Keep polling in background tabs so voice peer rules (all-lobby -> teammates
+    // only) switch promptly even when CS2 has focus.
+    pollTimer = setTimeout(load, delay);
   }
 
   async function load() {
@@ -374,32 +390,48 @@
         });
       }
       const teamVoiceBtn = document.getElementById('team-voice-btn');
-      if (teamVoiceBtn) {
-        const me = players.find(function (p) { return p.steamid64 === d.you; });
-        const mateIds = me && me.team ? players.filter(function (p) {
-          return p.team === me.team && p.steamid64 !== d.you;
-        }).map(function (p) { return p.steamid64; }) : [];
+      const vctx = voiceContext(m, players, d.you);
+      if (teamVoiceBtn && vctx) {
+        const peerIds = vctx.peers.map(function (p) { return p.steamid64; });
         const syncVoice = function () {
           const on = !!(Q.voiceActive && Q.voiceActive());
-          teamVoiceBtn.textContent = on ? 'Leave team voice' : 'Join team voice';
+          const connecting = !!(Q.voice && !Q.voice.disabled && Q.voice.readyForAuto && !on);
+          teamVoiceBtn.textContent = on ? vctx.leaveLabel : (connecting ? 'Connecting voice...' : vctx.joinLabel);
           const st = document.getElementById('voice-status');
           if (st && on) st.textContent = 'Voice: active';
+          else if (st && !connecting) st.textContent = '';
         };
         teamVoiceBtn.addEventListener('click', async function () {
-          if (Q.voiceActive && Q.voiceActive()) { Q.stopVoice(); syncVoice(); return; }
-          const ok = await Q.startVoice(mateIds);
+          if (Q.voiceActive && Q.voiceActive()) {
+            if (Q.leaveVoice) Q.leaveVoice(); else Q.stopVoice();
+            syncVoice();
+            return;
+          }
+          teamVoiceBtn.disabled = true;
+          teamVoiceBtn.textContent = 'Connecting voice...';
+          const ok = await Q.startVoice(peerIds);
+          teamVoiceBtn.disabled = false;
           if (ok) {
             const st = document.getElementById('voice-status');
             if (st) st.textContent = 'Voice: connecting';
+          } else {
+            Q.toast('Could not start voice', true);
           }
           syncVoice();
         });
         Q.refreshAudioDevices();
         const matchOut = document.getElementById('match-output');
         if (matchOut) matchOut.addEventListener('change', function () { Q.setAudioOutput(matchOut.value); });
+        // Auto-maintain allowed voice peers: all players in the pre-game lobby,
+        // then teammates only once m.state becomes active.
+        if (Q.syncVoicePeers && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled) {
+          Q.syncVoicePeers(peerIds).then(syncVoice).catch(syncVoice);
+        }
         syncVoice();
       } else if (Q.voiceActive && Q.voiceActive()) {
         Q.stopVoice();
+      } else if (Q.syncVoicePeers && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled) {
+        Q.syncVoicePeers([]);
       }
       const form = document.getElementById('report-form');
       if (form) form.addEventListener('submit', async function (e) {

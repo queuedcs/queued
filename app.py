@@ -777,27 +777,39 @@ def voice_signals_for(conn, sid: str, since: int) -> dict:
 
 
 def voice_peers(conn, steamid64: str) -> set[str]:
-    """Allowed voice peers: same-team players in a live match, otherwise lobby friend only."""
+    """Allowed voice peers for the player's current stage.
+
+    - Active match (game server created / in game): same-team teammates only.
+    - Pre-game match lobby (accepting / scheduled / veto): all players in that match.
+    - Otherwise Play lobby: the other lobby participant (friend slot) only.
+    """
     peers: set[str] = set()
-    # In a match (after accepting; veto/active) only same-team teammates.
-    in_match = conn.execute(
-        """SELECT 1 FROM match_players me JOIN matches m ON m.id=me.match_id
-           WHERE me.steamid64=? AND m.state IN ('veto','active') LIMIT 1""",
+    live = conn.execute(
+        """SELECT m.id, m.state, me.team FROM match_players me
+           JOIN matches m ON m.id=me.match_id
+           WHERE me.steamid64=? AND m.state IN ('accepting','scheduled','veto','active')
+           ORDER BY CASE m.state WHEN 'active' THEN 0 ELSE 1 END, m.created_at DESC LIMIT 1""",
         (steamid64,),
     ).fetchone()
-    if in_match:
+    if live:
+        if live["state"] == "active":
+            team = str(live["team"] or "")
+            if not team:
+                return peers
+            for r in conn.execute(
+                "SELECT steamid64 FROM match_players WHERE match_id=? AND steamid64<>? AND team=?",
+                (live["id"], steamid64, team),
+            ):
+                peers.add(r["steamid64"])
+            return peers
+        # Pre-game lobby: every other player in the match can talk together.
         for r in conn.execute(
-            """SELECT DISTINCT mate.steamid64 FROM match_players me
-               JOIN matches m ON m.id=me.match_id
-               JOIN match_players mate ON mate.match_id=me.match_id
-               WHERE me.steamid64=? AND m.state IN ('veto','active')
-                 AND mate.steamid64<>? AND me.team IS NOT NULL AND me.team<>''
-                 AND mate.team=me.team""",
-            (steamid64, steamid64),
+            "SELECT steamid64 FROM match_players WHERE match_id=? AND steamid64<>?",
+            (live["id"], steamid64),
         ):
             peers.add(r["steamid64"])
         return peers
-    # While queued / waiting to accept a match, only the friend in your lobby.
+    # Play lobby: the other lobby participant only.
     for r in conn.execute(
         """SELECT host, guest FROM lobbies
            WHERE (host=? OR guest=?) AND state IN ('waiting','ready','finding','found')""",
@@ -3605,7 +3617,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True, "muted": muted, "voiceMutes": mutes})
 
     def voice_signal(self, conn, sid, data):
-        if not rate_ok(sid, "voice-signal", 120, 60):
+        # A 10-player pre-game lobby mesh can legitimately send >120 signals/min
+        # during setup (hello/offer/answer/ICE to nine peers).
+        if not rate_ok(sid, "voice-signal", 400, 60):
             self.send_json({"error": "Too many voice signals"}, 429)
             return
         to = str(data.get("to", "")).strip()
@@ -3614,7 +3628,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "bad signal kind"}, 400)
             return
         if to not in voice_peers(conn, sid):
-            self.send_json({"error": "that player is not in your lobby"}, 403)
+            self.send_json({"error": "voice is not allowed with that player right now"}, 403)
             return
         try:
             sid_new = store_voice_signal(conn, sid, to, kind, data.get("payload"))

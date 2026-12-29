@@ -342,11 +342,28 @@
     });
   }
 
+  function lobbyVoicePeer(l) {
+    if (!l || !l.guest) return null;
+    if (l.host === hostId()) return l.guestAgent || null;
+    if (l.guest === hostId()) return l.hostAgent || null;
+    return null;
+  }
+
+  function updateLobbyVoiceButton() {
+    const b = $('voice-btn');
+    if (!b) return;
+    const active = !!(Q.voiceActive && Q.voiceActive());
+    const connecting = !!(Q.voice && !Q.voice.disabled && !active);
+    b.textContent = active ? 'Leave voice' : (connecting ? 'Connecting voice...' : 'Join voice');
+  }
+
   function renderVoice(l) {
     const b = $('voice-btn');
     const mb = $('lobby-mute-btn');
-    const guest = l && l.guestAgent;
-    if (!l || !l.guest) {
+    const target = lobbyVoicePeer(l);
+    // Once a match is found the Play page shows the accept overlay; pre-game
+    // all-player lobby voice takes over in the match room.
+    if (!l || !l.guest || !target || l.state === 'found') {
       if (b) b.hidden = true;
       if (mb) mb.hidden = true;
       if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
@@ -354,20 +371,23 @@
     }
     if (b) {
       b.hidden = false;
-      b.textContent = Q.voiceActive && Q.voiceActive() ? 'Leave voice' : 'Join voice';
+      updateLobbyVoiceButton();
     }
     // Mute the other person in the lobby: host -> guest, guest -> host.
-    const isGuest = l.guest === hostId();
-    const target = isGuest ? l.hostAgent : guest;
     if (mb) {
-      mb.hidden = !target;
-      if (target) {
-        mb.dataset.sid = target.steamid64;
-        mb.dataset.name = target.display_name || 'Player';
-        const muted = Q.isPeerMuted && Q.isPeerMuted(target.steamid64);
-        mb.textContent = (muted ? 'Unmute ' : 'Mute ') + (target.display_name || 'Player');
-        mb.classList.toggle('btn-primary', muted);
-      }
+      mb.hidden = false;
+      mb.dataset.sid = target.steamid64;
+      mb.dataset.name = target.display_name || 'Player';
+      const muted = Q.isPeerMuted && Q.isPeerMuted(target.steamid64);
+      mb.textContent = (muted ? 'Unmute ' : 'Mute ') + (target.display_name || 'Player');
+      mb.classList.toggle('btn-primary', muted);
+    }
+    // Lobby voice is automatic after the Play voice check: every player in the
+    // lobby is connected and can talk. Leave voice / Join voice remains available.
+    if (Q.syncVoicePeers && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled) {
+      Q.syncVoicePeers([target.steamid64]).then(function () {
+        updateLobbyVoiceButton();
+      }).catch(function () {});
     }
   }
 
@@ -732,17 +752,26 @@
       Q.toast(muted ? 'Muted ' + name : 'Unmuted ' + name);
     });
     $('voice-btn').addEventListener('click', async function () {
-      if (Q.voiceActive()) { Q.stopVoice(); this.textContent = 'Join voice'; return; }
       const l = state.lobby;
-      if (!l || !l.guest) return;
-      // Host calls the guest; the guest calls the host (never themselves).
-      const peer = l.host === hostId()
-        ? (l.guestAgent && l.guestAgent.steamid64)
-        : (l.guest === hostId() && l.hostAgent && l.hostAgent.steamid64);
+      const peer = lobbyVoicePeer(l);
       if (!peer) return;
-      const ok = await Q.startVoice(peer);
-      this.textContent = ok ? 'Leave voice' : 'Join voice';
-      if (ok) $('voice-status').textContent = 'Voice: connecting';
+      if (Q.voiceActive()) {
+        Q.leaveVoice();
+        this.textContent = 'Join voice';
+        $('voice-status').textContent = '';
+        return;
+      }
+      this.disabled = true;
+      this.textContent = 'Connecting voice...';
+      const ok = await Q.startVoice(peer.steamid64);
+      this.disabled = false;
+      if (ok) {
+        this.textContent = 'Leave voice';
+        $('voice-status').textContent = 'Voice: connecting';
+      } else {
+        this.textContent = 'Join voice';
+        Q.toast('Could not start voice', true);
+      }
     });
     const lobbyOutput = $('lobby-output');
     if (lobbyOutput) {

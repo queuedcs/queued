@@ -123,7 +123,7 @@ with db.connect() as conn:
     assert app.voice_peers(conn, A) == {D}
     assert app.voice_peers(conn, D) == {A}
 
-    # Match in accepting state: still only the lobby friend, not assigned teammates.
+    # Match in accepting state: pre-game lobby, so all ten match players can talk.
     conn.execute(
         "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES ('M1','NA','solo','','','accepting',?)",
         (now,),
@@ -135,31 +135,37 @@ with db.connect() as conn:
         )
     conn.commit()
     print("accepting peers A:", app.voice_peers(conn, A))
-    assert app.voice_peers(conn, A) == {D}
+    assert app.voice_peers(conn, A) == {B, C, D}
+    assert app.voice_peers(conn, C) == {A, B, D}
 
-    # Once accepted (veto/active) only same-team teammates; enemy and lobby friend excluded.
-    for state in ("veto", "active"):
-        conn.execute("UPDATE matches SET state=? WHERE id='M1'", (state,))
-        conn.commit()
-        peers_a = app.voice_peers(conn, A)
-        print(state, "peers A:", peers_a)
-        assert peers_a == {B}
-        assert app.voice_peers(conn, B) == {A}
-        assert app.voice_peers(conn, C) == {D}
-        assert app.voice_peers(conn, D) == {C}
+    # Veto is still the pre-game lobby: all match players can talk together.
+    conn.execute("UPDATE matches SET state='veto' WHERE id='M1'")
+    conn.commit()
+    print("veto peers A:", app.voice_peers(conn, A))
+    assert app.voice_peers(conn, A) == {B, C, D}
+    assert app.voice_peers(conn, D) == {A, B, C}
+    for target in (B, C, D):
+        captured.clear()
+        h.voice_signal(conn, A, {"to": target, "kind": "offer", "payload": {"sdp": "x"}})
+        assert captured.get("status") == 200, (target, captured)
 
-    # Signal endpoint allows teammate, rejects enemy and lobby friend during a match.
+    # Once active (game server created/in game), only same-team teammates remain.
+    conn.execute("UPDATE matches SET state='active' WHERE id='M1'")
+    conn.commit()
+    print("active peers A:", app.voice_peers(conn, A))
+    assert app.voice_peers(conn, A) == {B}
+    assert app.voice_peers(conn, B) == {A}
+    assert app.voice_peers(conn, C) == {D}
+    assert app.voice_peers(conn, D) == {C}
+    # Signal endpoint allows teammate, rejects both enemies during the game.
     captured.clear()
     h.voice_signal(conn, A, {"to": B, "kind": "offer", "payload": {"sdp": "x"}})
     assert captured.get("status") == 200
-    captured.clear()
-    h.voice_signal(conn, A, {"to": C, "kind": "offer", "payload": {"sdp": "x"}})
-    print("enemy signal status:", captured.get("status"))
-    assert captured.get("status") == 403
-    captured.clear()
-    h.voice_signal(conn, A, {"to": D, "kind": "offer", "payload": {"sdp": "x"}})
-    print("lobby friend signal status during match:", captured.get("status"))
-    assert captured.get("status") == 403
+    for enemy in (C, D):
+        captured.clear()
+        h.voice_signal(conn, A, {"to": enemy, "kind": "offer", "payload": {"sdp": "x"}})
+        print("enemy signal status:", enemy, captured.get("status"))
+        assert captured.get("status") == 403
 
     # Finished match releases match peers; only lobby friend can be used again.
     conn.execute("UPDATE matches SET state='finished' WHERE id='M1'")
@@ -224,10 +230,31 @@ assert 'id="play-shell" hidden' in lobby_html
 for needle in ("vs-connect", "vs-mic", "vs-output", "vs-mode", "vs-ptt", "vs-test-output", "vs-continue"):
     assert 'id="' + needle + '"' in lobby_html, "lobby.html missing " + needle
 assert "Q.openVoiceSetup" in lobby_js and "play-shell" in lobby_js
-assert "const peer = l.host === hostId()" in lobby_js and "l.guest === hostId()" in lobby_js
+assert "function lobbyVoicePeer(l)" in lobby_js and "Q.syncVoicePeers([target.steamid64])" in lobby_js
 assert "Q.playTestTone" in voice_js
 for needle in (".voice-setup", ".voice-meter", ".voice-setup-panel", ".voice-setup[hidden]"):
     assert needle in css, "app.css missing " + needle
 print("Play voice setup gate (mic + headset + check before Play): ok")
+
+# Automatic lobby voice, pre-game all-talk -> active teammates-only, and black speaking mic icon.
+for needle in ("Q.syncVoicePeers", "Q.leaveVoice", "readyForAuto", "q-voice-ready", "Q.voice.disabled", "Q.voice.syncing"):
+    assert needle in voice_js, "voice.js missing auto voice " + needle
+for needle in ("lobbyVoicePeer", "updateLobbyVoiceButton", "Q.syncVoicePeers([target.steamid64])", "Connecting voice..."):
+    assert needle in lobby_js, "lobby.js missing auto lobby voice " + needle
+for needle in ("voiceContext", "Match lobby voice", "pre-game lobby", "All players", "Team voice", "teammates only",
+               "Q.syncVoicePeers(peerIds)", "Q.leaveVoice", "Join lobby voice", "Leave lobby voice"):
+    assert needle in match_js, "match.js missing lobby/team voice " + needle
+assert "delay = 2000" in match_js and "visibilitychange" not in match_js
+assert "document.visibilityState === 'hidden'" not in voice_js
+for needle in ("top: -8px", "color: #000", "display: none", "voice-avatar.speaking .voice-mic { display: grid; }", "fill=\"currentColor\""):
+    assert needle in css + app_js, "speaking mic icon missing " + needle
+print("auto lobby voice + active team-only switch + black speaking mic icon: ok")
+
+# Remote audio playout: a muted media element must consume the raw remote track
+# (Chromium 159 does not start WebRTC receive playout for a WebAudio-only consumer).
+for needle in ("dataset.voiceRaw = peerSid", "keep.srcObject = stream", "keep.muted = true",
+               "keep: keep", "if (node.keep)", "node.keep.parentNode.removeChild(node.keep)"):
+    assert needle in voice_js, "voice.js missing raw remote audio keepalive " + needle
+print("remote audio keepalive for Chromium playout: ok")
 
 print("VOICE TEST: ALL PASS")

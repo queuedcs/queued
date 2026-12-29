@@ -85,7 +85,7 @@
   };
 
   Q.voiceMicIcon = function () {
-    return '<span class="voice-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></span>';
+    return '<span class="voice-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="8.5" y="2" width="7" height="12" rx="3.5"/><path d="M5.5 11.5a1 1 0 0 1 2 0 4.5 4.5 0 0 0 9 0 1 1 0 0 1 2 0 6.5 6.5 0 0 1-5.5 6.4V20h2.8a1 1 0 1 1 0 2H8.2a1 1 0 1 1 0-2H11v-2.1a6.5 6.5 0 0 1-5.5-6.4Z"/></svg></span>';
   };
 
   Q.voiceAvatar = function (innerHtml, sid, extraClass) {

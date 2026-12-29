@@ -156,8 +156,10 @@ with db.connect() as conn:
 
     # M2: lobby voice mute targets the other participant (guest can mute host).
     lobby_js = text("static/js/lobby.js")
-    assert "const isGuest = l.guest === hostId();" in lobby_js
-    assert "const target = isGuest ? l.hostAgent : guest;" in lobby_js
+    assert "function lobbyVoicePeer(l)" in lobby_js
+    assert "if (l.host === hostId()) return l.guestAgent || null;" in lobby_js
+    assert "if (l.guest === hostId()) return l.hostAgent || null;" in lobby_js
+    assert "const target = lobbyVoicePeer(l);" in lobby_js
     assert "mb.dataset.name = target.display_name" in lobby_js
     print("M2 lobby mute target: ok")
 
@@ -329,8 +331,8 @@ with db.connect() as conn:
     # H2: match room polls accepting/veto/active (and keeps polling active matches after ready).
     mjs = text("static/js/match.js")
     assert "if (state === 'accepting') delay = 2000;" in mjs
-    assert "else if (state === 'active') delay = m.server_addr ? 5000 : 3000;" in mjs
-    assert "else if (state === 'veto') delay = 4000;" in mjs
+    assert "else if (state === 'active') delay = m.server_addr ? 5000 : 2000;" in mjs
+    assert "else if (state === 'veto') delay = 2000;" in mjs
     assert "knife" not in mjs.lower()
     print("H2 match room polling: ok")
 

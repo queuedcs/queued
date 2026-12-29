@@ -260,6 +260,11 @@
         u.outputVolume = Q.outputVolume();
       }
       stopMeter();
+      if (Q.voice) {
+        Q.voice.disabled = false;
+        Q.voice.readyForAuto = true;
+        try { sessionStorage.setItem('q-voice-ready', '1'); } catch (_) {}
+      }
       const overlay = $('voice-setup');
       if (overlay) overlay.hidden = true;
       const shell = $('play-shell');

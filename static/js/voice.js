@@ -377,14 +377,16 @@
     });
   };
 
-  // Voice state supports one friend in a lobby and a mesh of same-team match players.
+  // Voice state supports Play lobby participants and a mesh of allowed match peers
+  // (all match players in the pre-game lobby, teammates only during the game).
   Q.voice = {
     pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0, session: '',
     peerSessions: {}, pendingOffer: {}, sendTrack: null, sendStream: null,
     outCtx: null, outSource: null, outGain: null, outDest: null, outStream: null, outTrack: null,
     remoteCtx: null, remoteNodes: {}, localAnalyser: null, localBuf: null,
-    speaking: {}, indicatorRaf: 0,
+    speaking: {}, indicatorRaf: 0, disabled: false, readyForAuto: false, syncing: null,
   };
+  try { Q.voice.readyForAuto = sessionStorage.getItem('q-voice-ready') === '1'; } catch (_) {}
   Q.voiceActive = function () { return Object.keys(Q.voice.pcs).length > 0; };
   Q.ensureVoiceSession = async function () {
     if (Q.voice.session) return Q.voice.session;
@@ -470,6 +472,12 @@
     ['src', 'gain', 'an', 'sink', 'dest'].forEach(function (k) {
       try { if (node[k] && node[k].disconnect) node[k].disconnect(); } catch (_) {}
     });
+    if (node.keep) {
+      try { node.keep.pause(); } catch (_) {}
+      try { node.keep.srcObject = null; } catch (_) {}
+      if (node.keep.parentNode) node.keep.parentNode.removeChild(node.keep);
+      node.keep = null;
+    }
   }
 
   function resetOutboundNodes() {
@@ -568,8 +576,21 @@
         au.volume = 1;
         Q.applyAudioOutput(au);
         au.play().catch(function () {});
+        // Some Chromium builds only start WebRTC receive playout when a media
+        // element consumes the raw remote track, so keep a muted element on it;
+        // the audible output stays routed through the gain graph above.
+        const keep = document.createElement('audio');
+        keep.muted = true;
+        keep.autoplay = true;
+        keep.setAttribute('playsinline', '');
+        keep.setAttribute('aria-hidden', 'true');
+        keep.dataset.voiceRaw = peerSid;
+        keep.style.display = 'none';
+        keep.srcObject = stream;
+        document.body.appendChild(keep);
+        keep.play().catch(function () {});
         Q.voice.remoteNodes[peerSid] = {
-          ctx: ctx, src: src, gain: gain, an: an, sink: sink, dest: dest, buf: new Uint8Array(an.fftSize),
+          ctx: ctx, src: src, gain: gain, an: an, sink: sink, dest: dest, keep: keep, buf: new Uint8Array(an.fftSize),
         };
         return;
       } catch (_) {
@@ -694,32 +715,38 @@
     }
   }
 
-  Q.startVoice = async function (peerSids) {
+  Q.startVoice = async function (peerSids, opts) {
     if (typeof RTCPeerConnection === 'undefined') return false;
     const mySid = Q.session && Q.session.user && Q.session.user.steamid64;
     if (!mySid) return false;
+    const explicit = !opts || !opts.auto;
+    if (explicit) Q.voice.disabled = false;
     const raw = Array.isArray(peerSids) ? peerSids : [peerSids];
     const peers = raw.filter(function (x, i) { return x && x !== mySid && raw.indexOf(x) === i; });
     if (!peers.length) return false;
+    const added = peers.filter(function (p) { return !Q.voice.pcs[p]; });
+    if (!added.length && Q.voiceActive()) return true;
     // Create/resume audio contexts inside the click before awaiting getUserMedia.
     ensureOutCtx();
     ensureRemoteCtx();
     const ok = await Q.ensureMic();
     if (!ok) return false;
+    if (explicit) {
+      // Explicit Join succeeded: allow auto-maintenance for this tab/session.
+      Q.voice.readyForAuto = true;
+      try { sessionStorage.setItem('q-voice-ready', '1'); } catch (_) {}
+    }
     if (!Q.voice.outStream) buildOutboundMic();
     Q.voice.sendTrack = Q.voice.outTrack || (Q.micStream && Q.micStream.getAudioTracks()[0]);
     Q.voice.sendStream = Q.voice.outStream || Q.micStream;
     // Register this voice session so signals from a previous join/reload are not replayed.
     await Q.ensureVoiceSession();
-    for (const peerSid of peers) {
-      if (!Q.voice.pcs[peerSid]) makePeerConnection(peerSid);
-    }
-    // Tell peers we (re)joined. The lower SteamID side answers a hello with a fresh
-    // offer, so a peer joining/reloading later can always renegotiate audio.
-    for (const peerSid of peers) {
+    for (const peerSid of added) makePeerConnection(peerSid);
+    // Tell newly added peers we joined. Existing peer connections stay untouched.
+    for (const peerSid of added) {
       await Q.sendVoiceSignal(peerSid, 'hello', { at: Date.now() });
     }
-    for (const peerSid of peers) {
+    for (const peerSid of added) {
       if (mySid < peerSid) await sendOffer(peerSid, true);
     }
     if (Q.voiceActive() && !Q.voice.poll) Q.voice.poll = setInterval(Q.pollVoice, 1000);
@@ -727,8 +754,43 @@
     return Q.voiceActive();
   };
 
+  // Keep WebRTC connections aligned with the backend's allowed peer set:
+  // add new allowed peers and drop anyone who is no longer allowed.
+  Q.syncVoicePeers = function (peerSids) {
+    if (Q.voice.syncing) return Q.voice.syncing;
+    const work = (async function () {
+      if (Q.voice.disabled) return false;
+      const sid = mySid();
+      if (!sid) return false;
+      const raw = Array.isArray(peerSids) ? peerSids : [peerSids];
+      const desired = raw.filter(function (x, i) { return x && x !== sid && raw.indexOf(x) === i; });
+      Object.keys(Q.voice.pcs).forEach(function (peerSid) {
+        if (desired.indexOf(peerSid) < 0) Q.stopVoice(peerSid);
+      });
+      if (!desired.length) return false;
+      if (!Q.micStream && !Q.voice.readyForAuto) return false;
+      return Q.startVoice(desired, { auto: true });
+    })().catch(function () { return false; }).then(function (result) {
+      if (!result && !Q.micStream) {
+        // Do not keep prompting for mic access on every poll; wait for a manual Join.
+        Q.voice.readyForAuto = false;
+        try { sessionStorage.removeItem('q-voice-ready'); } catch (_) {}
+      }
+      Q.voice.syncing = null;
+      return result;
+    });
+    Q.voice.syncing = work;
+    return work;
+  };
+
+  Q.leaveVoice = function () {
+    Q.voice.disabled = true;
+    Q.stopVoice();
+  };
+
   Q.pollVoice = async function () {
-    if (!Q.voiceActive() || document.visibilityState === 'hidden') return;
+    // Keep signaling alive in background tabs too (players often have CS2 focused).
+    if (!Q.voiceActive()) return;
     try {
       const d = await Q.get('/api/voice/signals?since=' + Q.voice.since);
       if (d && typeof d.latest === 'number' && d.latest > Q.voice.since) Q.voice.since = d.latest;
