@@ -4,7 +4,7 @@ For the full Linux setup (systemd unit, config template, firewall ports and
 result reporting to `POST /api/server/event`), see `deploy/LINUX.md`.
 
 ## Where it runs
-- **Never on the gaming PC.** The client can run there, but matches are hosted elsewhere.
+- **Never on the gaming PC.** The web app runs in players' browsers; matches are hosted elsewhere.
 - Official route: **DatHost pay-as-you-go Match API** for NA/EU/ASIA (template stopped
   between matches; per-match servers duplicated in the region and deleted after each
   match). Setup is in `SETUP.md` section 4; no router change or GSLT is needed.
@@ -60,7 +60,7 @@ two matches to the same instance.
    see `deploy/RELAY.md`.
 5. Copy `systemd/cs2-server.service` to `~/.config/systemd/user/`, run
    `systemctl --user daemon-reload && systemctl --user enable --now cs2-server.service`.
-6. Register it:
+6. The `QueuedReporter` plugin switches to the vetoed map (including Cache and Cobblestone), enforces the Queued teams, and makes the final-map picker start T side before ending warmup. Register it:
    `python3 owner/add_server.py --region NA --addr <public-ip>:27015 --rcon-addr 127.0.0.1:27015 --label "Home NA" --max-matches 1`.
 7. Open matchmaking with `python3 owner/set_server.py --addr <public-ip>:27015 --open`.
    Lobbies in a region without an online server stay in `waiting`/`finding`, and

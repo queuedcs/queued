@@ -142,14 +142,44 @@ with db.connect() as conn:
 print("after partial refund:", m, "audit", a)
 assert m == "duo" and a == 1
 
+# A refund linked to invoice in_4 ends only sub_9; other active subscriptions keep Plus.
 full = {"id": "evt_6", "type": "charge.refunded", "livemode": True,
-        "data": {"object": {"id": "ch_6", "customer": "cus_4", "amount": 500, "amount_refunded": 500, "refunded": True}}}
+        "data": {"object": {"id": "ch_6", "customer": "cus_4", "invoice": "in_4",
+                            "amount": 500, "amount_refunded": 500, "refunded": True}}}
 stripe_gate.handle_event(full)
 with db.connect() as conn:
     m = conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()["membership"]
-    pe = conn.execute("SELECT MAX(current_period_end) FROM subscriptions WHERE steamid64=? AND status='active'", (SID,)).fetchone()[0]
-print("after full refund:", m, "active period end", pe)
-assert m == "free" and pe is None
+    sub9 = conn.execute("SELECT status FROM subscriptions WHERE stripe_subscription_id='sub_9'").fetchone()["status"]
+    active_other = conn.execute(
+        "SELECT COUNT(*) FROM subscriptions WHERE steamid64=? AND status='active' AND stripe_subscription_id<>'sub_9'", (SID,)
+    ).fetchone()[0]
+    aud = conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='subscription-refund'").fetchone()[0]
+print("after invoice-linked refund:", m, "sub_9", sub9, "other active", active_other, "audit", aud)
+assert sub9 == "inactive" and active_other >= 2 and m == "duo" and aud == 1
+
+# An unlinked refund must never blanket-revoke active subscriptions; log for review.
+unlinked = {"id": "evt_6b", "type": "charge.refunded", "livemode": True,
+            "data": {"object": {"id": "ch_6b", "customer": "cus_4", "amount": 500,
+                                "amount_refunded": 500, "refunded": True}}}
+stripe_gate.handle_event(unlinked)
+with db.connect() as conn:
+    m = conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()["membership"]
+    active = conn.execute("SELECT COUNT(*) FROM subscriptions WHERE steamid64=? AND status='active'", (SID,)).fetchone()[0]
+    review = conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='refund-review'").fetchone()[0]
+print("after unlinked refund:", m, "active", active, "review", review)
+assert m == "duo" and active >= 2 and review >= 1
+
+# Cancel the remaining subscriptions normally -> membership becomes free.
+for i, (sub_id_, cust) in enumerate((("sub_1", "cus_1"), ("sub_10", "cus_4b"), ("sub_9", "cus_4"))):
+    ev = {"id": f"evt_cancel_{i}", "type": "customer.subscription.deleted", "livemode": True,
+          "data": {"object": {"id": sub_id_, "object": "subscription", "status": "canceled",
+                              "customer": cust, "metadata": {"steamid64": SID, "product": "duo"}}}}
+    stripe_gate.handle_event(ev)
+with db.connect() as conn:
+    m = conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()["membership"]
+    active = conn.execute("SELECT COUNT(*) FROM subscriptions WHERE steamid64=? AND status='active'", (SID,)).fetchone()[0]
+print("after cancellations:", m, "active", active)
+assert m == "free" and active == 0
 
 with db.connect() as conn:
     conn.execute("INSERT INTO cosmetics (id,name,kind,tier,active,sort_order) VALUES ('frame-test','Test Frame','frame','paid',1,1)")

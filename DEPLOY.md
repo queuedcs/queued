@@ -37,7 +37,7 @@ No secrets in source, chat, or public web root. On the box:
 python3 ~/queued/owner/write_queued_config.py
 ```
 Paste a single JSON object and press Ctrl+D, e.g. keys (`STEAM_API_KEY`,
-`CSST_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_LINK_DUO`,
+`CSST_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_LINK_PLUS`, `STRIPE_PAYMENT_LINK_DUO`,
 `STRIPE_PAYMENT_LINK_COSMETICS`). Only key names are printed back.
 
 Also set `PUBLIC_BASE` in `~/queued/owner/queued.env` to the exact public HTTPS URL
@@ -57,11 +57,10 @@ Also set `PUBLIC_BASE` in `~/queued/owner/queued.env` to the exact public HTTPS 
   directly to `https://csst.at/profile/<SteamID64>` and do not fabricate stats.
 - `STRIPE_WEBHOOK_SECRET`: `whsec_...` from a Stripe webhook endpoint pointed at
   `https://<your-queued-url>/webhook/stripe` with events
-  `checkout.session.completed, invoice.paid, payment_intent.succeeded,
+  `checkout.session.completed, checkout.session.async_payment_succeeded, invoice.paid, payment_intent.succeeded,
    customer.subscription.updated, customer.subscription.deleted, charge.refunded`.
   Checkout metadata must include `steamid64` and `product` (`duo` or `cosmetic:<id>`).
-- `STRIPE_PAYMENT_LINK_DUO` / `STRIPE_PAYMENT_LINK_COSMETICS`: public Stripe
-  Payment Link URLs created by the owner in Stripe Dashboard.
+- `STRIPE_PAYMENT_LINK_PLUS` / `STRIPE_PAYMENT_LINK_DUO` / `STRIPE_PAYMENT_LINK_COSMETICS`: public Stripe Payment Link URLs created by the owner in Stripe Dashboard.
 
 - `owner/rewards.json` (optional): edit the season reward catalog, e.g.
   `[{"place":1,"skin":"AWP | Printstream"},{"place":2,"skin":"AK-47 | Wild Lotus"},{"place":3,"skin":"AWP | Asiimov"}]`.
@@ -75,15 +74,13 @@ URLs change on reboot and can break Steam sign-in. Once the domain is purchased:
 - Set `PUBLIC_BASE=https://queued.<domain>` and restart `queued.service` with `systemctl --user restart queued.service`.
 
 ## 4. Game server (only when real players show up)
-Until an owner configures a real CS2 server address in `settings.server_addr` and
-sets `settings.matchmaking_open=1`, the staging lobby works for inviting friends and
-readying up, and "Find match" stays honestly disabled — no fake queues or bots.
+Queueing is disabled until the owner configures a real CS2 server (DatHost pools or a manual server row/template) and sets `settings.matchmaking_open=1`. `/api/config` exposes `matchmakingOpen` and `openRegions`; the Play button only enables for open regions. No fake queues or bots.
 
 ## 5. Feature map
 - `/` home with real counts and ladder preview
 - `/signin` Steam OpenID sign-in (no passwords, no Google)
-- `/lobby` staging bay with 1–2 tactical agents, friend-only lobby invites (no lobby codes), ready check
-- `/friends` private personal invite code (owner-visible only), friend requests, live presence, direct messages
+- `/lobby` solo queue lobby with Queue up, friend slot (Plus; duo matchmaking paused), live ping test and server state
+- `/friends` friend requests, live presence, direct messages; your access code appears on your profile once eligible
 - `/forum` community discussions and replies posted by signed-in agents
 - `/u/<QID-or-vanity-or-steamid64>` full profile: QID, Creator badge if applicable,
   all platform match stats, ELO graph, stat radar, match history, .rip intel,
@@ -91,7 +88,7 @@ readying up, and "Find match" stays honestly disabled — no fake queues or bots
 - `/leaderboard` NA / EU / ALL real ranked ladder + season rank reward catalog
 - `/shop` backgrounds, frames, badges; equip owned, unlock paid only via Stripe
 - `/match/<id>` scoreboard, server connect link, match stat confirmation & ELO
-- `/account` Steam identity, QID, private invite code + Stripe membership status
+- `/account` Steam identity, QID, access code + Stripe membership status
 - `/support` real ticket storage with optional photo/screenshot attachments
 
 ## Rules

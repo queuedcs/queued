@@ -205,17 +205,23 @@ with db.connect() as conn:
     st, cap, _ = call("redeem_referral", conn, NEW_CHAIN, {"code": GATED_CODE})
     assert st == 200
     assert conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (NEW_CHAIN,)).fetchone()["invited_by"] == GATED
-    # Creating a lobby with ready=1 also records a real queue-up; unreadying keeps the credit.
-    st, cap, _ = call("lobby_create", conn, VOUCHED_NOT_READY, {"region": "EU", "mode": "solo", "ready": True})
+    # Creating a lobby never queues by itself (even if a client sends ready=true);
+    # only the gated ready action starts the search and activates vouch credit.
+    st, cap, _ = call("lobby_create", conn, VOUCHED_NOT_READY, {"region": "NA", "mode": "solo", "ready": True})
     assert st == 200
     v_lid = cap["id"]
+    lrow = conn.execute("SELECT state, host_ready FROM lobbies WHERE id=?", (v_lid,)).fetchone()
+    assert lrow["state"] == "waiting" and lrow["host_ready"] == 0, dict(lrow)
+    assert conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (VOUCHED_NOT_READY,)).fetchone()["readied_at"] == 0
+    st, cap, _ = call("lobby_action", conn, VOUCHED_NOT_READY, v_lid, {"action": "ready", "ready": True})
+    assert st == 200 and cap["lobby"]["host_ready"] == 1 and cap["lobby"]["state"] == "finding"
     v_readied = conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (VOUCHED_NOT_READY,)).fetchone()["readied_at"]
     assert v_readied > 0 and app.can_vouch(conn, VOUCHED_NOT_READY) is True
-    st, cap, _ = call("lobby_action", conn, VOUCHED_NOT_READY, v_lid, {"action": "ready", "ready": False})
-    assert st == 200 and cap["lobby"]["host_ready"] == 0
+    st, cap, _ = call("lobby_action", conn, VOUCHED_NOT_READY, v_lid, {"action": "leave"})
+    assert st == 200 and cap["lobby"]["state"] == "cancelled"
     assert conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (VOUCHED_NOT_READY,)).fetchone()["readied_at"] == v_readied
     assert app.can_vouch(conn, VOUCHED_NOT_READY) is True
-    print("vouch chain + ready-flag creation + unready credit: ok")
+    print("vouch chain + gated ready action + leave credit: ok")
 
     # --- accepting a friend lobby invite is gated too ---
     st, cap, _ = call("lobby_create", conn, CREATOR, {"region": "NA", "mode": "solo"})

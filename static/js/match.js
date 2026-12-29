@@ -74,7 +74,7 @@
           (v.complete ? '<div class="match-ready-stamp">MATCH READY</div>' : '') +
         '</div>' +
         '<div class="veto-turn">' + (v.available
-          ? Q.esc(turnText) + (v.yourTurn && !v.complete ? ' · your turn' : '')
+          ? Q.esc(turnText) + (v.canAct && !v.complete ? ' · your turn' : '')
           : Q.esc(v.reason || 'Veto unavailable')) + '</div>' +
         (picking ? '<div class="tiny muted" style="margin:-4px 0 10px">The team that picks the final map starts on T side.</div>' : '') +
         (v.available
@@ -83,7 +83,7 @@
               const picked = v.complete && v.selectedMap === map;
               const banned = !inPool || (v.complete && !picked);
               return '<button type="button" class="veto-map' + (banned ? ' banned' : '') + (picked ? ' picked' : '') + '" data-map="' + Q.esc(map) + '"' + mapStyle(map) +
-                (banned || !v.yourTurn || v.complete ? ' disabled' : '') + '>' + Q.esc(map) + '</button>';
+                (banned || !v.canAct || v.complete ? ' disabled' : '') + '>' + Q.esc(map) + '</button>';
             }).join('') + '</div>'
           : '') +
         (last ? '<div class="veto-log"><div class="veto-log-row">' +
@@ -232,7 +232,15 @@
           ? '<div class="panel" style="margin-bottom:20px"><div class="panel-head"><h3>Waiting for players</h3>' +
             '<span class="pill">' + players.filter(function (p) { return p.accepted === 1; }).length +
             ' / ' + players.length + ' accepted</span></div>' +
-            '<p class="tiny muted">Everyone must accept before the veto starts.</p></div>'
+            (mine && mine.accepted === 1
+              ? '<p class="tiny muted" style="margin:0">You accepted. Waiting for the remaining players.</p>'
+              : mine
+                ? '<p class="tiny muted" style="margin:0 0 10px">Everyone must accept within 30 seconds or the match cancels and returns players to the queue.</p>' +
+                  '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+                  '<button class="btn btn-primary" id="match-accept-btn">Accept match</button>' +
+                  '<button class="btn btn-ghost" id="match-decline-btn">Decline</button></div>'
+                : '<p class="tiny muted" style="margin:0">Waiting for the ten players to accept.</p>') +
+            '</div>'
           : '') +
         scene(m, v, players) +
         provisionPanel(m) +
@@ -256,12 +264,15 @@
               const delta = (p.elo_after || 0) - (p.elo_before || 0);
               const av = '<span class="avatar-box match-av ' + Q.esc(p.frame || 'frame-none') + '">' +
                 (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : '') + '</span>';
+              const statCells = p.statsHidden
+                ? '<td>Private</td><td>Private</td><td>Private</td><td>Private</td><td>Private</td><td>Private</td><td>Private</td>'
+                : '<td class="' + (p.result === 'W' ? 'win' : p.result === 'L' ? 'loss' : 'draw') + '">' + Q.esc(p.result || 'n/a') + '</td>' +
+                  '<td>' + p.kills + ' / ' + p.deaths + ' / ' + p.assists + '</td><td>' + p.adr + '</td><td>' + p.hs_pct + '%</td>' +
+                  '<td>' + (p.kast_known === 0 ? '—' : p.kast + '%') + '</td><td>' + (p.rating_known === 0 ? '—' : p.rating) + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td>' +
+                  '<td>' + (p.confirmed ? 'Yes' : (m.state === 'accepting' ? (p.accepted === 1 ? 'Accepted' : (p.accepted === -1 ? 'Declined' : 'Pending')) : 'Pending')) + '</td>';
               return '<tr><td><span class="lb-agent">' + Q.voiceAvatar(av, p.steamid64, 'sm') +
                 '<a href="/u/' + encodeURIComponent(p.steamid64) + '">' + Q.esc(p.display_name || p.steamid64) + '</a></span></td>' +
-                '<td class="' + (p.result === 'W' ? 'win' : p.result === 'L' ? 'loss' : 'draw') + '">' + Q.esc(p.result || 'n/a') + '</td>' +
-                '<td>' + p.kills + ' / ' + p.deaths + ' / ' + p.assists + '</td><td>' + p.adr + '</td><td>' + p.hs_pct + '%</td>' +
-                '<td>' + (p.kast_known === 0 ? '—' : p.kast + '%') + '</td><td>' + (p.rating_known === 0 ? '—' : p.rating) + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td>' +
-                '<td>' + (p.confirmed ? 'Yes' : 'Pending') + '</td></tr>';
+                statCells + '</tr>';
             }).join('') + '</tbody></table></div>'
           : '<div class="empty"><strong>No players assigned</strong></div>') +
         '</div>' +
@@ -308,6 +319,35 @@
           } catch (e) { Q.toast(e.message, true); }
         });
       });
+      const matchAcceptBtn = document.getElementById('match-accept-btn');
+      if (matchAcceptBtn) {
+        matchAcceptBtn.addEventListener('click', async function () {
+          matchAcceptBtn.disabled = true;
+          try {
+            await Q.post('/api/matches/' + encodeURIComponent(id) + '/accept', {});
+            Q.toast('Match accepted');
+            await load();
+          } catch (e) {
+            Q.toast(e.message || 'Could not accept the match', true);
+            matchAcceptBtn.disabled = false;
+            await load();
+          }
+        });
+      }
+      const matchDeclineBtn = document.getElementById('match-decline-btn');
+      if (matchDeclineBtn) {
+        matchDeclineBtn.addEventListener('click', async function () {
+          matchDeclineBtn.disabled = true;
+          try {
+            await Q.post('/api/matches/' + encodeURIComponent(id) + '/decline', {});
+            location.href = '/lobby';
+          } catch (e) {
+            Q.toast(e.message || 'Could not decline the match', true);
+            matchDeclineBtn.disabled = false;
+            await load();
+          }
+        });
+      }
       const setRegionBtn = document.getElementById('set-match-region');
       if (setRegionBtn) {
         setRegionBtn.addEventListener('click', async function () {

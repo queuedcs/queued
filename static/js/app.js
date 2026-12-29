@@ -17,7 +17,7 @@
 
   Q.steamButton = function (label, next, large, direct) {
     const target = next || '/lobby';
-    // By default go through /signin so an access code is required first.
+    // Sign in through Steam; queue access is unlocked separately with an access code.
     const href = direct
       ? '/api/auth/steam/login?next=' + encodeURIComponent(target)
       : '/signin?next=' + encodeURIComponent(target);

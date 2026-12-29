@@ -379,4 +379,13 @@ finally:
     else:
         app.CFG["SERVER_API_KEY"] = saved_key
 
+# 8. Self-hosted plugin covers the 10-map pool and enforces the picker's T side.
+plugin_src = (ROOT / "cs2-plugin" / "QueuedReporter" / "QueuedReporter.cs").read_text(encoding="utf-8")
+for needle in (
+    '["Cache"] = "de_cache"', '["Cobblestone"] = "de_cbble"',
+    'tStartTeam', 'DesiredSide', 'CsTeam.Terrorist', 'CsTeam.CounterTerrorist', 'p.ChangeTeam',
+):
+    assert needle in plugin_src, "QueuedReporter.cs missing " + needle
+print("plugin maps + team/side enforcement: ok")
+
 print("CS2 PLUGIN TEST: ALL PASS")

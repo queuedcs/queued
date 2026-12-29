@@ -294,7 +294,7 @@ def main() -> None:
     changed: list[str] = []
     while True:
         print("\nQueued integrations:")
-        print(" 1) Stripe Plus checkout")
+        print(" 1) Stripe Plus / webhook settings")
         print(" 2) Discord OAuth")
         print(" 3) Support email / Gmail SMTP")
         print(" 4) CSST API key")

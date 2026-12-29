@@ -9,7 +9,7 @@ if the site is public, indexed and linked.
 
 ## What was wrong before
 
-1. `https://queuedcs.com` (apex) still served a **Squarespace "Coming Soon" parking
+1. `https://queuedcs.com` (apex) originally served a **Squarespace "Coming Soon" parking
    page** with `robots noindex`; only `https://www.queuedcs.com` reached the app.
 2. `www.queuedcs.com` sat behind the optional `PRIVATE_ACCESS_KEY` gate, so
    Discord/X/Google received a 403 "Private for now" page. Link unfurlers do not
@@ -71,8 +71,8 @@ leagues) should only be added to content when they are real.
 
 ## Owner-only actions (required — cannot be done from the app)
 
-1. **Fix the apex domain (Cloudflare).** `https://queuedcs.com` currently serves
-   the Squarespace "Coming Soon" page. In Cloudflare dashboard → `queuedcs.com`
+1. **Apex domain (already fixed for launch).** If `https://queuedcs.com` ever serves
+   the Squarespace "Coming Soon" page again, check this in Cloudflare dashboard -> DNS:
    → DNS:
    - Option A (cleanest): delete the root (`@`) `A`/`AAAA` records that point at
      Squarespace and add a proxied `CNAME @` pointing to the same target as the

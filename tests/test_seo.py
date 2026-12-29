@@ -91,6 +91,7 @@ h.do_GET()
 assert cap["status"] == 200 and "text/plain" in cap["ctype"]
 assert "Sitemap: https://www.queuedcs.com/sitemap.xml" in cap["body"]
 assert "Disallow: /lobby" in cap["body"] and "Disallow: /match/" in cap["body"]
+assert "Disallow: /api/" in cap["body"]
 h, cap = handler("/sitemap.xml")
 h.do_GET()
 assert cap["status"] == 200 and "xml" in cap["ctype"]

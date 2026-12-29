@@ -23,6 +23,7 @@ python3 tests/test_purchase_flow.py # signed Stripe webhook -> inventory/profile
 python3 tests/test_voice.py        # headset/output routing, friend-only lobby voice, teammate-only match voice
 python3 tests/test_access.py       # access-code vouch gate, profile codes, queue-up activation, chain redemption
 python3 tests/test_webapp.py       # Play status/web-app cards, popup launcher, backend queue-gate + headers audit
+python3 tests/test_router_regressions.py # POST router {} bodies, accept/decline, stats privacy, Stripe renewals/refunds, voice hello, free cosmetics
 ```
 
 The browser-driven checks (voice, veto UI) need Firefox and geckodriver and are run

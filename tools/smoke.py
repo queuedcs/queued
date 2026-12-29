@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = "http://127.0.0.1:8798"
+BASE = os.environ.get("QUEUED_BASE", "http://127.0.0.1:8798").rstrip("/")
 
 
 def _access_cookie() -> str:
@@ -43,7 +43,7 @@ APIS = [
     "/api/me", "/api/config", "/api/locations", "/api/leaderboard?region=NA",
     "/api/leaderboard?region=EU", "/api/leaderboard?region=ALL",
     "/api/leaderboard?region=ALL&mode=duo", "/api/cosmetics",
-    "/api/access/vouchers", "/api/forum", "/api/rip/Q1",
+    "/api/access/vouchers", "/api/forum",
 ]
 
 failures = []

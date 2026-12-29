@@ -1,4 +1,4 @@
-/* Queued play: one queue screen, NA/EU, one friend slot, friends around, server state. */
+/* Queued play: one queue screen, NA/EU/Asia, one friend slot (lobby voice), friends around, server state. */
 (function () {
   'use strict';
   const Q = window.Q;
@@ -103,14 +103,31 @@
     document.body.appendChild(box);
     document.getElementById('accept-btn').addEventListener('click', async function () {
       stopAlert();
-      try { await Q.post('/api/matches/' + encodeURIComponent(l.match_id) + '/accept', {}); } catch (_) {}
-      location.href = '/match/' + encodeURIComponent(l.match_id);
+      const btn = this;
+      if (btn) btn.disabled = true;
+      try {
+        await Q.post('/api/matches/' + encodeURIComponent(l.match_id) + '/accept', {});
+        location.href = '/match/' + encodeURIComponent(l.match_id);
+      } catch (e) {
+        Q.toast(e.message || 'Could not accept the match', true);
+        if (state.acceptTimer) { clearInterval(state.acceptTimer); state.acceptTimer = null; }
+        box.remove();
+        state.acceptFor = null;
+        await loadLobby(true);
+      }
     });
     document.getElementById('decline-btn').addEventListener('click', async function () {
       stopAlert();
+      const btn = this;
+      if (btn) btn.disabled = true;
+      if (state.acceptTimer) { clearInterval(state.acceptTimer); state.acceptTimer = null; }
+      try {
+        await Q.post('/api/matches/' + encodeURIComponent(l.match_id) + '/decline', {});
+      } catch (e) {
+        Q.toast(e.message || 'Could not decline the match', true);
+      }
       box.remove();
       state.acceptFor = null;
-      try { await Q.post('/api/matches/' + encodeURIComponent(l.match_id) + '/decline', {}); } catch (_) {}
       await loadLobby(true);
     });
     initAudio();

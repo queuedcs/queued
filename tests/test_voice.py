@@ -181,7 +181,7 @@ for needle in (
     "Q.micVolume", "Q.outputVolume", "Q.setMicVolume", "Q.setOutputVolume", "Q.syncVolumeControls",
     "Q.applyOutputVolumes", "data-voice-sid", "Q.applyVoiceSpeaking", "speaking",
     "Q.togglePeerMute", "Q.isPeerMuted", "createMediaStreamDestination", "createAnalyser",
-    "outGain", "remoteNodes", "/api/voice/mute", "data-mic-volume", "data-output-volume",
+    "outGain", "remoteNodes", "/api/voice/mute", "data-mic-volume", "data-output-volume", "hello", "fromSession", "pendingOffer", "resetPeer", "sendOffer",
 ):
     assert needle in voice_js, "voice.js missing " + needle
 for rel in ("static/lobby.html", "static/js/profile.js", "static/js/match.js"):

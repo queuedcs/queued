@@ -120,6 +120,9 @@ with db.connect() as conn:
     print("after 8 bans:", v["phase"], v["remaining"], v["turnTeam"], v["pickTeam"])
     assert v["phase"] == "pick" and v["remaining"] == [pool[8], pool[9]]
     assert v["turnTeam"] == "T1" and v["pickTeam"] == "T1" and v["yourTurn"] is True
+    assert v["canAct"] is True and v["youAreCaptain"] is True
+    v_noncap = app.veto_state(conn, "m-veto", sids[1])
+    assert v_noncap["yourTurn"] is True and v_noncap["canAct"] is False and v_noncap["youAreCaptain"] is False
     assert not v["complete"] and v["selectedMap"] == ""
     assert conn.execute("SELECT state, map, t_start_team FROM matches WHERE id='m-veto'").fetchone()["state"] == "veto"
 

@@ -342,9 +342,35 @@ def all_cosmetic_ids(conn) -> list[str]:
     return [r["id"] for r in conn.execute("SELECT id FROM cosmetics WHERE active=1 ORDER BY sort_order")]
 
 
+def owned_cosmetic_ids(conn, sid: str) -> list[str]:
+    """Active cosmetics a player owns: free catalog items, creator/staff all, plus purchased."""
+    if has_full_access(sid):
+        return all_cosmetic_ids(conn)
+    if not sid:
+        return []
+    return [
+        r["id"] for r in conn.execute(
+            """SELECT id FROM cosmetics
+               WHERE active=1 AND (
+                 tier='free'
+                 OR id IN (SELECT cosmetic_id FROM user_cosmetics WHERE steamid64=?)
+               )
+               ORDER BY sort_order""",
+            (sid,),
+        )
+    ]
+
+
 def owns_cosmetic(conn, sid: str, cosmetic_id: str) -> bool:
     if has_full_access(sid):
         return bool(conn.execute("SELECT 1 FROM cosmetics WHERE id=? AND active=1", (cosmetic_id,)).fetchone())
+    if not sid:
+        return False
+    row = conn.execute("SELECT tier FROM cosmetics WHERE id=? AND active=1", (cosmetic_id,)).fetchone()
+    if not row:
+        return False
+    if row["tier"] == "free":
+        return True
     return bool(conn.execute(
         "SELECT 1 FROM user_cosmetics WHERE steamid64=? AND cosmetic_id=?", (sid, cosmetic_id)
     ).fetchone())
@@ -459,12 +485,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u["tier"] = tier_for(conn, steamid64, u["membership"])
     u["paidMonths"] = paid_months_of(conn, steamid64)
     u["display_name"] = display_of(u)
-    u["ownedCosmetics"] = (
-        all_cosmetic_ids(conn) if has_full_access(steamid64)
-        else [r["cosmetic_id"] for r in conn.execute(
-            "SELECT cosmetic_id FROM user_cosmetics WHERE steamid64=?", (steamid64,)
-        )]
-    )
+    u["ownedCosmetics"] = owned_cosmetic_ids(conn, steamid64)
     u["referredBy"] = None
     invited = u.get("invited_by") or ""
     if invited:
@@ -750,6 +771,7 @@ def voice_signals_for(conn, sid: str, since: int) -> dict:
         out.append({
             "id": r["id"], "from": r["from_sid"], "kind": r["kind"],
             "payload": r["payload"], "createdAt": r["created_at"],
+            "fromSession": r["from_session"],
         })
     return {"signals": out, "latest": latest}
 
@@ -915,7 +937,7 @@ def veto_state(conn, mid: str, sid: str | None = None) -> dict:
     pick_action = pick_actions[-1] if pick_actions else None
     banned = {a["map"] for a in ban_actions}
     remaining = [m for m in MAP_POOL if m not in banned]
-    # 8 maps -> 6 alternating bans leave 2; the next team captain picks the final map.
+    # Alternating bans leave 2 maps; the next team captain picks the final map.
     bans_needed = max(0, len(MAP_POOL) - 2)
     steps = bans_needed + 1 if len(MAP_POOL) >= 2 else 0
     idx = len(actions)
@@ -936,11 +958,20 @@ def veto_state(conn, mid: str, sid: str | None = None) -> dict:
         teams[bans_needed % len(teams)] if phase == "pick" and teams else ""
     )
     your_team = None
+    you_are_captain = False
     if sid:
         row = conn.execute(
             "SELECT team FROM match_players WHERE match_id=? AND steamid64=?", (mid, sid)
         ).fetchone()
         your_team = row["team"] if row else None
+        if your_team:
+            cap = conn.execute(
+                """SELECT mp.steamid64 FROM match_players mp JOIN users u ON u.steamid64=mp.steamid64
+                   WHERE mp.match_id=? AND mp.team=? ORDER BY u.elo DESC, mp.steamid64 LIMIT 1""",
+                (mid, your_team),
+            ).fetchone()
+            you_are_captain = bool(cap and cap["steamid64"] == sid)
+    can_act = bool(your_team and turn_team == your_team and you_are_captain and not complete)
     if pick_action:
         selected = pick_action["map"]
     elif complete and remaining:
@@ -958,6 +989,8 @@ def veto_state(conn, mid: str, sid: str | None = None) -> dict:
         "turnTeam": turn_team,
         "yourTeam": your_team,
         "yourTurn": bool(your_team and turn_team == your_team and not complete),
+        "youAreCaptain": you_are_captain,
+        "canAct": can_act,
         "complete": complete,
         "selectedMap": selected,
         "phase": phase,
@@ -1277,6 +1310,7 @@ class Handler(BaseHTTPRequestHandler):
             "Disallow: /shop\n"
             "Disallow: /upgrade\n"
             "Disallow: /webhook/\n"
+            "Disallow: /api/\n"
             f"Sitemap: {absolute_url('/sitemap.xml')}\n"
         )
         self.send_bytes(body.encode("utf-8"), 200, "text/plain; charset=utf-8",
@@ -1396,18 +1430,21 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def read_json(self, limit: int = MAX_JSON_BODY) -> dict:
+    def read_json(self, limit: int = MAX_JSON_BODY) -> dict | None:
+        """Parse a JSON object body. None means invalid/oversized; {} is valid."""
         try:
             length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            return {}
-        if length <= 0 or length > limit:
+        except (TypeError, ValueError):
+            return None
+        if length < 0 or length > limit:
+            return None
+        if length == 0:
             return {}
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))
-            return data if isinstance(data, dict) else {}
+            return data if isinstance(data, dict) else None
         except Exception:
-            return {}
+            return None
 
     def check_origin(self) -> bool:
         host = self.headers.get("Host", "")
@@ -1848,7 +1885,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "match not found"}, 404)
                     return
                 players = conn.execute(
-                    """SELECT mp.*, u.display_name, u.avatar, u.elo, u.frame FROM match_players mp
+                    """SELECT mp.*, u.display_name, u.avatar, u.elo, u.frame, u.show_stats
+                       FROM match_players mp
                        LEFT JOIN users u ON u.steamid64=mp.steamid64
                        WHERE mp.match_id=?""", (mid,)
                 ).fetchall()
@@ -1861,9 +1899,25 @@ class Handler(BaseHTTPRequestHandler):
                 if sid not in ids:
                     match["server_addr"] = ""
                     match["connect_url"] = ""
+                # Honor the per-player "show stats publicly" setting even in match details.
+                out_players = []
+                for p in players:
+                    d = rowdict(p)
+                    visible = (bool(sid) and sid == d["steamid64"]) or has_full_access(sid or "") or bool(d.get("show_stats", 1))
+                    d.pop("show_stats", None)
+                    if visible:
+                        d["statsHidden"] = False
+                    else:
+                        d.update({
+                            "result": "", "kills": 0, "deaths": 0, "assists": 0, "adr": 0.0,
+                            "hs_pct": 0.0, "kast": 0.0, "rating": 0.0,
+                            "kast_known": 0, "rating_known": 0, "confirmed": 0,
+                            "statsHidden": True,
+                        })
+                    out_players.append(d)
                 self.send_json({
                     "match": match,
-                    "players": [rowdict(p) for p in players],
+                    "players": out_players,
                     "you": sid,
                     "isParticipant": sid in ids,
                     "veto": veto_state(conn, mid, sid),
@@ -2020,12 +2074,7 @@ class Handler(BaseHTTPRequestHandler):
                 rows = conn.execute(
                     "SELECT * FROM cosmetics WHERE active=1 ORDER BY sort_order"
                 ).fetchall()
-                owned = (
-                    all_cosmetic_ids(conn) if has_full_access(sid)
-                    else [r["cosmetic_id"] for r in conn.execute(
-                        "SELECT cosmetic_id FROM user_cosmetics WHERE steamid64=?", (sid,)
-                    )] if sid else []
-                )
+                owned = owned_cosmetic_ids(conn, sid or "")
                 self.send_json({
                     "cosmetics": [rowdict(r) for r in rows],
                     "owned": owned,
@@ -2039,19 +2088,28 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if path.startswith("/api/rip/"):
+                if not rate_ok("ip:" + self.client_ip(), "rip-lookup", 60, 600):
+                    self.send_json({"error": "Too many .rip lookups. Try again later."}, 429)
+                    return
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
                 target = resolve_user(conn, ident)
-                if target and target != sid and not has_full_access(sid or ""):
+                if not target:
+                    self.send_json({"error": "player not found"}, 404)
+                    return
+                if target != sid and not has_full_access(sid or ""):
                     pref = conn.execute("SELECT show_rip FROM users WHERE steamid64=?", (target,)).fetchone()
                     if pref and not pref["show_rip"]:
                         self.send_json({"sources": {}, "note": "This player keeps .rip intel private."})
                         return
-                self.rip_lookup(conn, target or ident)
+                self.rip_lookup(conn, target)
                 return
             if path.startswith("/api/steamimg/"):
                 self.steam_item_image(path.rsplit("/", 1)[-1])
                 return
             if path.startswith("/api/inventory/"):
+                if not rate_ok("ip:" + self.client_ip(), "inventory-lookup", 60, 600):
+                    self.send_json({"error": "Too many inventory lookups. Try again later."}, 429)
+                    return
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
                 target = resolve_user(conn, ident)
                 if not target:
@@ -2401,7 +2459,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True}, 200, {"Set-Cookie": cookie_header("", 0, SECURE_COOKIE)})
                 return
             data = self.read_json(limit)
-            if not data:
+            if data is None:
                 self.send_json({"error": "invalid or oversized request"}, 400)
                 return
 
@@ -2821,15 +2879,15 @@ class Handler(BaseHTTPRequestHandler):
         prefs = [m for m in data.get("mapPrefs", []) if m in MAP_POOL][:5]
         lid = secrets.token_hex(8)
         code = secrets.token_hex(3).upper()  # internal DB identifier only; never exposed to clients
+        # Creating a lobby never queues the player; the gated "ready" action starts
+        # the search and activates vouch eligibility.
         conn.execute(
             """INSERT INTO lobbies (id, code, region, mode, host, state, map_prefs,
                                     host_ready, created_at, updated_at)
-               VALUES (?,?,?,?,?,'waiting',?,?,?,?)""",
-            (lid, code, region, mode, sid, json.dumps(prefs), 1 if data.get("ready") else 0, now(), now()),
+               VALUES (?,?,?,?,?,'waiting',?,0,?,?)""",
+            (lid, code, region, mode, sid, json.dumps(prefs), now(), now()),
         )
         conn.execute("UPDATE users SET region=? WHERE steamid64=?", (region, sid))
-        if data.get("ready"):
-            mark_readied(conn, sid)
         conn.commit()
         self.send_json({"ok": True, "id": lid})
 
@@ -3106,11 +3164,16 @@ class Handler(BaseHTTPRequestHandler):
             if row and row["status"] == "blocked":
                 self.send_json({"error": "this player is blocked"}, 403)
                 return
-            if row and row["status"] in ("accepted", "pending"):
+            if row and row["status"] == "accepted":
                 self.send_json({"error": "friend request already exists"}, 409)
                 return
-            mutual = row and row["status"] == "pending" and row["requested_by"] != sid
-            new_status = "accepted" if mutual else "pending"
+            if row and row["status"] == "pending":
+                if row["requested_by"] == sid:
+                    self.send_json({"error": "friend request already exists"}, 409)
+                    return
+                new_status = "accepted"  # adding someone who already requested you accepts it
+            else:
+                new_status = "pending"
             conn.execute(
                 """INSERT INTO friends (a, b, status, requested_by, created_at, updated_at)
                    VALUES (?,?,?,?,?,?)
@@ -3547,7 +3610,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         to = str(data.get("to", "")).strip()
         kind = str(data.get("kind", ""))
-        if kind not in ("offer", "answer", "ice"):
+        if kind not in ("offer", "answer", "ice", "hello"):
             self.send_json({"error": "bad signal kind"}, 400)
             return
         if to not in voice_peers(conn, sid):
@@ -3841,12 +3904,7 @@ class Handler(BaseHTTPRequestHandler):
         if not v["yourTurn"]:
             self.send_json({"error": "not your team's veto turn"}, 403)
             return
-        captain = conn.execute(
-            """SELECT mp.steamid64 FROM match_players mp JOIN users u ON u.steamid64=mp.steamid64
-               WHERE mp.match_id=? AND mp.team=? ORDER BY u.elo DESC, mp.steamid64 LIMIT 1""",
-            (mid, mp["team"]),
-        ).fetchone()
-        if captain and captain["steamid64"] != sid:
+        if not v.get("canAct"):
             self.send_json({"error": "only the team captain can ban or pick"}, 403)
             return
         is_pick = v["phase"] == "pick"
@@ -4077,13 +4135,15 @@ def cleanup_storage():
     try:
         cutoff = now() - 30 * 86400
         with connect() as conn:
-            known = {r["filename"] for r in conn.execute("SELECT filename FROM profile_backgrounds")}
-        for f in BG_DIR.iterdir():
-            try:
-                if f.is_file() and f.name not in known and f.stat().st_mtime < cutoff:
-                    f.unlink()
-            except OSError:
-                pass
+            known_bg = {r["filename"] for r in conn.execute("SELECT filename FROM profile_backgrounds")}
+            known_att = {r["filename"] for r in conn.execute("SELECT filename FROM ticket_attachments")}
+        for directory, known in ((BG_DIR, known_bg), (ATTACH_DIR, known_att)):
+            for f in directory.iterdir():
+                try:
+                    if f.is_file() and f.name not in known and f.stat().st_mtime < cutoff:
+                        f.unlink()
+                except OSError:
+                    pass
         prune_dir(STEAM_IMG_DIR, 250, 120 * 1024 * 1024)
     except Exception:
         pass
@@ -4115,6 +4175,7 @@ def housekeeping():
                 conn.commit()
         except Exception:
             pass
+        cleanup_storage()
         time.sleep(6 * 3600)
 
 

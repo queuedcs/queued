@@ -2,19 +2,19 @@
 
 Invite-only Counter-Strike 2 solo queue ranking platform. Muted tactical blue
 identity with a cream light theme, a dark tactical theme, Steam OpenID sign-in, and
-strictly separated solo and per-partner duo ladders.
+strictly separated solo and per-partner duo ladders (duo matchmaking is currently paused).
 
 **Real data only.** No seeded players, fake matches, sample stats, mock revenue or
 simulated queues. Zero means zero and says so.
 
 ## Features
 - Steam OpenID sign-in for anyone; queueing needs an access code from the creator, staff, or a player who has already queued up (code is on eligible profiles; queueing up once activates your own code); queueing itself is gated by the owner's matchmaking trigger and a live server in your region
-- Solo queue and one-friend duo lobby, NA/EU/Asia regions, 5v5 match room with captain map veto (ban to last two, next captain picks final map and starts T side) and per-match lowest-average-ping DatHost location selection
+- Solo 5v5 queue and a one-friend Plus lobby for lobby voice/social play (duo matchmaking is paused), NA/EU/Asia regions, match room with captain map veto (ban to last two, next captain picks final map and starts T side) and per-match lowest-average-ping DatHost location selection
 - Solo ELO plus separate duo-pair ELO, records and leaderboards
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
 - Friends, direct messages, forum, support tickets with screenshots
-- Cosmetics, paid-tenure tiers and Stripe-hosted Plus checkout
-- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, saved mic/headset volumes (0–200%), saved per-player mutes, speaking mic badges on avatars in lobby, match room and veto, 1:1 lobby voice and team-only match voice
+- Cosmetics (free and paid), paid-tenure tiers and Stripe Payment Links for Plus; optional server-side Stripe Checkout when a restricted key is set
+- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, saved mic/headset volumes (0-200%), saved per-player mutes, speaking mic badges on avatars in lobby, match room and veto, 1:1 lobby voice and team-only match voice (STUN-only; a TURN relay is not configured)
 - Web app popup on Play: works in any modern browser and opens the same `/lobby` in its own window with no EXE/install; identical session and access-code gate enforced on the backend
 
 ## Structure
@@ -39,6 +39,10 @@ python3 tools/smoke.py
 ## Launch controls
 - The site is publicly readable (no site-wide access key). Queueing is invite-only through Steam sign-in + access-code vouch chain.
 - **Owner queue trigger:** queueing only opens when `matchmaking_open=1` AND a live server is ready for the player's region. Use `python3 owner/set_server.py --open` / `--close` (or `dathost_setup.py` / `set_server.py` after server config). The season banner is month-level (January 2027 / March 2027); season dates never block queueing.
+
+## Testing
+- Run `python3 tests/test_router_regressions.py` and the other suites listed in `tests/README.md`; they use temporary `/tmp` databases and never touch live data.
+- Manual/self-hosted fallback: `QueuedReporter` maps all ten pool maps, enforces teams, and makes the final-map picker start T side.
 
 ## Docs
 - `SEO.md` - social previews, SEO keywords, apex DNS/Cloudflare, Search Console and launch plan

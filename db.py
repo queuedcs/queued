@@ -196,6 +196,13 @@ CREATE TABLE IF NOT EXISTS subscription_history (
     updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS subscription_invoices (
+    invoice_id TEXT PRIMARY KEY,
+    subscription_id TEXT NOT NULL,
+    steamid64 TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS match_players (
     match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
     steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
@@ -595,6 +602,15 @@ def migrate(conn) -> None:
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL AND invite_code != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(steamid64)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_subscriptions_customer ON subscriptions(stripe_customer_id)")
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS subscription_invoices (
+               invoice_id TEXT PRIMARY KEY,
+               subscription_id TEXT NOT NULL,
+               steamid64 TEXT NOT NULL,
+               created_at INTEGER NOT NULL
+           )"""
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_subscription_invoices_sub ON subscription_invoices(subscription_id)")
     # Backfill real signed-in users with sequential QIDs and private invite codes.
     for r in conn.execute("SELECT steamid64, qid, invite_code FROM users ORDER BY created_at, rowid").fetchall():
         if r["qid"] is None:

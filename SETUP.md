@@ -52,10 +52,7 @@ and close with `--close`. The season banner shows month labels (January 2027 –
 and never blocks queueing; only your trigger + an online server for the player's region do.
 
 ### 2. Stable public URL (owner login, then I can configure)
-`https://www.queuedcs.com` serves the app. **`https://queuedcs.com` still serves the
-Squarespace "Coming Soon" parking page** (Cloudflare root DNS record) until the owner
-fixes it — see `SEO.md`: in Cloudflare DNS point the root `@` record to the same
-tunnel/CNAME as `www` (or add a 301 Redirect Rule apex -> www), and enable Always Use HTTPS.
+`https://www.queuedcs.com` serves the app. **Canonical redirects are live:** `https://queuedcs.com` and HTTP requests 301 to `https://www.queuedcs.com` (verified; the app also enforces this when it sees the request). Keep Cloudflare Always Use HTTPS enabled.
 1. On the Linux box, run `cloudflared tunnel login` once and pick the domain in the browser.
 2. Create a named tunnel for Queued and route `queuedcs.com` plus `www` to `http://127.0.0.1:8798`.
 3. Set `PUBLIC_BASE=https://www.queuedcs.com` in `~/queued/owner/queued.env` and restart `queued.service`.
@@ -71,19 +68,16 @@ The owner must do the login and the registrar/Cloudflare dashboard clicks.
 The current Stripe account is **ClearDesk Automation**. Checkout and receipts will show that name.
 Either create a separate Stripe account for Queued or accept the shared business name. Do not delete
 the existing account: ClearDesk has payment history and webhook setup there.
-The new monthly Payment Link cannot attach a SteamID by itself, so it cannot credit the buyer's
-Queued account. Either add a SteamID64 custom field to the link, or give me a restricted Stripe key
-and the price ID so `/api/checkout/plus` can attach it automatically.
+**Current mode: Payment Links.** The app appends `client_reference_id=plus_<steamid64>` (or `cosmetic_<id>_<steamid64>`) to the owner-created links and validates the signed webhook's exact amount/currency before fulfilling. A restricted Stripe secret key is optional and only needed for server-side Checkout.
 Do **not** reuse the ClearDesk `$149 every 6 months` Payment Link or product.
 1. In the existing Stripe account, create a product **Queued Plus** with a **$3.99/month recurring** price.
-2. Recommended: server-side Checkout (I build it) so the buyer's `steamid64` is attached automatically.
-   That needs a restricted Stripe secret key and the price ID saved through the owner helper (never in chat).
-   Alternatively a Payment Link can collect SteamID64 in a custom field, but the webhook then needs to read it.
-3. Add a webhook destination: `https://queuedcs.com/webhook/stripe` with events
-   `checkout.session.completed`, `payment_intent.succeeded`, `invoice.paid`,
+2. Payment Links mode: create the $3.99/mo Plus Payment Link and save it as `STRIPE_PAYMENT_LINK_PLUS` (helper option 1 handles this). Links stay hidden from signed-in buyers until a webhook signing secret exists.
+   Optional server-side Checkout: add a restricted Stripe secret key and recurring price ID (`STRIPE_PRICE_PLUS`) via the helper; `/api/checkout/plus` then creates Checkout Sessions with SteamID metadata.
+3. Add a webhook destination at `https://www.queuedcs.com/webhook/stripe` with events:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `invoice.paid`,
    `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`.
-4. Save the signing secret + restricted key + price with the owner integration helper:
-   `ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"` -> option **1** (hidden prompts). Live already has a `STRIPE_PRICE_PLUS`; add `STRIPE_SECRET_KEY` (restricted Checkout Sessions write + Price read) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`).
+4. Save secrets with the owner integration helper (hidden prompts):
+   `ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"` -> option **1**. A webhook signing secret (`whsec_...`) is required; restricted key/price are optional for Payment Links.
 5. The app already records signed events, membership, and cumulative paid months for tenure tiers.
 6. Check status any time without printing secrets:
    `ssh agentbox "python3 ~/queued/owner/set_integrations.py --status"`
@@ -96,9 +90,9 @@ attribute the purchase; fulfilment validates the signed event's amount/currency 
 the catalog (restricted key optional). **Purchase links stay hidden and webhooks fail
 until the Stripe webhook signing secret (`whsec_...`) is saved** for endpoint
 `https://www.queuedcs.com/webhook/stripe` (events: `checkout.session.completed`,
-`payment_intent.succeeded`, `invoice.paid`, `customer.subscription.updated`,
-`customer.subscription.deleted`, `charge.refunded`). Save it with helper option 1
-(leave the optional restricted key blank; press Enter to keep the existing price ID).
+`checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `invoice.paid`,
+`customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`).
+Save it with helper option 1 (leave the optional restricted key blank; press Enter to keep the existing price ID).
 
 ### 3b. Ticket email (optional)
 Gmail needs 2-Step Verification and an App Password. Use the same helper -> option **3**:
@@ -163,13 +157,12 @@ Steam account can create a token, not necessarily the owner's.
 The old manual/VPS-relay path still works for a self-hosted Linux server:
 `owner/add_server.py --region NA --addr IP:PORT --rcon-addr 127.0.0.1:27015 ...`.
 Manual CS2 plugin results post to `POST /api/server/event` with
-`Authorization: Bearer <SERVER_API_KEY>` and a JSON body:
 `{"matchId":"...","event":"match_end","teams":{"T1":13,"T2":9},"players":[{"steamid64":"...","team":"T1","kills":20,...}]}`.
 Raw events are stored before processing, and the match is finalized from server data.
 
 ### 5. Invite-only launch
 1. Test Steam sign-in and a real match on the configured server.
-2. Share your private invite code with trusted players.
+2. Share your access code (on eligible profiles) with trusted players.
 3. Keep spending at $0 until the domain and Stripe steps are actually needed.
 
 ## Division of work

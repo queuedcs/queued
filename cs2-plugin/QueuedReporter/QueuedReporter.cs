@@ -8,6 +8,7 @@ using CounterStrikeSharp.API.Core.Attributes;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Events;
 using CounterStrikeSharp.API.Modules.Timers;
+using CounterStrikeSharp.API.Modules.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace QueuedReporter;
@@ -97,6 +98,7 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
     private string _matchId = "";
     private string _assignedMatchId = "";
     private string _targetMap = "";
+    private string _tStartTeam = "";
     private string _warmupEndedFor = "";
 
     private static readonly Dictionary<string, string> MapFiles = new(StringComparer.OrdinalIgnoreCase)
@@ -109,6 +111,8 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
         ["Dust II"] = "de_dust2",
         ["Train"] = "de_train",
         ["Overpass"] = "de_overpass",
+        ["Cache"] = "de_cache",
+        ["Cobblestone"] = "de_cbble",
     };
 
     public void OnConfigParsed(QueuedConfig config)
@@ -201,8 +205,18 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
         _live = false;
         _matchId = "";
         _targetMap = "";
+        _tStartTeam = "";
         _warmupEndedFor = "";
         _generation++;
+    }
+
+    private static int? DesiredSide(string rosterTeam, string tStartTeam)
+    {
+        if (tStartTeam != "T1" && tStartTeam != "T2") return null;
+        string team = (rosterTeam ?? "").Trim().ToUpperInvariant();
+        if (team != "T1" && team != "T2") return null;
+        // CS2 team numbers: 2 = T, 3 = CT. The final-map picker starts on T.
+        return team == tStartTeam ? 2 : 3;
     }
 
     private static string Cs2MapFile(string? map)
@@ -506,6 +520,8 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
             string id = match.TryGetProperty("id", out var idEl) ? (idEl.GetString() ?? "") : "";
             if (id.Length == 0) return;
             string cs2Map = Cs2MapFile(match.TryGetProperty("map", out var mapEl) ? mapEl.GetString() : "");
+            string tStartTeam = (match.TryGetProperty("tStartTeam", out var startEl) ? (startEl.GetString() ?? "") : "").Trim().ToUpperInvariant();
+            if (tStartTeam != "T1" && tStartTeam != "T2") tStartTeam = "";
 
             var roster = new HashSet<string>();
             var teamBySteam = new Dictionary<string, string>();
@@ -526,6 +542,7 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
                 if (generation != _generation) return;
                 _matchId = id;
                 _targetMap = cs2Map;
+                _tStartTeam = tStartTeam;
                 _roster.Clear();
                 foreach (var sid in roster) _roster.Add(sid);
                 _teamBySteam.Clear();
@@ -562,8 +579,11 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
     {
         string assigned;
         string targetMap;
+        string startTeam;
         int gen;
         int rosterCount;
+        HashSet<string> roster;
+        Dictionary<string, string> teamBySteam;
         lock (_lock)
         {
             assigned = _assignedMatchId;
@@ -571,28 +591,49 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
             rosterCount = _roster.Count;
             if (rosterCount == 0) return;
             targetMap = _targetMap;
+            startTeam = _tStartTeam;
             gen = _generation;
+            roster = new HashSet<string>(_roster);
+            teamBySteam = new Dictionary<string, string>(_teamBySteam);
         }
         if (targetMap.Length > 0 && !string.Equals(Server.MapName, targetMap, StringComparison.OrdinalIgnoreCase)) return;
         var rules = Utilities.GetGameRules();
         if (rules == null || !rules.WarmupPeriod) return;
         int connected = 0;
+        bool sidesReady = true;
+        int moved = 0;
         foreach (var p in Utilities.GetPlayers())
         {
             var sid = Sid(p);
-            if (sid is null) continue;
-            lock (_lock)
+            if (sid is null || !roster.Contains(sid)) continue;
+            connected++;
+            teamBySteam.TryGetValue(sid, out var rosterTeam);
+            int? wanted = DesiredSide(rosterTeam ?? "", startTeam);
+            if (wanted is not int side) continue;
+            int current = 0;
+            try { current = p.TeamNum; } catch { }
+            if (current == side) continue;
+            try
             {
-                if (gen == _generation && _roster.Contains(sid)) connected++;
+                p.ChangeTeam(side == 2 ? CsTeam.Terrorist : CsTeam.CounterTerrorist);
+                moved++;
             }
+            catch { }
+            sidesReady = false;
         }
         if (connected < rosterCount) return;
+        if (!sidesReady)
+        {
+            if (moved > 0)
+                Logger.LogInformation("QueuedReporter: moving {Moved} player(s) to their Queued sides before warmup ends (match {MatchId}).", moved, assigned);
+            return;
+        }
         lock (_lock)
         {
             if (gen != _generation || _assignedMatchId != assigned || _warmupEndedFor == assigned) return;
             _warmupEndedFor = assigned;
         }
-        Logger.LogInformation("QueuedReporter: all {Count} players connected for match {MatchId}; ending warmup.", rosterCount, assigned);
+        Logger.LogInformation("QueuedReporter: all {Count} players connected and on their sides for match {MatchId}; ending warmup.", rosterCount, assigned);
         Server.ExecuteCommand("mp_warmup_end");
     }
 

@@ -314,6 +314,7 @@
   // Voice state supports one friend in a lobby and a mesh of same-team match players.
   Q.voice = {
     pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0, session: '',
+    peerSessions: {}, pendingOffer: {}, sendTrack: null, sendStream: null,
     outCtx: null, outSource: null, outGain: null, outDest: null, outStream: null, outTrack: null,
     remoteCtx: null, remoteNodes: {}, localAnalyser: null, localBuf: null,
     speaking: {}, indicatorRaf: 0,
@@ -565,6 +566,68 @@
     try { await Q.post('/api/voice/signal', { to: to, kind: kind, payload: payload }); } catch (_) {}
   };
 
+  function makePeerConnection(peerSid) {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    Q.voice.pcs[peerSid] = pc;
+    Q.voice.pending[peerSid] = [];
+    const sendTrack = Q.voice.sendTrack || Q.voice.outTrack || (Q.micStream && Q.micStream.getAudioTracks()[0]);
+    const sendStream = Q.voice.sendStream || Q.voice.outStream || Q.micStream;
+    if (sendTrack) { try { pc.addTrack(sendTrack, sendStream); } catch (_) {} }
+    pc.ontrack = function (e) {
+      const stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+      setupRemoteAudio(peerSid, stream);
+    };
+    pc.onicecandidate = function (e) {
+      if (e.candidate) Q.sendVoiceSignal(peerSid, 'ice', { candidate: e.candidate });
+    };
+    pc.onconnectionstatechange = function () {
+      if (Q.voice.pcs[peerSid] !== pc) return;
+      const states = Object.keys(Q.voice.pcs).map(function (k) { return Q.voice.pcs[k].connectionState; });
+      if (states.length) voiceStatus('Voice: ' + (states.indexOf('connected') >= 0 ? 'connected' : pc.connectionState));
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        Q.stopVoice(peerSid);
+      } else if (pc.connectionState === 'disconnected') {
+        if (Q.voice.discTimers[peerSid]) clearTimeout(Q.voice.discTimers[peerSid]);
+        Q.voice.discTimers[peerSid] = setTimeout(function () {
+          if (Q.voice.pcs[peerSid] === pc && pc.connectionState === 'disconnected') Q.stopVoice(peerSid);
+        }, 8000);
+      } else if (Q.voice.discTimers[peerSid]) {
+        clearTimeout(Q.voice.discTimers[peerSid]);
+        delete Q.voice.discTimers[peerSid];
+      }
+    };
+    return pc;
+  }
+
+  function resetPeer(peerSid, clearOffer) {
+    const old = Q.voice.pcs[peerSid];
+    if (old) { try { old.close(); } catch (_) {} }
+    delete Q.voice.pcs[peerSid];
+    if (Q.voice.discTimers[peerSid]) { clearTimeout(Q.voice.discTimers[peerSid]); delete Q.voice.discTimers[peerSid]; }
+    const node = Q.voice.remoteNodes[peerSid];
+    if (node) stopAudioNode(node);
+    delete Q.voice.remoteNodes[peerSid];
+    if (clearOffer !== false) delete Q.voice.pendingOffer[peerSid];
+    return makePeerConnection(peerSid);
+  }
+
+  async function sendOffer(peerSid, forceReset) {
+    const sid = mySid();
+    if (!sid || !Q.voiceActive()) return;
+    let pc = Q.voice.pcs[peerSid];
+    if (!pc || forceReset) pc = resetPeer(peerSid);
+    const offerId = sid + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
+    Q.voice.pendingOffer[peerSid] = offerId;
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      if (Q.voice.pcs[peerSid] !== pc) return;
+      Q.sendVoiceSignal(peerSid, 'offer', { sdp: pc.localDescription, offerId: offerId });
+    } catch (_) {
+      if (Q.voice.pcs[peerSid] === pc) Q.stopVoice(peerSid);
+    }
+  }
+
   Q.startVoice = async function (peerSids) {
     if (typeof RTCPeerConnection === 'undefined') return false;
     const mySid = Q.session && Q.session.user && Q.session.user.steamid64;
@@ -578,47 +641,20 @@
     const ok = await Q.ensureMic();
     if (!ok) return false;
     if (!Q.voice.outStream) buildOutboundMic();
-    const sendTrack = Q.voice.outTrack || (Q.micStream && Q.micStream.getAudioTracks()[0]);
-    const sendStream = Q.voice.outStream || Q.micStream;
+    Q.voice.sendTrack = Q.voice.outTrack || (Q.micStream && Q.micStream.getAudioTracks()[0]);
+    Q.voice.sendStream = Q.voice.outStream || Q.micStream;
     // Register this voice session so signals from a previous join/reload are not replayed.
     await Q.ensureVoiceSession();
     for (const peerSid of peers) {
-      if (Q.voice.pcs[peerSid]) continue;
-      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-      Q.voice.pcs[peerSid] = pc;
-      Q.voice.pending[peerSid] = [];
-      if (sendTrack) pc.addTrack(sendTrack, sendStream);
-      pc.ontrack = function (e) {
-        const stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
-        setupRemoteAudio(peerSid, stream);
-      };
-      pc.onicecandidate = function (e) {
-        if (e.candidate) Q.sendVoiceSignal(peerSid, 'ice', { candidate: e.candidate });
-      };
-      pc.onconnectionstatechange = function () {
-        const states = Object.keys(Q.voice.pcs).map(function (k) { return Q.voice.pcs[k].connectionState; });
-        if (states.length) voiceStatus('Voice: ' + (states.indexOf('connected') >= 0 ? 'connected' : pc.connectionState));
-        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-          Q.stopVoice(peerSid);
-        } else if (pc.connectionState === 'disconnected') {
-          if (Q.voice.discTimers[peerSid]) clearTimeout(Q.voice.discTimers[peerSid]);
-          Q.voice.discTimers[peerSid] = setTimeout(function () {
-            if (Q.voice.pcs[peerSid] === pc && pc.connectionState === 'disconnected') Q.stopVoice(peerSid);
-          }, 8000);
-        } else if (Q.voice.discTimers[peerSid]) {
-          clearTimeout(Q.voice.discTimers[peerSid]);
-          delete Q.voice.discTimers[peerSid];
-        }
-      };
-      try {
-        if (mySid < peerSid) {
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          Q.sendVoiceSignal(peerSid, 'offer', { sdp: pc.localDescription });
-        }
-      } catch (_) {
-        Q.stopVoice(peerSid);
-      }
+      if (!Q.voice.pcs[peerSid]) makePeerConnection(peerSid);
+    }
+    // Tell peers we (re)joined. The lower SteamID side answers a hello with a fresh
+    // offer, so a peer joining/reloading later can always renegotiate audio.
+    for (const peerSid of peers) {
+      await Q.sendVoiceSignal(peerSid, 'hello', { at: Date.now() });
+    }
+    for (const peerSid of peers) {
+      if (mySid < peerSid) await sendOffer(peerSid, true);
     }
     if (Q.voiceActive() && !Q.voice.poll) Q.voice.poll = setInterval(Q.pollVoice, 1000);
     if (Q.voiceActive()) startSpeakingLoop();
@@ -638,23 +674,50 @@
   };
 
   Q.handleVoiceSignal = async function (s) {
-    const pc = Q.voice.pcs[s.from];
-    if (!pc) return;
+    const from = s.from;
+    const sid = mySid();
+    if (!from || !sid || from === sid) return;
     let p;
     try { p = JSON.parse(s.payload); } catch (_) { return; }
+    const session = s.fromSession || '';
+    const prevSession = Q.voice.peerSessions[from] || '';
+    const changed = !!(session && prevSession && prevSession !== session);
     try {
+      if (s.kind === 'hello') {
+        if (!Q.voiceActive()) return;
+        if (session) Q.voice.peerSessions[from] = session;
+        if (sid < from) {
+          // We are the offerer: always answer a (re)join with a brand-new offer.
+          await sendOffer(from, true);
+        } else if (!Q.voice.pcs[from] || changed) {
+          resetPeer(from, false);
+        }
+        return;
+      }
       if (s.kind === 'offer') {
+        let pc = Q.voice.pcs[from];
+        if (!pc || changed || pc.remoteDescription || pc.signalingState !== 'stable') {
+          pc = resetPeer(from, false);
+        }
+        if (session) Q.voice.peerSessions[from] = session;
         await pc.setRemoteDescription(p.sdp);
-        for (const c of (Q.voice.pending[s.from] || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
+        for (const c of (Q.voice.pending[from] || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
         const ans = await pc.createAnswer();
         await pc.setLocalDescription(ans);
-        Q.sendVoiceSignal(s.from, 'answer', { sdp: pc.localDescription });
-      } else if (s.kind === 'answer') {
+        if (Q.voice.pcs[from] === pc) {
+          Q.sendVoiceSignal(from, 'answer', { sdp: pc.localDescription, offerId: p.offerId || '' });
+        }
+        return;
+      }
+      const pc = Q.voice.pcs[from];
+      if (!pc) return;
+      if (s.kind === 'answer') {
+        if (p.offerId && Q.voice.pendingOffer[from] !== p.offerId) return;
         await pc.setRemoteDescription(p.sdp);
-        for (const c of (Q.voice.pending[s.from] || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
+        for (const c of (Q.voice.pending[from] || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (_) {} }
       } else if (s.kind === 'ice') {
         if (pc.remoteDescription) { try { await pc.addIceCandidate(p.candidate); } catch (_) {} }
-        else (Q.voice.pending[s.from] = Q.voice.pending[s.from] || []).push(p.candidate);
+        else (Q.voice.pending[from] = Q.voice.pending[from] || []).push(p.candidate);
       }
     } catch (_) {}
   };
@@ -670,6 +733,8 @@
       if (node) stopAudioNode(node);
       delete Q.voice.remoteNodes[peerSid];
       delete Q.voice.speaking[peerSid];
+      delete Q.voice.pendingOffer[peerSid];
+      delete Q.voice.peerSessions[peerSid];
       const au = Q.voice.audios[peerSid];
       if (au) {
         au.srcObject = null;
@@ -683,6 +748,10 @@
       Q.voice.since = 0;
       Q.voice.session = '';
       Q.voice.pending = {};
+      Q.voice.peerSessions = {};
+      Q.voice.pendingOffer = {};
+      Q.voice.sendTrack = null;
+      Q.voice.sendStream = null;
       if (Q.voice.indicatorRaf) {
         cancelAnimationFrame(Q.voice.indicatorRaf);
         Q.voice.indicatorRaf = 0;

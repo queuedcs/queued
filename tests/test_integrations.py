@@ -145,6 +145,6 @@ account_js = text("static/js/account.js")
 assert "/api/auth/discord/login" in account_js and "discordConfigured" in account_js
 assert "/api/checkout/plus" in text("static/js/upgrade.js") and "plusCheckout" in text("static/js/upgrade.js")
 assert "CSST_API_KEY" in text("app.py") and "mail_configured" in text("mailer.py")
-# Existing integration coverage in test_founders / test_stripe is part of the 19-suite run.
+# Existing integration coverage in test_founders / test_stripe is part of the full suite run.
 print("frontend integration hooks: ok")
 print("INTEGRATIONS TEST: ALL PASS")

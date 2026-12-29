@@ -41,6 +41,31 @@ def parse_client_reference(raw: str) -> tuple[str, str]:
     return "", ""
 
 
+def object_id(value) -> str:
+    """Return a Stripe ID from either an expanded object or an ID string."""
+    if isinstance(value, dict):
+        return str(value.get("id") or "").strip()
+    return str(value or "").strip()
+
+
+def invoice_subscription_id(data: dict, sub_details: dict, parent_sub: dict) -> str:
+    """Subscription ID on an Invoice across Stripe API versions.
+
+    Before 2025-03-31.basil it was invoice.subscription; from basil onward it is
+    invoice.parent.subscription_details.subscription. Older webhook versions can
+    also place it under subscription_details.
+    """
+    for value in (
+        data.get("subscription"),
+        sub_details.get("subscription") if isinstance(sub_details, dict) else "",
+        parent_sub.get("subscription") if isinstance(parent_sub, dict) else "",
+    ):
+        found = object_id(value)
+        if found:
+            return found
+    return ""
+
+
 def secrets_list() -> list[str]:
     raw = CFG.get("STRIPE_WEBHOOK_SECRET", "")
     return [s.strip() for s in raw.split(",") if s.strip().startswith("whsec_")]
@@ -298,8 +323,12 @@ def handle_event(event: dict) -> tuple[str, int]:
         custom = link_steamid
     if not str(custom).isdigit() or len(str(custom)) != 17:
         custom = ""
-    customer_id = str(data.get("customer", ""))
-    subscription_id = str(data.get("subscription") or sub_details.get("subscription") or "")
+    customer_id = object_id(data.get("customer"))
+    subscription_id = invoice_subscription_id(data, sub_details, parent_sub) if etype.startswith("invoice.") else (
+        object_id(data.get("subscription"))
+        or object_id(sub_details.get("subscription") if isinstance(sub_details, dict) else "")
+        or object_id(data.get("subscription_details"))
+    )
 
     with connect() as conn:
         try:
@@ -345,13 +374,25 @@ def handle_event(event: dict) -> tuple[str, int]:
         if etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "payment_intent.succeeded"):
             product = str(metadata.get("product", "")).strip()
             known_sub = False
-            if not product and etype == "invoice.paid" and subscription_id:
-                # Renewal invoice for a subscription already created by our checkout/checkout link.
-                if conn.execute(
-                    "SELECT 1 FROM subscriptions WHERE stripe_subscription_id=?", (subscription_id,)
-                ).fetchone():
+            if etype == "invoice.paid" and subscription_id:
+                existing_sub = conn.execute(
+                    "SELECT status, current_period_end FROM subscriptions WHERE stripe_subscription_id=?",
+                    (subscription_id,),
+                ).fetchone()
+                if existing_sub and str(existing_sub["status"] or "") in ("canceled", "incomplete_expired"):
+                    # A late/out-of-order invoice event must never reactivate a canceled subscription.
+                    conn.execute(
+                        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                        ("stripe", "inactive-subscription-ignored", subscription_id + " " + event_id, now()),
+                    )
+                    conn.commit()
+                    return "subscription inactive", 200
+                if not product and existing_sub:
+                    # Renewal invoice for a subscription already created by our checkout/checkout link.
                     product = "duo"
                     known_sub = True
+            if product and str(metadata.get("product", "")) != product:
+                conn.execute("UPDATE stripe_events SET product=? WHERE event_id=?", (product, event_id))
             currency = str(data.get("currency", "")).lower()
             if product and currency != "usd":
                 conn.execute(
@@ -410,9 +451,27 @@ def handle_event(event: dict) -> tuple[str, int]:
                     )
                     conn.commit()
                     return "zero amount ignored", 200
-            # 0 means "no period supplied by Stripe". Never invent an expiry date.
+            # 0 means "no period supplied by Stripe". Never invent an expiry date,
+            # and never erase a known paid period with a later period-less event.
             if product == "duo":
                 sub_key = subscription_id or (("cus:" + customer_id) if customer_id else ("checkout:" + str(data.get("id", ""))))
+                prior_period = conn.execute(
+                    "SELECT current_period_end FROM subscriptions WHERE stripe_subscription_id=?", (sub_key,)
+                ).fetchone()
+                if period_end <= 0 and prior_period and prior_period["current_period_end"]:
+                    period_end = int(prior_period["current_period_end"] or 0)
+                if subscription_id and etype == "invoice.paid":
+                    invoice_id = str(data.get("id") or "")
+                    if invoice_id:
+                        conn.execute(
+                            """INSERT INTO subscription_invoices (invoice_id, subscription_id, steamid64, created_at)
+                               VALUES (?,?,?,?)
+                               ON CONFLICT(invoice_id) DO UPDATE SET
+                                 subscription_id=excluded.subscription_id,
+                                 steamid64=excluded.steamid64,
+                                 created_at=excluded.created_at""",
+                            (invoice_id, subscription_id, steamid, now()),
+                        )
                 accrue_tenure(conn, steamid, True, sub_key)
                 conn.execute(
                     """INSERT INTO subscriptions
@@ -477,29 +536,68 @@ def handle_event(event: dict) -> tuple[str, int]:
             full = bool(data.get("refunded")) or (
                 isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
             )
-            if full:
-                active = conn.execute(
-                    "SELECT stripe_subscription_id, steamid64 FROM subscriptions WHERE status='active' "
-                    "AND (steamid64=? OR (? != '' AND stripe_customer_id=?))",
-                    (steamid, customer_id, customer_id),
-                ).fetchall()
-                for r in active:
-                    accrue_tenure(conn, r["steamid64"], False, r["stripe_subscription_id"])
-                    sync_membership(conn, r["steamid64"])
-                conn.execute(
-                    "UPDATE users SET membership='free', membership_expires_at=0 WHERE steamid64=?",
-                    (steamid,),
-                )
-                # Policy: a full refund ends membership; purchased cosmetics stay
-                # and are logged for the owner to review manually.
+            charge_id = str(data.get("id") or "")
+            charge_product = str(metadata.get("product", "")).strip()
+            invoice_ref = object_id(data.get("invoice"))
+            explicit_sub = subscription_id or object_id(
+                data.get("subscription_details") if isinstance(data.get("subscription_details"), dict) else ""
+            ) or object_id(parent_sub.get("subscription"))
+            cosmetic_refund = charge_product.startswith("cosmetic:") or bool(metadata.get("cosmetic_id"))
+            if not full:
                 conn.execute(
                     "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "refund-kept-cosmetics", steamid, now()),
+                    ("stripe", "partial-refund", steamid + " " + charge_id, now()),
                 )
+            elif cosmetic_refund:
+                # Policy (unchanged): purchased cosmetics stay after a refund and are
+                # logged for owner review. Never touch subscription state for these.
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("stripe", "refund-kept-cosmetics", steamid + " " + charge_id + " " + charge_product, now()),
+                )
+            elif invoice_ref or explicit_sub or charge_product == "duo":
+                target_sub = ""
+                if invoice_ref:
+                    inv = conn.execute(
+                        "SELECT subscription_id FROM subscription_invoices WHERE invoice_id=?", (invoice_ref,)
+                    ).fetchone()
+                    if inv:
+                        target_sub = inv["subscription_id"]
+                if not target_sub and explicit_sub:
+                    target_sub = explicit_sub
+                if not target_sub:
+                    # Only fall back when exactly one active subscription belongs to
+                    # this payer; with multiple subscriptions we cannot safely guess.
+                    active_rows = conn.execute(
+                        "SELECT stripe_subscription_id FROM subscriptions WHERE status='active' "
+                        "AND (steamid64=? OR (? != '' AND stripe_customer_id=?))",
+                        (steamid, customer_id, customer_id),
+                    ).fetchall()
+                    if len(active_rows) == 1:
+                        target_sub = active_rows[0]["stripe_subscription_id"]
+                sub_row = conn.execute(
+                    "SELECT stripe_subscription_id, steamid64, status FROM subscriptions WHERE stripe_subscription_id=?",
+                    (target_sub,),
+                ).fetchone() if target_sub else None
+                if sub_row and sub_row["status"] == "active":
+                    accrue_tenure(conn, sub_row["steamid64"], False, target_sub)
+                    sync_membership(conn, sub_row["steamid64"])
+                    conn.execute(
+                        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                        ("stripe", "subscription-refund", sub_row["steamid64"] + " " + target_sub + " " + charge_id, now()),
+                    )
+                else:
+                    # Ambiguous or already-inactive: never blanket-revoke other subscriptions.
+                    conn.execute(
+                        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                        ("stripe", "refund-review", steamid + " " + charge_id + " sub=" + (target_sub or "?"), now()),
+                    )
             else:
+                # No reliable subscription link (for example a Payment Link charge
+                # without metadata). Leave subscriptions untouched for owner review.
                 conn.execute(
                     "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "partial-refund", steamid, now()),
+                    ("stripe", "refund-review", steamid + " " + charge_id + " unlinked", now()),
                 )
         conn.commit()
     return "ok", 200

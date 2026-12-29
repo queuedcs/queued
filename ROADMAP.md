@@ -2,8 +2,8 @@
 
 ## Now built
 - Web app first: `queued.service` on the Linux box, Steam-only sign-in, solo queue + 1-friend Plus lobbies, friends/messages/forum, profiles/badges, NA/EU/ALL ladder, season rewards catalog.
-- Play page: "Queue up" — your avatar, region, solo/duo, pointed-end slots, click friend slot → online friends popup, friends-online panel, live server state. Map veto (captains ban to the last two; the next captain picks the final map and starts T side) lives in the match room.
-- Map photo library: 10 owner photos (Mirage, Inferno ×2, Nuke, Anubis, Ancient, Train, Dust II, Vertigo, Cache) optimized to web JPEGs, cycling on the home hero and selectable as profile banners.
+- Play page: "Queue up" - your avatar, region, solo queue (duo matchmaking paused), one-friend Plus slot, friends-online panel, live server state.
+- Map photo library (Mirage, Inferno x2, Nuke, Anubis, Ancient, Train, Dust II, Cache, Cobblestone, plus legacy Vertigo shot) optimized to web JPEGs, cycling on the home hero and selectable as profile banners.
 - Profile: inline .rip headline stats (public page, no key needed), 1–5 star community reputation with tags, badge shelf, accent presets, Plus tenure tier.
 - Plus: $3.99/mo, cumulative paid-month tiers preserved across lapses, creator always upgraded, header shows "Upgraded" instead of an Upgrade button for Plus accounts.
 
@@ -12,7 +12,7 @@ No desktop client, installable app, PWA install flow, app window, or launcher do
 - If a client is ever revisited, it must be optional and lightweight, with the website always working standalone. Target: opens in seconds, <150 MB installed, near-zero idle CPU/RAM, fully removable.
 
 ## Match flow (FACEIT-like, original)
-1. Queue up (solo, or duo with 1 accepted friend on Plus).
+1. Queue up (solo; duo with 1 accepted friend on Plus is paused).
 2. Match found → server assigns captains/map veto from the live pool → final map pick (picker starts T side) → play on the configured server → submit/confirm stats → ELO + badges update.
 3. Anti-grief basics first: SteamID64 identity, access-code vouch-chain tracing (creator/staff or readied players vouch; codes live on eligible profiles), friend-only invites, report/block, cooldowns after abandoned matches (owner-configured, logged).
 
