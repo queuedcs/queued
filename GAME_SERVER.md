@@ -18,7 +18,8 @@ two matches to the same instance.
 1. Install SteamCMD and download the CS2 dedicated server (app 730) to `~/cs2`.
 2. Create a Game Server Login Token (GSLT) for App ID 730 at
    https://steamcommunity.com/dev/managegameservers and save it with
-   `python3 owner/set_gslt.py` (hidden prompt, never in chat or Git).
+   `ssh -t agentbox "python3 ~/queued/owner/set_gslt.py"` (hidden TTY prompt;
+   never paste the token in chat or Git).
 3. Put `queued.cfg` (from `deploy/cs2/queued.cfg.example`) and
    `gamemode_competitive_server.cfg` in `~/cs2/game/csgo/cfg/`. The mode
    `_server.cfg` re-runs `queued.cfg` after Valve's mode defaults, holds warmup

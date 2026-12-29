@@ -2,8 +2,10 @@
 """Save the Steam Game Server Login Token (GSLT) and restart the CS2 service.
 
 Run on the Linux game-server host. The token is read from a hidden prompt (or
-stdin when piped) and is never printed or written to shell history.
+stdin when piped) and is never printed or written to shell history. From another
+machine allocate a TTY so the prompt is hidden:
 
+  ssh -t agentbox "python3 ~/queued/owner/set_gslt.py"
   python3 owner/set_gslt.py
   python3 owner/set_gslt.py --cfg /path/to/queued.cfg --no-restart
 """

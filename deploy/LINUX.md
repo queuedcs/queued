@@ -154,8 +154,11 @@ The official server is installed by SteamCMD and runs as a systemd user service.
    ```
    python3 owner/set_gslt.py
    ```
-   The hidden prompt writes `sv_setsteamaccount "..."` into `queued.cfg` (chmod
-   600) and enables/restarts `cs2-server.service`. Check it with
+   From your PC over SSH use `ssh -t agentbox "python3 ~/queued/owner/set_gslt.py"`
+   so the token prompt is a real hidden terminal prompt (without `-t`, SSH does
+   not allocate a TTY and the token could echo). The helper writes
+   `sv_setsteamaccount "..."` into `queued.cfg` (chmod 600) and enables/restarts
+   `cs2-server.service`. Check it with
    `systemctl --user status cs2-server.service --no-pager`.
 5. Allow inbound UDP 27015 (game) and 27020 (GOTV) in the firewall/router.
    Do not forward TCP 27015 on the router: Source RCON sends the password as
