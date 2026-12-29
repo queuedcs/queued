@@ -368,7 +368,8 @@ tbody tr:hover { background: var(--accent-soft); }
 .hero-slide { position:absolute;inset:0;opacity:0;transition:opacity 1s ease; }
 .hero-slide.active { opacity:1; }
 .hero-slide img { width:100%;height:100%;object-fit:cover;display:block; }
-.hero-slide-cap { position:absolute;left:14px;bottom:12px;padding:5px 10px;background:rgba(10,18,30,.72);color:#e6edf7;border:1px solid rgba(230,237,247,.25);border-radius:5px;font-family:var(--font-display);font-size:12px;letter-spacing:.14em;text-transform:uppercase; }
+.hero-slide-cap { position:absolute;left:14px;bottom:12px;right:14px;width:fit-content;max-width:calc(100% - 28px);padding:5px 10px;background:rgba(10,18,30,.78);color:#e6edf7;border:1px solid rgba(230,237,247,.25);border-radius:5px;font-family:var(--font-display);font-size:11px;letter-spacing:.1em;text-transform:uppercase;line-height:1.45; }
+.backdrop-credit { left:12px; bottom:10px; font-size:10px; letter-spacing:.06em; }
 
 .bg-grid { background:
   linear-gradient(var(--grid) 1px, transparent 1px) 0 0/32px 32px,
@@ -624,6 +625,7 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .veto-turn { margin: 12px 0; font-size: 13px; color: var(--text-2); }
 .veto-map.banned { opacity: .28; filter: grayscale(1); text-decoration: line-through; }
+.veto-map.picked { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 0 18px rgba(127, 182, 240, .35); }
 .match-two { display: grid; grid-template-columns: 1.5fr .9fr; gap: 20px; align-items: start; }
 @media (max-width: 960px) { .match-two { grid-template-columns: 1fr; } }
 .veto-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }

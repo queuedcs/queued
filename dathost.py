@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.request
 
+import locations
 from config import CFG
 from db import connect, now
 
@@ -30,11 +31,6 @@ MAP_IDS = {
     "Ancient": "de_ancient", "Anubis": "de_anubis", "Dust II": "de_dust2",
     "Train": "de_train", "Overpass": "de_overpass",
     "Vertigo": "de_vertigo", "Cache": "de_cache", "Cobblestone": "de_cbble",
-}
-REGION_LOCATIONS = {
-    "NA": ("DATHOST_LOCATION_NA", "dallas"),
-    "EU": ("DATHOST_LOCATION_EU", "dusseldorf"),
-    "ASIA": ("DATHOST_LOCATION_ASIA", "singapore"),
 }
 WEBHOOK_EVENTS = ["server_ready_for_players", "match_started", "match_ended", "match_canceled"]
 LIVE_STATES = ("queued", "duplicating", "creating", "booting", "ready", "ended", "canceled")
@@ -48,6 +44,9 @@ _last_orphan_sweep = 0.0
 _last_delete_attempt: dict[str, float] = {}
 _last_poll_error: dict[str, float] = {}
 _ended_seen: dict[str, float] = {}
+_locations_cache: tuple[float, set[str]] = (0.0, set())
+_locations_fail_until = 0.0
+LOCATIONS_CACHE_SECONDS = 600.0
 END_GRACE_SECONDS = 25.0  # keep the duplicate briefly after match_ended for the end screen/GOTV flush
 
 
@@ -82,8 +81,7 @@ def api_base() -> str:
 
 
 def location_for(region: str) -> str:
-    key, default = REGION_LOCATIONS.get(str(region or "").upper(), ("DATHOST_LOCATION_NA", "dallas"))
-    return (CFG.get(key) or default).strip()
+    return locations.default_location(region)
 
 
 def _cfg_int(key: str, default: int, lo: int, hi: int) -> int:
@@ -167,6 +165,38 @@ def account_info(creds=None) -> dict:
 def list_servers() -> list[dict]:
     data = _request("GET", "/game-servers")
     return data if isinstance(data, list) else []
+
+
+def list_locations() -> list[dict]:
+    data = _request("GET", "/locations?game=cs2", timeout=4.0)
+    return [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
+
+
+def available_location_ids(force: bool = False) -> set[str] | None:
+    """DatHost location IDs currently available for CS2; None when unavailable."""
+    global _locations_cache, _locations_fail_until
+    now_ts = time.time()
+    if not force and _locations_cache[0] and now_ts - _locations_cache[0] < LOCATIONS_CACHE_SECONDS:
+        return set(_locations_cache[1])
+    if not force and now_ts < _locations_fail_until:
+        return None
+    if not configured():
+        return None
+    try:
+        rows = list_locations()
+    except Exception:
+        _locations_fail_until = now_ts + 60.0
+        return None
+    ids = {
+        str(r.get("location") or "")
+        for r in rows
+        if r.get("location") and not r.get("out_of_stock")
+    }
+    if not ids:
+        _locations_fail_until = now_ts + 60.0
+        return None
+    _locations_cache = (now_ts, ids)
+    return set(ids)
 
 
 def get_server(server_id: str) -> dict:
@@ -341,19 +371,35 @@ def _configure_duplicate(server_id: str, mid: str) -> None:
     update_server(server_id, fields)
 
 
+def _team_slot_map(row: dict) -> dict[str, str]:
+    """Map internal teams to DatHost match slots.
+
+    DatHost's CS2 Match API starts team1 as CT and team2 as T. The team that
+    picked the final map (matches.t_start_team) must start on T, so it goes to
+    team2; the other team goes to team1 (CT). Legacy rows without a picker keep
+    the original T1->team1, T2->team2 mapping.
+    """
+    picker = str(row.get("t_start_team") or "").strip().upper()
+    if picker == "T1":
+        return {"T1": "team2", "T2": "team1"}
+    return {"T1": "team1", "T2": "team2"}
+
+
 def _match_payload(conn, mid: str) -> dict:
     row = _match_row(conn, mid)
     map_id = MAP_IDS.get(str(row.get("map") or ""), "")
     if not map_id:
         raise DatHostError(0, "unsupported map for DatHost: " + str(row.get("map") or ""))
+    team_slots = _team_slot_map(row)
+    slot_to_team = {slot: team for team, slot in team_slots.items()}
     rows = conn.execute(
         """SELECT mp.steamid64, mp.team, u.display_name FROM match_players mp
            LEFT JOIN users u ON u.steamid64=mp.steamid64 WHERE mp.match_id=?""", (mid,)
     ).fetchall()
     players = []
     for r in rows:
-        team = str(r["team"] or "")
-        dh_team = "team1" if team == "T1" else "team2" if team == "T2" else ""
+        team = str(r["team"] or "").upper()
+        dh_team = team_slots.get(team, "")
         if not dh_team:
             raise DatHostError(0, "unexpected team label: " + team)
         players.append({
@@ -371,8 +417,8 @@ def _match_payload(conn, mid: str) -> dict:
         raise DatHostError(0, "SERVER_API_KEY is not configured")
     return {
         "game_server_id": row.get("provider_server_id") or "",
-        "team1": {"name": "Team T1"},
-        "team2": {"name": "Team T2"},
+        "team1": {"name": "Team " + slot_to_team.get("team1", "T2")},
+        "team2": {"name": "Team " + slot_to_team.get("team2", "T1")},
         "players": players,
         "settings": {
             "map": map_id,
@@ -474,6 +520,9 @@ def _fail(conn, row: dict, step: str, error: str) -> None:
 
 
 def _payload_from_match(conn, mid: str, match: dict) -> dict:
+    row = _match_row(conn, mid)
+    team_slots = _team_slot_map(row)
+    slot_to_team = {slot: team for team, slot in team_slots.items()}
     roster = {
         r["steamid64"]: dict(r) for r in conn.execute(
             """SELECT mp.steamid64, mp.team, u.display_name FROM match_players mp
@@ -488,14 +537,16 @@ def _payload_from_match(conn, mid: str, match: dict) -> dict:
             return _int(st.get("score"), 0)
         return 0
 
-    teams = {"T1": score(match.get("team1")), "T2": score(match.get("team2"))}
-    if teams["T1"] == 0 and teams["T2"] == 0:
+    slot_scores = {"team1": score(match.get("team1")), "team2": score(match.get("team2"))}
+    teams = {our: slot_scores.get(slot, 0) for our, slot in team_slots.items()}
+    if all(v == 0 for v in teams.values()):
         # Fallback: the last round_end event carries the score if team stats are absent.
         for ev in reversed(_events(match)):
             if isinstance(ev, dict) and ev.get("event") == "round_end" and isinstance(ev.get("payload"), dict):
                 pl = ev["payload"]
                 if "team1_score" in pl or "team2_score" in pl:
-                    teams = {"T1": _int(pl.get("team1_score"), 0), "T2": _int(pl.get("team2_score"), 0)}
+                    slot_scores = {"team1": _int(pl.get("team1_score"), 0), "team2": _int(pl.get("team2_score"), 0)}
+                    teams = {our: slot_scores.get(slot, 0) for our, slot in team_slots.items()}
                     break
     dh_players = {}
     for p in match.get("players") or []:
@@ -507,7 +558,7 @@ def _payload_from_match(conn, mid: str, match: dict) -> dict:
     for sid, rp in roster.items():
         p = dh_players.get(sid) or {}
         dh_team = str(p.get("team") or "")
-        mapped = "T1" if dh_team == "team1" else "T2" if dh_team == "team2" else ""
+        mapped = slot_to_team.get(dh_team, "")
         our_team = str(rp.get("team") or mapped or "")
         st = p.get("stats") if isinstance(p.get("stats"), dict) else {}
         kills = max(0, _int(st.get("kills"), 0))
@@ -623,16 +674,31 @@ def _provision(conn, row: dict) -> None:
     conn.commit()
     if cur.rowcount == 0:
         return
-    location = location_for(str(row.get("region") or "NA"))
-    try:
-        dup = duplicate_server(template_id, location)
-    except Exception as exc:
-        _fail(conn, _match_row(conn, mid), "duplicate", str(exc))
+    fallback_location = location_for(str(row.get("region") or "NA"))
+    preferred = str(row.get("location") or "").strip() or fallback_location
+    attempts = [preferred] + ([fallback_location] if fallback_location != preferred else [])
+    dup = {}
+    location = preferred
+    last_error = ""
+    for loc in attempts:
+        try:
+            res = duplicate_server(template_id, loc)
+        except Exception as exc:
+            last_error = str(exc)
+            continue
+        if str(res.get("id") or ""):
+            dup = res
+            location = loc
+            break
+        last_error = "DatHost did not return a server id"
+    if not dup.get("id"):
+        _fail(conn, _match_row(conn, mid), "duplicate", last_error or "DatHost did not return a server id")
         return
     server_id = str(dup.get("id") or "")
-    if not server_id:
-        _fail(conn, _match_row(conn, mid), "duplicate", "DatHost did not return a server id")
-        return
+    if location != preferred:
+        _log(conn, mid, "dathost_location_fallback", {
+            "preferred": preferred, "fallback": location, "error": last_error[:200],
+        })
     _log(conn, mid, "dathost_duplicate", {
         "server_id": server_id, "location": location, "cost_per_hour": dup.get("cost_per_hour"),
     })

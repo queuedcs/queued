@@ -5,11 +5,13 @@ import secrets
 import time
 
 import cs2_rcon
+import locations
 from db import connect, now
 
 ACCEPT_WINDOW = 30
-VETO_WINDOW = 600          # 10 minutes to finish all map bans
+VETO_WINDOW = 600          # 10 minutes to finish map veto (6 bans + final map pick)
 ACTIVE_WINDOW = 3 * 3600   # manual-server match hard cap (DatHost has its own worker timeout)
+PING_TTL = 12 * 3600       # stored browser ping samples older than this are ignored
 
 
 def balance_teams(players: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -26,13 +28,60 @@ def pick_server(conn, region: str) -> dict:
     row = conn.execute(
         """SELECT s.* FROM servers s WHERE s.region=? AND s.status='online'
              AND (SELECT COUNT(*) FROM matches m WHERE m.server_id=s.id
-                  AND m.state IN ('accepting','scheduled','veto','knife','active')) < s.max_matches
+                  AND m.state IN ('accepting','scheduled','veto','active')) < s.max_matches
            ORDER BY (SELECT COUNT(*) FROM matches m WHERE m.server_id=s.id
-                     AND m.state IN ('accepting','scheduled','veto','knife','active')) ASC,
+                     AND m.state IN ('accepting','scheduled','veto','active')) ASC,
                     s.created_at ASC LIMIT 1""",
         (region,),
     ).fetchone()
     return dict(row) if row else {}
+
+
+def pick_location(conn, region: str, steamids: list[str]) -> str:
+    """Pick the DatHost location with the lowest average browser-measured ping for the 10 players.
+
+    Uses only recent real ping samples from user_pings; falls back to the
+    region's configured DatHost location when samples are missing/stale or a
+    location lacks responses from at least half the match. DatHost provisioning
+    still falls back to the region default if the chosen location is unavailable.
+    """
+    region = str(region or "NA").upper()
+    default = locations.default_location(region)
+    sids = [str(s) for s in (steamids or []) if str(s)]
+    if not sids:
+        return default
+    valid = {x["id"] for x in locations.for_region(region)}
+    cutoff = now() - PING_TTL
+    rows = conn.execute(
+        "SELECT steamid64, location, ping_ms FROM user_pings WHERE region=? AND updated_at>=?",
+        (region, cutoff),
+    ).fetchall()
+    by_loc: dict[str, dict[str, int]] = {}
+    for r in rows:
+        loc = str(r["location"] or "")
+        sid = str(r["steamid64"] or "")
+        try:
+            ms = int(r["ping_ms"])
+        except (TypeError, ValueError):
+            continue
+        if loc not in valid or sid not in sids or not (1 <= ms <= 2000):
+            continue
+        cur = by_loc.setdefault(loc, {})
+        if sid not in cur or ms < cur[sid]:
+            cur[sid] = ms
+    threshold = max(1, (len(set(sids)) + 1) // 2)
+    best = default
+    best_avg = None
+    for loc in sorted(valid):
+        pings = [by_loc.get(loc, {})[sid] for sid in set(sids) if sid in by_loc.get(loc, {})]
+        if len(pings) < threshold:
+            continue
+        avg = sum(pings) / len(pings)
+        if (best_avg is None or avg < best_avg - 1e-9
+                or (abs(avg - best_avg) <= 1e-9 and loc == default and best != default)):
+            best = loc
+            best_avg = avg
+    return best
 
 
 def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
@@ -48,9 +97,10 @@ def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
     t1, t2 = balance_teams(players)
     mid = secrets.token_hex(8)
     t = now()
+    location = pick_location(conn, region, [p["steamid64"] for p in players])
     conn.execute(
-        "INSERT INTO matches (id,region,mode,map,state,accept_deadline,created_at,server_id) VALUES (?,?,'solo','','accepting',?,?,?)",
-        (mid, region, t + ACCEPT_WINDOW, t, server_id),
+        "INSERT INTO matches (id,region,mode,map,state,accept_deadline,created_at,server_id,location) VALUES (?,?,'solo','','accepting',?,?,?,?)",
+        (mid, region, t + ACCEPT_WINDOW, t, server_id, location),
     )
     for team, group in (("T1", t1), ("T2", t2)):
         for p in group:
@@ -172,7 +222,7 @@ def expire_active(conn) -> int:
     """Cancel manual-hosted matches that never reported a result in time."""
     rows = conn.execute(
         """SELECT m.id FROM matches m LEFT JOIN servers s ON s.id=m.server_id
-           WHERE m.state IN ('active','knife') AND m.active_deadline > 0 AND m.active_deadline < ?
+           WHERE m.state='active' AND m.active_deadline > 0 AND m.active_deadline < ?
              AND m.provider_server_id='' AND m.provider_match_id=''
              AND (s.provider IS NULL OR s.provider='manual')""",
         (now(),),
@@ -182,7 +232,7 @@ def expire_active(conn) -> int:
         mid = r["id"]
         conn.execute(
             "UPDATE matches SET state='cancelled', ended_at=?, cancel_reason='Match timed out' "
-            "WHERE id=? AND state IN ('active','knife')",
+            "WHERE id=? AND state='active'",
             (st, mid),
         )
         release_lobbies(conn, mid)
@@ -212,7 +262,7 @@ def form_matches(conn) -> list[str]:
         """SELECT DISTINCT region FROM lobbies WHERE state='finding' AND guest IS NULL AND mode='solo'
            AND NOT EXISTS (SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id
                            WHERE mp.steamid64=lobbies.host
-                             AND m.state IN ('accepting','scheduled','veto','knife','active'))"""
+                             AND m.state IN ('accepting','scheduled','veto','active'))"""
     )]
     for region in regions:
         while True:
@@ -225,7 +275,7 @@ def form_matches(conn) -> list[str]:
                    WHERE state='finding' AND guest IS NULL AND mode='solo' AND region=?
                      AND NOT EXISTS (SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id
                                      WHERE mp.steamid64=lobbies.host
-                                       AND m.state IN ('accepting','scheduled','veto','knife','active'))
+                                       AND m.state IN ('accepting','scheduled','veto','active'))
                    ORDER BY COALESCE(search_started_at, created_at) ASC, created_at ASC LIMIT 10""",
                 (region,),
             ).fetchall()

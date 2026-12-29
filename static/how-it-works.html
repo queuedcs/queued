@@ -64,12 +64,12 @@
       <div class="card">
         <div class="num">04 / MAP VETO</div>
         <h2>Captains decide the map</h2>
-        <p>Once all ten players accept, the match enters the map veto. The highest-ELO player on each team is the captain and takes turns banning from the eight-map pool until one map remains. There is no random map and no hidden vote.</p>
+        <p>Once all ten players accept, the match enters the map veto. The highest-ELO player on each team is the captain. Captains alternate bans from the ten-map pool (Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone) until two maps remain, then the next captain picks the final map from those last two. The team that picks the final map starts on the T side. There is no random map and no hidden vote.</p>
       </div>
       <div class="card">
         <div class="num">05 / SERVER &amp; CONNECT</div>
         <h2>Real match servers and a direct connect link</h2>
-        <p>Queued assigns an official server for the match region. The match room shows the server address and a Steam connect link for verified participants. On hosted matches a fresh server is prepared for your game; on the self-hosted Linux server the Queued plugin tracks the roster and reports the result.</p>
+        <p>Queued tests each player's ping from the browser to available DatHost locations in their queue region, then chooses the location with the lowest average ping for the ten players in the match (falling back to the region default if measurements are missing). The match room shows the server address and a Steam connect link for verified participants. On hosted matches a fresh server is prepared at that location; on the self-hosted Linux server the Queued plugin tracks the roster and reports the result.</p>
       </div>
       <div class="card">
         <div class="num">06 / STATS &amp; ELO</div>
@@ -83,9 +83,9 @@
       <ol style="line-height:1.9;padding-left:22px;margin:0">
         <li><strong>Sign in with Steam</strong> and set your region.</li>
         <li><strong>Redeem an access code</strong> from a verified player's profile to unlock queueing.</li>
-        <li><strong>Queue up</strong> in your solo lobby while servers are open. Ten queued players in one region form a match.</li>
+        <li><strong>Queue up</strong> in your solo lobby while servers are open. Queued measures your browser ping to available server locations in your region so the match can use the best average location. Ten queued players in one region form a match.</li>
         <li><strong>Accept</strong> within 30 seconds. Declining or timing out cancels the match and returns players to the queue.</li>
-        <li><strong>Veto maps</strong> with your team captain until one map is left. The map veto has a 10-minute limit.</li>
+        <li><strong>Veto maps</strong> with your team captain: captains alternate bans until two maps remain, then the next captain picks the final map from those last two. That team starts on the T side. The map veto has a 10-minute limit.</li>
         <li><strong>Connect</strong> using the match room address, join your team and play the 5v5 match on the CS2 server.</li>
         <li><strong>Get the result</strong> from the server, then see confirmed stats and ELO on your profile and the CS2 leaderboard.</li>
       </ol>
@@ -100,7 +100,7 @@
         </div>
         <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Does Queued work in NA, EU and Asia?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Players choose NA, EU or Asia as their queue region. Matchmaking only forms a match when a real server is available for that region.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Players choose NA, EU or Asia as their queue region. Queued measures browser ping to available DatHost locations in that region and uses the location with the lowest average ping for each match, with the region default as a fallback.</p></div>
         </div>
         <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Is there a CS2 rank or level system?</h3>

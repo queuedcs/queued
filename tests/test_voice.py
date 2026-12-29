@@ -137,8 +137,8 @@ with db.connect() as conn:
     print("accepting peers A:", app.voice_peers(conn, A))
     assert app.voice_peers(conn, A) == {D}
 
-    # Once accepted (veto/knife/active) only same-team teammates; enemy and lobby friend excluded.
-    for state in ("veto", "knife", "active"):
+    # Once accepted (veto/active) only same-team teammates; enemy and lobby friend excluded.
+    for state in ("veto", "active"):
         conn.execute("UPDATE matches SET state=? WHERE id='M1'", (state,))
         conn.commit()
         peers_a = app.voice_peers(conn, A)

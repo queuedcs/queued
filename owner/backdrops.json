@@ -7,5 +7,7 @@
   {"city": "Train", "site": "Yard", "image": "/assets/backdrops/train-yard.jpg", "credit": ""},
   {"city": "Dust II", "site": "Street", "image": "/assets/backdrops/dust2-street.jpg", "credit": ""},
   {"city": "Vertigo", "site": "Hoist", "image": "/assets/backdrops/vertigo-yard.webp", "credit": ""},
-  {"city": "Inferno", "site": "Cellar", "image": "/assets/backdrops/inferno-cellar.jpg", "credit": ""}
+  {"city": "Inferno", "site": "Cellar", "image": "/assets/backdrops/inferno-cellar.jpg", "credit": ""},
+  {"city": "Cache", "site": "B site", "image": "/assets/backdrops/cache-b.jpg", "credit": ""},
+  {"city": "Cobblestone", "site": "Castle courtyard", "image": "/assets/backdrops/cobblestone-yard.jpg", "credit": ""}
 ]

@@ -222,9 +222,15 @@
       (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Vouched by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
       (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
       (rep.count ? '<span class="pill" title="Community rating"><span class="stars">' + stars(rep.average) + '</span> ' + Q.esc(rep.average) + ' · ' + rep.count + '</span>' : '');
+    const bgEntry = bgUrl
+      ? ((Q.session && Q.session.config && Q.session.config.backdrops) || []).filter(function (b) { return b.image === bgUrl; })[0]
+      : null;
+    const bgCredit = bgEntry && bgEntry.credit
+      ? '<div class="hero-slide-cap backdrop-credit">' + Q.esc(bgEntry.city || '') + ' · ' + Q.esc(bgEntry.credit) + '</div>'
+      : '';
     root.innerHTML =
       (bgUrl
-        ? '<div class="profile-banner"><img class="backdrop-img" src="' + Q.esc(bgUrl) + '" alt=""></div>'
+        ? '<div class="profile-banner"><img class="backdrop-img" src="' + Q.esc(bgUrl) + '" alt="">' + bgCredit + '</div>'
         : '<div class="profile-banner ' + bg + '"></div>') +
       '<div class="profile-head' + (p.isCreator ? ' creator' : '') + '">' +
         '<div class="avatar-box ' + frame + '">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : Q.esc(initials)) + '</div>' +

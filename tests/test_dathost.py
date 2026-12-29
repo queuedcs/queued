@@ -447,8 +447,8 @@ try:
             assert st == 200, (msg, st)
         mrow = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
         assert mrow["state"] == "veto"
-        # Six bans pre-seeded, seventh (final) ban through the real handler.
-        for i, banned in enumerate(MAP_POOL[:6]):
+        # Eight bans pre-seeded (10-map pool -> last two); ninth action is T1's final map pick.
+        for i, banned in enumerate(MAP_POOL[:-2]):
             team = "T1" if i % 2 == 0 else "T2"
             sid = next(s for s in SIDS if conn.execute(
                 "SELECT team FROM match_players WHERE match_id=? AND steamid64=?", (mid, s)
@@ -464,11 +464,12 @@ try:
         final_banner = conn.execute(
             "SELECT steamid64, team FROM match_players WHERE match_id=? AND team='T1' LIMIT 1", (mid,)
         ).fetchone()
-        h.match_veto_action(conn, final_banner["steamid64"], mid, {"map": MAP_POOL[6]})
+        h.match_veto_action(conn, final_banner["steamid64"], mid, {"map": MAP_POOL[-2]})
         assert cap["status"] == 200 and cap["obj"].get("ok"), cap
         mrow = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
         assert mrow["state"] == "active" and mrow["provision_state"] == "queued"
-        assert mrow["server_addr"] == "" and mrow["map"] == MAP_POOL[7], dict(mrow)
+        assert mrow["server_addr"] == "" and mrow["map"] == MAP_POOL[-2], dict(mrow)
+        assert mrow["t_start_team"] == "T1", dict(mrow)
     print("veto finish queued DatHost provisioning:", mid, mrow["map"])
 
     # 5. Worker tick: duplicate -> configure -> create match.
@@ -476,6 +477,9 @@ try:
     assert worked >= 1
     with db.connect() as conn:
         mrow = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
+        team_by_sid = {r["steamid64"]: r["team"] for r in conn.execute(
+            "SELECT steamid64, team FROM match_players WHERE match_id=?", (mid,)
+        )}
     assert mrow["provision_state"] == "booting" and mrow["provider_server_id"].startswith("dup")
     assert mrow["provider_match_id"].startswith("match") and mrow["server_addr"] == ""
     dup_payload = fake.duplicate_payloads[-1]
@@ -489,7 +493,12 @@ try:
     assert cm_payload["game_server_id"] == srv["id"]
     assert len(cm_payload["players"]) == 10
     assert {p["team"] for p in cm_payload["players"]} == {"team1", "team2"}
-    assert cm_payload["settings"]["map"] == dathost.MAP_IDS[MAP_POOL[7]]
+    # DatHost team1 starts CT, team2 starts T. T1 picked the final map -> T1 must be team2 (T).
+    for p in cm_payload["players"]:
+        expected_slot = "team2" if team_by_sid[p["steam_id_64"]] == "T1" else "team1"
+        assert p["team"] == expected_slot, (p, team_by_sid)
+    assert cm_payload["team1"]["name"] == "Team T2" and cm_payload["team2"]["name"] == "Team T1"
+    assert cm_payload["settings"]["map"] == dathost.MAP_IDS[MAP_POOL[-2]]
     wh = cm_payload["webhooks"]
     assert wh["event_url"] == "https://queued.test/api/server/event"
     assert wh["authorization_header"] == "Bearer " + SERVER_KEY
@@ -547,7 +556,8 @@ try:
             stats[sid] = {"kills": 20, "deaths": 10, "assists": 4, "kills_with_headshot": 10, "damage_dealt": 2200}
         else:
             stats[sid] = {"kills": 10, "deaths": 20, "assists": 2, "kills_with_headshot": 4, "damage_dealt": 1100}
-    fake.finish(pm, 13, 9, stats, rounds=22)
+    # Our T1 (the map picker) is DatHost team2 (T); T2 is team1 (CT). Give T1 the 13-9 win.
+    fake.finish(pm, 9, 13, stats, rounds=22)
     dathost.tick()
     with db.connect() as conn:
         mrow = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
@@ -609,7 +619,7 @@ try:
         mid2 = made2[0]
         for sid in SIDS:
             matchmaker.accept_match(conn, mid2, sid)
-        for i, banned in enumerate(MAP_POOL[:6]):
+        for i, banned in enumerate(MAP_POOL[:-2]):
             team = "T1" if i % 2 == 0 else "T2"
             sid = next(s for s in SIDS if conn.execute(
                 "SELECT team FROM match_players WHERE match_id=? AND steamid64=?", (mid2, s)
@@ -625,7 +635,7 @@ try:
         final_banner2 = conn.execute(
             "SELECT steamid64, team FROM match_players WHERE match_id=? AND team='T1' LIMIT 1", (mid2,)
         ).fetchone()
-        h2.match_veto_action(conn, final_banner2["steamid64"], mid2, {"map": MAP_POOL[6]})
+        h2.match_veto_action(conn, final_banner2["steamid64"], mid2, {"map": MAP_POOL[-2]})
         assert cap2["status"] == 200, cap2
     dathost.tick()
     with db.connect() as conn:

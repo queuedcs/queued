@@ -55,7 +55,9 @@
     if (slides && shots.length) {
       let cur = 0;
       slides.innerHTML = shots.map(function (b, i) {
-        return '<div class="hero-slide' + (i === 0 ? ' active' : '') + '"><img src="' + Q.esc(b.image) + '" alt=""></div>';
+        const cap = Q.esc(b.city || '') + (b.site ? ' · ' + Q.esc(b.site) : '') + (b.credit ? ' · ' + Q.esc(b.credit) : '');
+        return '<div class="hero-slide' + (i === 0 ? ' active' : '') + '"><img src="' + Q.esc(b.image) + '" alt="">' +
+          '<div class="hero-slide-cap">' + cap + '</div></div>';
       }).join('');
       function showShot(i) {
         cur = i;

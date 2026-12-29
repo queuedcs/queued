@@ -48,37 +48,51 @@
     if (!teams.length) return '';
     const left = v.yourTeam && teams.indexOf(v.yourTeam) >= 0 ? v.yourTeam : teams[0];
     const right = teams.filter(function (t) { return t !== left; })[0] || '';
-    const last = v.actions && v.actions.length ? v.actions[v.actions.length - 1] : null;
-    const featured = v.complete ? (v.selectedMap || m.map) : (last ? last.map : (v.remaining || [])[0] || '');
+    const actions = v.actions || [];
+    const last = actions.length ? actions[actions.length - 1] : null;
+    const lastBan = actions.filter(function (a) { return (a.action || 'ban') === 'ban'; }).slice(-1)[0] || null;
+    const picking = v.phase === 'pick';
+    const featured = v.complete ? (v.selectedMap || m.map)
+      : picking ? ((v.remaining || [])[0] || '') : (lastBan ? lastBan.map : ((v.remaining || [])[0] || ''));
     const flash = featured && featured !== lastFeatured;
     lastFeatured = featured;
     const turnList = (v.turnTeam ? players.filter(function (p) { return (p.team || 'A') === v.turnTeam; }) : [])
       .sort(function (x, y) { return (y.elo || 0) - (x.elo || 0); });
     const turnCap = turnList[0];
     const turnText = v.complete ? 'Veto complete'
-      : v.turnTeam ? 'Captain ' + Q.nameOf(turnCap || {}) + ' bans next' : 'Waiting for teams';
+      : v.turnTeam ? ('Captain ' + Q.nameOf(turnCap || {}) + (picking ? ' picks the final map' : ' bans next'))
+      : 'Waiting for teams';
     return '<div class="match-scene">' +
       teamColumn(left, players, v, 'left') +
       '<div class="veto-center">' +
         '<div class="map-feature' + (v.complete ? ' complete' : '') + (flash ? ' flash' : '') + '"' + mapStyle(featured) + '>' +
           '<div class="map-feature-body"><div class="map-feature-name">' + Q.esc(featured || 'Map veto') + '</div>' +
-          '<div class="map-feature-sub">' + (v.complete ? 'MATCH READY'
-            : last ? Q.esc(last.display_name || 'Player') + ' banned it' : 'Waiting for the first ban') + '</div></div>' +
+          '<div class="map-feature-sub">' + (v.complete
+            ? (v.startSideTeam ? 'Team ' + Q.esc(v.startSideTeam) + ' starts T side' : 'MATCH READY')
+            : picking ? 'Pick one of the last two maps — winner starts T side'
+            : lastBan ? Q.esc(lastBan.display_name || 'Player') + ' banned it' : 'Waiting for the first ban') + '</div></div>' +
           (v.complete ? '<div class="match-ready-stamp">MATCH READY</div>' : '') +
         '</div>' +
         '<div class="veto-turn">' + (v.available
           ? Q.esc(turnText) + (v.yourTurn && !v.complete ? ' · your turn' : '')
           : Q.esc(v.reason || 'Veto unavailable')) + '</div>' +
+        (picking ? '<div class="tiny muted" style="margin:-4px 0 10px">The team that picks the final map starts on T side.</div>' : '') +
         (v.available
           ? '<div class="veto-grid">' + v.pool.map(function (map) {
-              const banned = (v.remaining || []).indexOf(map) < 0;
-              return '<button type="button" class="veto-map' + (banned ? ' banned' : '') + '" data-map="' + Q.esc(map) + '"' + mapStyle(map) +
+              const inPool = (v.remaining || []).indexOf(map) >= 0;
+              const picked = v.complete && v.selectedMap === map;
+              const banned = !inPool || (v.complete && !picked);
+              return '<button type="button" class="veto-map' + (banned ? ' banned' : '') + (picked ? ' picked' : '') + '" data-map="' + Q.esc(map) + '"' + mapStyle(map) +
                 (banned || !v.yourTurn || v.complete ? ' disabled' : '') + '>' + Q.esc(map) + '</button>';
             }).join('') + '</div>'
           : '') +
         (last ? '<div class="veto-log"><div class="veto-log-row">' +
           '<span class="pill pill-muted">' + Q.esc(last.team) + '</span>' +
-          Q.esc(last.display_name || 'Player') + ' banned <strong>' + Q.esc(last.map) + '</strong></div></div>' : '') +
+          Q.esc(last.display_name || 'Player') + (last.action === 'pick'
+            ? ' picked <strong>' + Q.esc(last.map) + '</strong> as the final map'
+            : ' banned <strong>' + Q.esc(last.map) + '</strong>') +
+          (v.complete && v.startSideTeam ? ' · Team ' + Q.esc(v.startSideTeam) + ' starts T side' : '') +
+          '</div></div>' : '') +
       '</div>' +
       teamColumn(right, players, v, 'right') +
       '</div>';
@@ -145,7 +159,7 @@
   }
 
   function voicePanel(m, players, you) {
-    if (!you || ['veto', 'knife', 'active'].indexOf(m.state) < 0) return '';
+    if (!you || ['veto', 'active'].indexOf(m.state) < 0) return '';
     const me = players.find(function (p) { return p.steamid64 === you; });
     const team = me && me.team;
     const mates = team ? players.filter(function (p) { return p.team === team && p.steamid64 !== you; }) : [];
@@ -176,7 +190,7 @@
     const state = m && m.state;
     let delay = 0;
     if (state === 'accepting') delay = 2000;           // advance to veto as soon as all 10 accept
-    else if (state === 'veto' || state === 'knife') delay = 4000;
+    else if (state === 'veto') delay = 4000;
     else if (state === 'active') delay = m.server_addr ? 5000 : 3000; // provisioning, then result/cancel updates
     if (!delay) return;
     if (document.visibilityState === 'visible') {
@@ -227,6 +241,8 @@
         voicePanel(m, players, d.you) +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Server</h3>' +
           (m.connect_url && m.state !== 'finished' && m.state !== 'cancelled' ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
+          (m.location || m.locationLabel ? '<div class="kv"><span>Server location</span><span>' + Q.esc(m.locationLabel || m.location) + '</span></div>' : '') +
+          (m.t_start_team ? '<div class="kv"><span>Starting side</span><span>Team ' + Q.esc(m.t_start_team) + ' starts T side</span></div>' : '') +
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
           '<div class="kv"><span>Region</span><span>' + Q.esc(m.region) + ' · ' + Q.esc(regionName(m.region)) + '</span></div>' +
           '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr)
@@ -249,7 +265,7 @@
             }).join('') + '</tbody></table></div>'
           : '<div class="empty"><strong>No players assigned</strong></div>') +
         '</div>' +
-        (mine && !mine.confirmed && (m.state === 'active' || m.state === 'knife')
+        (mine && !mine.confirmed && m.state === 'active'
           ? '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Report your match stats</h3></div>' +
             '<p class="tiny muted">Stats are saved with your match. ELO and the final result update when the game server confirms the match.</p>' +
             '<form id="report-form"><div class="form-row">' +
@@ -287,7 +303,7 @@
         b.addEventListener('click', async function () {
           try {
             await Q.post('/api/matches/' + encodeURIComponent(id) + '/veto', { map: b.dataset.map });
-            Q.toast('Banned ' + b.dataset.map);
+            Q.toast((v.phase === 'pick' ? 'Picked ' : 'Banned ') + b.dataset.map);
             await load();
           } catch (e) { Q.toast(e.message, true); }
         });

@@ -91,7 +91,9 @@ CREATE TABLE IF NOT EXISTS matches (
     provision_updated_at INTEGER NOT NULL DEFAULT 0,
     cancel_reason TEXT NOT NULL DEFAULT '',
     veto_deadline INTEGER NOT NULL DEFAULT 0,
-    active_deadline INTEGER NOT NULL DEFAULT 0
+    active_deadline INTEGER NOT NULL DEFAULT 0,
+    location TEXT NOT NULL DEFAULT '',
+    t_start_team TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS servers (
@@ -161,6 +163,15 @@ CREATE TABLE IF NOT EXISTS match_veto (
     action TEXT NOT NULL DEFAULT 'ban',
     map TEXT NOT NULL,
     created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_pings (
+    steamid64 TEXT NOT NULL,
+    region TEXT NOT NULL,
+    location TEXT NOT NULL,
+    ping_ms INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (steamid64, region, location)
 );
 
 CREATE TABLE IF NOT EXISTS match_results (
@@ -523,9 +534,22 @@ def migrate(conn) -> None:
         "cancel_reason": "TEXT NOT NULL DEFAULT ''",
         "veto_deadline": "INTEGER NOT NULL DEFAULT 0",
         "active_deadline": "INTEGER NOT NULL DEFAULT 0",
+        "location": "TEXT NOT NULL DEFAULT ''",
+        "t_start_team": "TEXT NOT NULL DEFAULT ''",
     }.items():
         if col not in match_cols:
             conn.execute(f"ALTER TABLE matches ADD COLUMN {col} {decl}")
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS user_pings (
+            steamid64 TEXT NOT NULL,
+            region TEXT NOT NULL,
+            location TEXT NOT NULL,
+            ping_ms INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (steamid64, region, location)
+        )"""
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_user_pings_region ON user_pings(region, location)")
     mp_cols = {r["name"] for r in conn.execute("PRAGMA table_info(match_players)")}
     if "accepted" not in mp_cols:
         conn.execute("ALTER TABLE match_players ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0")

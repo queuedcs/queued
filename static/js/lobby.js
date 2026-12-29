@@ -20,6 +20,7 @@
 
   const state = {
     user: null, config: {}, lobby: null, invites: [], friends: [], region: 'NA',
+    locations: null, pinging: false,
     audioCtx: null, alertTimer: null, alertStopTimer: null, alertAudio: null, acceptFor: null, acceptTimer: null,
   };
   let ensuringLobby = null;
@@ -375,6 +376,64 @@
     }
   }
 
+  async function loadLocations() {
+    if (state.locations) return state.locations;
+    try {
+      state.locations = await Q.get('/api/locations');
+    } catch (_) {
+      state.locations = null;
+    }
+    return state.locations;
+  }
+
+  function setPingStatus(text, title) {
+    const el = $('ping-status');
+    if (!el) return;
+    el.textContent = text;
+    el.title = title || '';
+  }
+
+  async function runPingTest(manual) {
+    if (!state.user || state.pinging) return;
+    if (!Q.pingDathostLocations) { setPingStatus('Unavailable'); return; }
+    const region = (state.lobby && state.lobby.region) || state.region || 'NA';
+    const data = await loadLocations();
+    const locs = data && data.regions && Array.isArray(data.regions[region]) ? data.regions[region] : [];
+    if (!locs.length) {
+      setPingStatus('No locations available');
+      return;
+    }
+    state.pinging = true;
+    const btn = $('ping-test');
+    if (btn) btn.disabled = true;
+    setPingStatus('Testing ' + locs.length + ' locations…');
+    try {
+      const results = await Q.pingDathostLocations(locs, { samples: 5, timeoutMs: 6000 });
+      if (!results.length) {
+        setPingStatus('Ping test failed');
+        if (manual) Q.toast('Ping test failed — WebSocket access to DatHost locations was blocked', true);
+        return;
+      }
+      try {
+        await Q.post('/api/pings', { region: region, pings: results });
+      } catch (e) {
+        if (manual) Q.toast(e.message, true);
+      }
+      const best = results[0];
+      setPingStatus(
+        'Best: ' + best.city + ' · ' + best.pingMs + ' ms',
+        results.map(function (r) { return r.city + ' ' + r.pingMs + ' ms'; }).join(' · ')
+      );
+      const locEl = $('match-location');
+      if (locEl) locEl.textContent = 'Auto · ' + best.city + ' best for you';
+    } catch (_) {
+      setPingStatus('Ping test failed');
+    } finally {
+      state.pinging = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderWebAppCard() {
     const note = $('webapp-note');
     const btn = $('open-webapp-btn');
@@ -567,8 +626,14 @@
           } catch (e) { notice(e.message, true); return; }
         }
         if (state.lobby) await loadLobby(true);
+        setPingStatus('Not tested');
+        const locEl = $('match-location');
+        if (locEl) locEl.textContent = 'Auto (lowest avg ping)';
+        if (state.user && !state.locked) runPingTest(false);
       });
     });
+    const pingBtn = $('ping-test');
+    if (pingBtn) pingBtn.addEventListener('click', function () { runPingTest(true); });
     $('referral-save').addEventListener('click', async function () {
       const code = $('referral-code').value.trim();
       const msg = $('referral-msg');
@@ -583,6 +648,7 @@
         Q.toast('Queueing unlocked — queue up once to activate your own access code');
         await ensureLobby();
         renderLobby();
+        runPingTest(false);
       } catch (e) {
         msg.textContent = e.message;
         Q.toast(e.message, true);
@@ -708,6 +774,7 @@
     await loadLobby(true);
     // One button flow: the lobby exists up front, and the main button is Queue up -> QUEUED.
     if (!locked && !state.lobby) await ensureLobby();
+    if (!locked) runPingTest(false);
     setInterval(function () { if (document.visibilityState === 'visible') loadLobby(true); }, 4000);
   }
   init();

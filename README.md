@@ -9,7 +9,7 @@ simulated queues. Zero means zero and says so.
 
 ## Features
 - Steam OpenID sign-in for anyone; queueing needs an access code from the creator, staff, or a player who has already queued up (code is on eligible profiles; queueing up once activates your own code); queueing itself is gated by the owner's matchmaking trigger and a live server in your region
-- Solo queue and one-friend duo lobby, NA/EU regions, 5v5 match room with map veto
+- Solo queue and one-friend duo lobby, NA/EU/Asia regions, 5v5 match room with captain map veto (ban to last two, next captain picks final map and starts T side) and per-match lowest-average-ping DatHost location selection
 - Solo ELO plus separate duo-pair ELO, records and leaderboards
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
 - Friends, direct messages, forum, support tickets with screenshots

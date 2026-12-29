@@ -111,11 +111,17 @@ match, cancel or failure. The template stays stopped (no cost).
    `PUBLIC_BASE` is missing.
 5. Open matchmaking: `python3 owner/set_server.py --open`.
 
-When a map veto finishes, the app queues the match, the worker duplicates the template
-at the region location (`DATHOST_LOCATION_NA` default `dallas`, `DATHOST_LOCATION_EU`
-`dusseldorf`, `DATHOST_LOCATION_ASIA` `singapore`), configures it, creates the DatHost
-match with the 10 players and an event webhook, waits for `server_ready_for_players`,
-then fills the `connect IP:PORT` shown to players. On `match_ended` it stores the
+Players' browsers test ping to available DatHost locations in their queue region; when a
+match forms, the app chooses the location with the lowest average ping across the 10
+players (using only recent real measurements, with the region default as fallback).
+The map veto uses a 10-map pool: alternating bans leave the last two maps, the next
+captain picks the final map, and that team starts on the T side.
+When the final pick finishes, the app queues the match, the worker duplicates the
+template at the chosen location (falling back to `DATHOST_LOCATION_NA`/`EU`/`ASIA`
+defaults `dallas`/`dusseldorf`/`singapore`), configures it, creates the DatHost match
+with the 10 players (picker mapped to DatHost T side, the other team CT) and an event
+webhook, waits for `server_ready_for_players`, then fills the `connect IP:PORT` shown
+to players. On `match_ended` it stores the
 server stats, applies ELO and deletes the duplicate. Cancellations, setup failures
 and orphans are deleted too; `autostop` (15 min) is a safety net. The worker also polls
 DatHost every few seconds, so a lost webhook cannot strand a running server.

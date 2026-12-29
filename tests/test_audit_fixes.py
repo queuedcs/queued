@@ -132,7 +132,7 @@ with db.connect() as conn:
     conn.execute("INSERT INTO matches (id,region,mode,map,state,server_id,created_at) VALUES ('m-reg','NA','solo','','veto','',?)", (now,))
     conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES ('m-reg',?,'T1','',1000,1000,0)", (A,))
     conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES ('m-reg',?,'T2','',1000,1000,0)", (B,))
-    for i, banned in enumerate(app.MAP_POOL[:6]):
+    for i, banned in enumerate(app.MAP_POOL[:-2]):
         conn.execute("INSERT INTO match_veto (match_id,steamid64,team,action,map,created_at) VALUES ('m-reg',?,?,?,?,?)",
                      (A if i % 2 == 0 else B, "T1" if i % 2 == 0 else "T2", "ban", banned, now + i))
     conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
@@ -141,11 +141,12 @@ with db.connect() as conn:
                  "VALUES ('srv-na','NA','NA','manual','','1.1.1.1:27015','','steam://connect/1.1.1.1:27015','online',1,?,?)", (now, now))
     conn.commit()
     h, cap = new_handler()
-    h.match_veto_action(conn, A, "m-reg", {"map": app.MAP_POOL[6]})
+    h.match_veto_action(conn, A, "m-reg", {"map": app.MAP_POOL[-2]})
     assert cap["status"] == 200, cap
-    row = conn.execute("SELECT region, server_id, state FROM matches WHERE id='m-reg'").fetchone()
+    row = conn.execute("SELECT region, server_id, state, map, t_start_team FROM matches WHERE id='m-reg'").fetchone()
     print("M1 region after veto:", dict(row))
     assert row["region"] == "NA" and row["server_id"] == "srv-na" and row["state"] == "active"
+    assert row["map"] == app.MAP_POOL[-2] and row["t_start_team"] == "T1"
     # M6 active deadline was set on manual activation.
     assert conn.execute("SELECT active_deadline FROM matches WHERE id='m-reg'").fetchone()["active_deadline"] > now
     conn.execute("UPDATE matches SET state='finished' WHERE id='m-reg'")
@@ -329,7 +330,8 @@ with db.connect() as conn:
     mjs = text("static/js/match.js")
     assert "if (state === 'accepting') delay = 2000;" in mjs
     assert "else if (state === 'active') delay = m.server_addr ? 5000 : 3000;" in mjs
-    assert "state === 'veto' || state === 'knife'" in mjs
+    assert "else if (state === 'veto') delay = 4000;" in mjs
+    assert "knife" not in mjs.lower()
     print("H2 match room polling: ok")
 
     # H3: finishing a match releases its lobby; /api/lobby never returns stale found lobbies.

@@ -145,7 +145,7 @@ def season_info() -> dict:
 PLAY_REGIONS = ["NA", "EU", "ASIA"]
 REGIONS = ["NA", "EU", "ASIA", "ALL"]
 MODES = ["solo", "duo"]
-MAP_POOL = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train", "Overpass"]
+MAP_POOL = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train", "Overpass", "Cache", "Cobblestone"]
 
 # Season rank reward catalog (configuration, not player-owned inventory).
 # Owner can override by editing owner/rewards.json; rewards are only shown as
@@ -234,6 +234,8 @@ DEFAULT_BACKDROPS = [
     {"city": "Dust II", "site": "A", "image": "", "credit": ""},
     {"city": "Train", "site": "B", "image": "", "credit": ""},
     {"city": "Overpass", "site": "A", "image": "", "credit": ""},
+    {"city": "Cache", "site": "B", "image": "", "credit": ""},
+    {"city": "Cobblestone", "site": "A", "image": "", "credit": ""},
 ]
 
 

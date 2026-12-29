@@ -232,7 +232,7 @@ try:
                 "VALUES ('srv1','Official NA','NA','manual','',?,?,'online',1,?,?)",
                 (fake.addr, "steam://connect/" + fake.addr, now, now),
             )
-            # Match in veto: the last ban makes it active and assigns srv1.
+            # Match in veto: 8 bans leave the last two maps; T1 captain picks the final map, starts T, and activates srv1.
             VMID = "cs2vetopush"
             conn.execute(
                 "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES (?,?,?,?,?,'veto',?)",
@@ -246,7 +246,7 @@ try:
                 "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?, 'T2','',1000,1000,0)",
                 (VMID, B),
             )
-            for i, banned in enumerate(MAP_POOL[:6]):
+            for i, banned in enumerate(MAP_POOL[:-2]):
                 conn.execute(
                     "INSERT INTO match_veto (match_id,steamid64,team,action,map,created_at) VALUES (?,?,?,?,?,?)",
                     (VMID, A if i % 2 == 0 else B, "T1" if i % 2 == 0 else "T2", "ban", banned, now + i),
@@ -256,7 +256,7 @@ try:
         hv = object.__new__(app.Handler)
         hv.send_json = lambda obj, status=200, headers=None: captured.update(obj=obj, status=status)
         with db.connect() as conn:
-            hv.match_veto_action(conn, A, VMID, {"map": MAP_POOL[6]})
+            hv.match_veto_action(conn, A, VMID, {"map": MAP_POOL[-2]})
         # The push runs in a background thread; wait for the RCON command and event row.
         deadline = time.time() + 5
         pushed = None
@@ -273,13 +273,18 @@ try:
         assert pushed and pushed["processed"] == 1, dict(pushed) if pushed else None
         print("rcon payload:", json.loads(pushed["payload"]))
         with db.connect() as conn:
-            row = conn.execute("SELECT state, map, server_id, server_addr FROM matches WHERE id=?", (VMID,)).fetchone()
+            row = conn.execute("SELECT state, map, server_id, server_addr, t_start_team FROM matches WHERE id=?", (VMID,)).fetchone()
             print("veto finish:", dict(row))
-            assert row["state"] == "active" and row["map"] == MAP_POOL[7]
+            assert row["state"] == "active" and row["map"] == MAP_POOL[-2]
+            assert row["t_start_team"] == "T1"
             assert row["server_id"] == "srv1" and row["server_addr"] == fake.addr
+            pick_row = conn.execute(
+                "SELECT action, team, map FROM match_veto WHERE match_id=? ORDER BY id DESC LIMIT 1", (VMID,)
+            ).fetchone()
+            assert pick_row["action"] == "pick" and pick_row["team"] == "T1" and pick_row["map"] == MAP_POOL[-2]
 
             # 6a. A veto cannot finish into an unhostable active match: with no
-            # online server in the region the last ban is refused and rolled back.
+            # online server in the region the final map pick is refused and rolled back.
             NMID = "cs2noserver"
             conn.execute(
                 "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at) VALUES (?,?,?,?,?,'veto',?)",
@@ -290,19 +295,19 @@ try:
                     "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES (?,?,?,'',1000,1000,0)",
                     (NMID, sid_, team_),
                 )
-            for i, banned in enumerate(MAP_POOL[:6]):
+            for i, banned in enumerate(MAP_POOL[:-2]):
                 conn.execute(
                     "INSERT INTO match_veto (match_id,steamid64,team,action,map,created_at) VALUES (?,?,?,?,?,?)",
                     (NMID, A if i % 2 == 0 else B, "T1" if i % 2 == 0 else "T2", "ban", banned, now + i),
                 )
             conn.commit()
             captured.clear()
-            hv.match_veto_action(conn, A, NMID, {"map": MAP_POOL[6]})
+            hv.match_veto_action(conn, A, NMID, {"map": MAP_POOL[-2]})
             print("veto without server:", captured["status"], captured["obj"].get("error"))
             assert captured["status"] == 409 and captured["obj"].get("serverReady") is False
             nrow = conn.execute("SELECT state, server_id, server_addr FROM matches WHERE id=?", (NMID,)).fetchone()
-            nbans = conn.execute("SELECT COUNT(*) FROM match_veto WHERE match_id=?", (NMID,)).fetchone()[0]
-            assert nrow["state"] == "veto" and nrow["server_id"] == "" and nbans == 6, (dict(nrow), nbans)
+            nacts = conn.execute("SELECT COUNT(*) FROM match_veto WHERE match_id=?", (NMID,)).fetchone()[0]
+            assert nrow["state"] == "veto" and nrow["server_id"] == "" and nacts == 8, (dict(nrow), nacts)
 
             # 6. A pending active match is pushed by the retry loop, once.
             RMID = "cs2retry"

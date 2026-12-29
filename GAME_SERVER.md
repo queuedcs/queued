@@ -26,7 +26,13 @@ two matches to the same instance.
    stopped protected `Queued Template`, registers `dathost-na` / `dathost-eu` /
    `dathost-asia`, prints credits and locations).
 4. `python3 ~/queued/owner/set_server.py --open`.
-5. Every veto finish: the worker duplicates the template in the region, starts the
+5. Players' browsers ping available DatHost locations in their region over WebSocket
+   (`wss://<location>.dathost.net/console-server/`, 5 pings, median). When 10 players
+   form a match, Queued stores the location with the lowest average real ping on the
+   match (region default as fallback). Map veto rules: 10-map pool, alternating bans
+   leave the last two, next captain picks the final map, and that team starts on T side.
+6. Every final pick: the worker duplicates the template into the chosen location
+   (falling back to the region default if DatHost can't place it), starts the
    DatHost match, fills the connect address when ready, applies real stats/ELO on
    `match_ended`, and deletes the duplicate. Cancels/failures/orphans are deleted too;
    `autostop` is the backup. KAST/rating show `—` for DatHost matches (not reported).

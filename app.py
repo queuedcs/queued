@@ -27,6 +27,7 @@ from pathlib import Path
 from badges import BADGES, compute_badges, paid_months_of, subscription_tier
 from config import CFG, MAP_POOL, MODES, PLAY_REGIONS, REGIONS, backdrops, cosmetic_links, cosmetic_prices, rank_for, rank_rewards, season_info
 import db as dbmod
+import locations
 from db import DATA, connect, init_db, now, rowdict
 from steam_auth import (
     cookie_header,
@@ -351,6 +352,16 @@ def owns_cosmetic(conn, sid: str, cosmetic_id: str) -> bool:
 
 def get_settings(conn) -> dict:
     return {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")}
+
+
+def locations_payload() -> dict:
+    """Public DatHost location catalog grouped by queue region (available locations only)."""
+    import dathost
+    available = dathost.available_location_ids()
+    return {
+        "regions": {r: locations.for_region(r, available) for r in PLAY_REGIONS},
+        "defaults": {r: locations.default_location(r) for r in PLAY_REGIONS},
+    }
 
 
 def public_config(conn, private: bool = False) -> dict:
@@ -739,10 +750,10 @@ def voice_signals_for(conn, sid: str, since: int) -> dict:
 def voice_peers(conn, steamid64: str) -> set[str]:
     """Allowed voice peers: same-team players in a live match, otherwise lobby friend only."""
     peers: set[str] = set()
-    # In a match (after accepting; veto/knife/active) only same-team teammates.
+    # In a match (after accepting; veto/active) only same-team teammates.
     in_match = conn.execute(
         """SELECT 1 FROM match_players me JOIN matches m ON m.id=me.match_id
-           WHERE me.steamid64=? AND m.state IN ('veto','knife','active') LIMIT 1""",
+           WHERE me.steamid64=? AND m.state IN ('veto','active') LIMIT 1""",
         (steamid64,),
     ).fetchone()
     if in_match:
@@ -750,7 +761,7 @@ def voice_peers(conn, steamid64: str) -> set[str]:
             """SELECT DISTINCT mate.steamid64 FROM match_players me
                JOIN matches m ON m.id=me.match_id
                JOIN match_players mate ON mate.match_id=me.match_id
-               WHERE me.steamid64=? AND m.state IN ('veto','knife','active')
+               WHERE me.steamid64=? AND m.state IN ('veto','active')
                  AND mate.steamid64<>? AND me.team IS NOT NULL AND me.team<>''
                  AND mate.team=me.team""",
             (steamid64, steamid64),
@@ -783,10 +794,10 @@ def match_region(conn, mid: str, fallback: str = "NA") -> str:
 def assign_server(conn, region: str) -> dict:
     row = conn.execute(
         """SELECT s.*, (SELECT COUNT(*) FROM matches m
-                        WHERE m.server_id=s.id AND m.state IN ('accepting','scheduled','veto','knife','active')) AS load
+                        WHERE m.server_id=s.id AND m.state IN ('accepting','scheduled','veto','active')) AS load
            FROM servers s WHERE s.region=? AND s.status='online'
              AND (SELECT COUNT(*) FROM matches m
-                  WHERE m.server_id=s.id AND m.state IN ('accepting','scheduled','veto','knife','active')) < s.max_matches
+                  WHERE m.server_id=s.id AND m.state IN ('accepting','scheduled','veto','active')) < s.max_matches
            ORDER BY load ASC, s.created_at ASC LIMIT 1""",
         (region,),
     ).fetchone()
@@ -892,19 +903,43 @@ def veto_state(conn, mid: str, sid: str | None = None) -> dict:
            LEFT JOIN users u ON u.steamid64=v.steamid64
            WHERE v.match_id=? ORDER BY v.id""", (mid,)
     )]
-    banned = {a["map"] for a in actions}
+    ban_actions = [a for a in actions if (a.get("action") or "ban") == "ban"]
+    pick_actions = [a for a in actions if a.get("action") == "pick"]
+    pick_action = pick_actions[-1] if pick_actions else None
+    banned = {a["map"] for a in ban_actions}
     remaining = [m for m in MAP_POOL if m not in banned]
-    steps = max(0, len(MAP_POOL) - 1)
+    # 8 maps -> 6 alternating bans leave 2; the next team captain picks the final map.
+    bans_needed = max(0, len(MAP_POOL) - 2)
+    steps = bans_needed + 1 if len(MAP_POOL) >= 2 else 0
     idx = len(actions)
-    turn_team = teams[idx % len(teams)] if teams and idx < steps else None
+    complete = bool(pick_action) or len(remaining) <= 1
+    if complete:
+        phase = "complete"
+    elif len(ban_actions) >= bans_needed:
+        phase = "pick"
+    else:
+        phase = "ban"
+    turn_team = None
+    if teams and not complete:
+        if phase == "ban":
+            turn_team = teams[len(ban_actions) % len(teams)]
+        elif phase == "pick":
+            turn_team = teams[bans_needed % len(teams)]
+    pick_team = pick_action["team"] if pick_action else (
+        teams[bans_needed % len(teams)] if phase == "pick" and teams else ""
+    )
     your_team = None
     if sid:
         row = conn.execute(
             "SELECT team FROM match_players WHERE match_id=? AND steamid64=?", (mid, sid)
         ).fetchone()
         your_team = row["team"] if row else None
-    complete = idx >= steps or len(remaining) <= 1
-    selected = (remaining[0] if remaining else "") if complete else (match["map"] or "")
+    if pick_action:
+        selected = pick_action["map"]
+    elif complete and remaining:
+        selected = remaining[0]
+    else:
+        selected = "" if phase == "pick" else (match["map"] or "")
     return {
         "available": len(teams) >= 2,
         "reason": "" if len(teams) >= 2 else "Teams are not assigned yet",
@@ -915,11 +950,15 @@ def veto_state(conn, mid: str, sid: str | None = None) -> dict:
         "remaining": remaining,
         "turnTeam": turn_team,
         "yourTeam": your_team,
-        "yourTurn": bool(your_team and turn_team == your_team),
+        "yourTurn": bool(your_team and turn_team == your_team and not complete),
         "complete": complete,
         "selectedMap": selected,
+        "phase": phase,
+        "pickTeam": pick_team,
+        "startSideTeam": pick_action["team"] if pick_action else "",
         "step": min(idx + 1, steps) if steps else 0,
         "steps": steps,
+        "bansNeeded": bans_needed,
     }
 
 
@@ -1001,14 +1040,14 @@ def safe_local_path(raw: str, default: str = "/") -> str:
     return clean
 
 
-LIVE_MATCH_STATES = ("accepting", "scheduled", "veto", "knife", "active")
+LIVE_MATCH_STATES = ("accepting", "scheduled", "veto", "active")
 
 
 def live_match_for(conn, sid: str):
     """The live match currently involving this player, if any."""
     return conn.execute(
         """SELECT m.id, m.state FROM matches m JOIN match_players mp ON mp.match_id=m.id
-           WHERE mp.steamid64=? AND m.state IN ('accepting','scheduled','veto','knife','active')
+           WHERE mp.steamid64=? AND m.state IN ('accepting','scheduled','veto','active')
            ORDER BY m.created_at DESC LIMIT 1""",
         (sid,),
     ).fetchone()
@@ -1018,7 +1057,7 @@ def presence_of(conn, sid: str) -> dict:
     """Real activity state derived from live matches, lobbies and last_seen_at."""
     mat = conn.execute(
         """SELECT m.id, m.state FROM matches m JOIN match_players mp ON mp.match_id=m.id
-           WHERE mp.steamid64=? AND m.state IN ('accepting','scheduled','veto','knife','active')
+           WHERE mp.steamid64=? AND m.state IN ('accepting','scheduled','veto','active')
            ORDER BY m.created_at DESC LIMIT 1""",
         (sid,),
     ).fetchone()
@@ -1131,7 +1170,7 @@ class Handler(BaseHTTPRequestHandler):
             "https://community.akamai.steamstatic.com https://community.steamstatic.com https://csst.at data: blob:; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; media-src 'self' data: blob:; "
-            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+            "script-src 'self'; connect-src 'self' wss://*.dathost.net; frame-ancestors 'none'; base-uri 'self'; "
             "object-src 'none'; form-action 'self'",
         )
         for k, v in (extra_headers or {}).items():
@@ -1475,11 +1514,11 @@ class Handler(BaseHTTPRequestHandler):
         with connect() as conn:
             if mid:
                 match = conn.execute(
-                    "SELECT id, map, state, server_addr FROM matches WHERE id=? AND state='active'", (mid,)
+                    "SELECT id, map, state, server_addr, t_start_team FROM matches WHERE id=? AND state='active'", (mid,)
                 ).fetchone()
             else:
                 match = conn.execute(
-                    "SELECT id, map, state, server_addr FROM matches WHERE server_addr=? AND state='active' ORDER BY created_at DESC LIMIT 1",
+                    "SELECT id, map, state, server_addr, t_start_team FROM matches WHERE server_addr=? AND state='active' ORDER BY created_at DESC LIMIT 1",
                     (addr,),
                 ).fetchone()
             if not match:
@@ -1494,6 +1533,7 @@ class Handler(BaseHTTPRequestHandler):
             "map": match["map"],
             "state": match["state"],
             "serverAddr": match["server_addr"],
+            "tStartTeam": match["t_start_team"] or "",
             "players": [{"steamid64": r["steamid64"], "team": r["team"] or ""} for r in players],
         }}, 200, {"Cache-Control": "no-store"})
 
@@ -1577,6 +1617,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/config":
                 self.send_json(cfg)
                 return
+            if path == "/api/locations":
+                self.send_json(locations_payload())
+                return
             if path == "/api/auth/discord/login":
                 self.discord_login(sid)
                 return
@@ -1615,7 +1658,7 @@ class Handler(BaseHTTPRequestHandler):
                     """SELECT l.* FROM lobbies l LEFT JOIN matches m ON m.id=l.match_id
                        WHERE (l.host=? OR l.guest=?) AND (
                          l.state IN ('waiting','ready','finding')
-                         OR (l.state='found' AND m.state IN ('accepting','scheduled','veto','knife','active'))
+                         OR (l.state='found' AND m.state IN ('accepting','scheduled','veto','active'))
                        )
                        ORDER BY l.updated_at DESC LIMIT 1""",
                     (sid, sid),
@@ -1807,6 +1850,7 @@ class Handler(BaseHTTPRequestHandler):
                 match.pop("pair_key", None)
                 match.pop("provider_server_id", None)
                 match.pop("provider_match_id", None)
+                match["locationLabel"] = locations.label(match.get("location") or "")
                 if sid not in ids:
                     match["server_addr"] = ""
                     match["connect_url"] = ""
@@ -2353,6 +2397,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "invalid or oversized request"}, 400)
                 return
 
+            if path == "/api/pings":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.save_pings(conn, sid, data)
+                return
             if path == "/api/lobby":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -2685,6 +2735,44 @@ class Handler(BaseHTTPRequestHandler):
         })
 
     # ---------- actions ----------
+    def save_pings(self, conn, sid, data):
+        """Store real browser-measured WebSocket ping medians to DatHost locations."""
+        if not rate_ok(sid, "pings", 60, 600):
+            self.send_json({"error": "Too many ping tests. Try again later."}, 429)
+            return
+        region = str(data.get("region", "")).upper()
+        if region not in PLAY_REGIONS:
+            self.send_json({"error": "invalid region"}, 400)
+            return
+        rows = data.get("pings")
+        if not isinstance(rows, list):
+            self.send_json({"error": "pings must be a list"}, 400)
+            return
+        valid = {x["id"] for x in locations.for_region(region)}
+        clean: dict[str, int] = {}
+        for item in rows[:80]:
+            if not isinstance(item, dict):
+                continue
+            loc = str(item.get("location") or item.get("id") or "").strip()
+            try:
+                ms = int(round(float(item.get("pingMs", item.get("ping_ms", 0)))))
+            except (TypeError, ValueError):
+                continue
+            if loc in valid and 1 <= ms <= 2000:
+                clean[loc] = ms
+        if not clean:
+            self.send_json({"error": "no valid ping measurements"}, 400)
+            return
+        t = now()
+        conn.execute("DELETE FROM user_pings WHERE steamid64=? AND region=?", (sid, region))
+        for loc, ms in clean.items():
+            conn.execute(
+                "INSERT OR REPLACE INTO user_pings (steamid64,region,location,ping_ms,updated_at) VALUES (?,?,?,?,?)",
+                (sid, region, loc, ms, t),
+            )
+        conn.commit()
+        self.send_json({"ok": True, "region": region, "count": len(clean), "updatedAt": t})
+
     def lobby_create(self, conn, sid, data, token=None):
         u = user_public(conn, sid)
         if not u or not u.get("canMatchmake"):
@@ -2715,7 +2803,7 @@ class Handler(BaseHTTPRequestHandler):
         conn.execute(
             """DELETE FROM lobbies WHERE (host=? OR guest=?) AND state='found'
                AND (match_id IS NULL OR match_id='' OR match_id IN (
-                    SELECT id FROM matches WHERE state NOT IN ('accepting','scheduled','veto','knife','active')))""",
+                    SELECT id FROM matches WHERE state NOT IN ('accepting','scheduled','veto','active')))""",
             (sid, sid),
         )
         conn.execute(
@@ -3745,27 +3833,32 @@ class Handler(BaseHTTPRequestHandler):
             (mid, mp["team"]),
         ).fetchone()
         if captain and captain["steamid64"] != sid:
-            self.send_json({"error": "only the team captain can ban"}, 403)
+            self.send_json({"error": "only the team captain can ban or pick"}, 403)
             return
+        is_pick = v["phase"] == "pick"
+        action = "pick" if is_pick else "ban"
         map_name = str(data.get("map", ""))
         if map_name not in v["remaining"]:
             self.send_json({"error": "map is not available"}, 400)
             return
         cur = conn.execute(
             """INSERT INTO match_veto (match_id, steamid64, team, action, map, created_at)
-               SELECT ?,?,?,'ban',?,?
+               SELECT ?,?,?,?,?,?
                WHERE NOT EXISTS (SELECT 1 FROM match_veto WHERE match_id=? AND map=?)
                  AND (SELECT COUNT(*) FROM match_veto WHERE match_id=?)=?""",
-            (mid, sid, mp["team"], map_name, now(), mid, map_name, mid, len(v["actions"])),
+            (mid, sid, mp["team"], action, map_name, now(), mid, map_name, mid, len(v["actions"])),
         )
         if cur.rowcount == 0:
             conn.rollback()
             self.send_json({"error": "Veto changed. Refresh and try again."}, 409)
             return
-        left = [m for m in v["remaining"] if m != map_name]
+        left = list(v["remaining"]) if is_pick else [m for m in v["remaining"] if m != map_name]
         provision = ""
         push_mid = ""
-        if len(left) <= 1:
+        # Alternating bans leave two maps; the next captain picks the final map.
+        # The picking team starts on the T side.
+        finalize = is_pick or len(left) <= 1
+        if finalize:
             region = str(match["region"] or "").strip().upper()
             if region not in PLAY_REGIONS:
                 region = match_region(conn, mid, "NA")
@@ -3773,19 +3866,24 @@ class Handler(BaseHTTPRequestHandler):
             if not srv:
                 conn.rollback()
                 self.send_json({
-                    "error": "No game server is online for this match right now. Try your veto pick again once a server is available.",
+                    "error": "No game server is online for this match right now. Try again once a server is available.",
                     "serverReady": False,
                 }, 409)
                 return
-            chosen_map = left[0] if left else ""
+            chosen_map = map_name if is_pick else (left[0] if left else "")
+            if not chosen_map:
+                conn.rollback()
+                self.send_json({"error": "no map selected"}, 409)
+                return
+            t_start_team = mp["team"] if is_pick else (mp["team"] or "")
             if srv.get("provider") == "dathost":
                 # The cloud server is created after the veto; the worker fills in
                 # server_addr/connect_url once DatHost reports it ready.
                 conn.execute(
                     """UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr='', connect_url='',
-                       provision_state='queued', provision_error='', cancel_reason='', provision_updated_at=?,
-                       active_deadline=0 WHERE id=?""",
-                    (chosen_map, region, srv["id"], now(), mid),
+                       t_start_team=?, provision_state='queued', provision_error='', cancel_reason='',
+                       provision_updated_at=?, active_deadline=0 WHERE id=?""",
+                    (chosen_map, region, srv["id"], t_start_team, now(), mid),
                 )
                 provision = mid
             else:
@@ -3793,8 +3891,8 @@ class Handler(BaseHTTPRequestHandler):
                 import matchmaker
                 conn.execute(
                     """UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=?,
-                       provision_state='', active_deadline=? WHERE id=?""",
-                    (chosen_map, region, srv["id"], srv["addr"], cu, now() + matchmaker.ACTIVE_WINDOW, mid),
+                       t_start_team=?, provision_state='', active_deadline=? WHERE id=?""",
+                    (chosen_map, region, srv["id"], srv["addr"], cu, t_start_team, now() + matchmaker.ACTIVE_WINDOW, mid),
                 )
                 push_mid = mid
         conn.commit()
@@ -3811,7 +3909,7 @@ class Handler(BaseHTTPRequestHandler):
         if not row:
             self.send_json({"error": "match not found"}, 404)
             return
-        if row["state"] not in ("active", "knife"):
+        if row["state"] != "active":
             self.send_json({"error": "match is not in play"}, 409)
             return
         mp = conn.execute(
