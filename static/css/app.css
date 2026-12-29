@@ -1154,6 +1154,10 @@ tbody tr:hover { background: var(--accent-soft); }
 @media (prefers-reduced-motion: reduce) {
   :is(#season-strip, #season-play) .season-banner::before, :is(#season-strip, #season-play) .season-banner::after, :is(#season-strip, #season-play) .season-kicker::before { animation: none; }
 }
+/* Home "Get ready to play" banner sits still: no sheen swipe, aurora drift or dot pulse (Play card keeps its motion). */
+#season-strip .season-banner::after { display: none; animation: none; }
+#season-strip .season-banner::before { animation: none; }
+#season-strip .season-kicker::before { animation: none; }
 
 /* ---------- Light theme color polish: dark-blue container outlines, readable accents ---------- */
 /* Server status stays red / green, just darker so it reads on cream. */

@@ -107,7 +107,14 @@ for needle in (
     assert needle in home_css, "app.css missing season banner style " + needle
 assert ".season-banner {\n  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;\n  padding: 16px 22px; margin-bottom: 20px;" in home_css
 assert "#season-play .season-banner { flex: 1; margin-bottom: 0; }" in home_css
-print("home + Play Season One banner restyle (size preserved): ok")
+# The home banner sits still (no sheen swipe / drift / dot pulse); Play keeps its motion.
+for needle in (
+    "#season-strip .season-banner::after { display: none; animation: none; }",
+    "#season-strip .season-banner::before { animation: none; }",
+    "#season-strip .season-kicker::before { animation: none; }",
+):
+    assert needle in home_css, "home season banner should sit still: missing " + needle
+print("home + Play Season One banner restyle (size preserved, home static): ok")
 
 # Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,
 # access code from a verified player's profile and the one-match queue code reward.
