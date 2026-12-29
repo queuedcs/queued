@@ -69,22 +69,24 @@
       </div>
     </div>
     <div id="play-shell" hidden>
-    <div class="section-head">
+    <div class="section-head play-head">
       <div>
         <div class="eyebrow">Matchmaking</div>
         <h1 style="font-size:clamp(36px,6vw,60px)">Queue up</h1>
         <p class="tiny muted" style="margin:4px 0 0">Solo 5v5 queue. Queue up while servers are open; accept, map veto and server setup start when the match is found.</p>
       </div>
-      <div class="region-pick">
-        <span class="tiny muted">Queue region</span>
-        <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button></div>
-      </div>
-    </div>
-    <div class="server-status-card off" id="server-status-card" role="status" aria-live="polite">
-      <span class="server-status-dot" aria-hidden="true"></span>
-      <div class="server-status-copy">
-        <div class="eyebrow">Server status</div>
-        <p id="server-status-text" style="margin:0;font-weight:600">Matchmaking opens when the Queued game server is live.</p>
+      <div class="play-head-side">
+        <div class="region-pick">
+          <span class="tiny muted">Queue region</span>
+          <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button></div>
+        </div>
+        <div class="server-status-card off" id="server-status-card" role="status" aria-live="polite">
+          <span class="server-status-dot" aria-hidden="true"></span>
+          <div class="server-status-copy">
+            <div class="eyebrow">Server status</div>
+            <p id="server-status-text">Matchmaking opens when the Queued game server is live.</p>
+          </div>
+        </div>
       </div>
     </div>
     <div class="play-top-row" id="play-top-row">

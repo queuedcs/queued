@@ -305,7 +305,12 @@ textarea { min-height: 110px; resize: vertical; }
 .hero + .section { padding-top: 42px; }
 .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
 .region-pick { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-@media (max-width: 700px) { .region-pick { align-items: flex-start; } }
+.play-head-side { display: flex; align-items: flex-end; justify-content: flex-end; gap: 16px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .region-pick { align-items: flex-start; }
+  .play-head-side { justify-content: flex-start; }
+  .play-head-side .server-status-card { max-width: 100%; }
+}
 .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .cards-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
 .card { background: var(--panel); border: 1px solid var(--line); padding: 24px; border-radius: 10px; position: relative; transition: border-color .18s, transform .18s; }
@@ -960,19 +965,19 @@ tbody tr:hover { background: var(--accent-soft); }
 .voice-mute-row.muted { opacity: .72; border-style: dashed; }
 .voice-mute-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 
-/* ---------- Play server status (red offline / green pulsing live) + top row: season + web app ---------- */
+/* ---------- Play server status chip (red offline / green pulsing live) beside the region picker + top row: season + web app ---------- */
 .server-status-card {
-  display: flex; align-items: center; gap: 14px;
-  padding: 14px 18px; margin-bottom: 20px; border-radius: 12px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 13px; border-radius: 10px; max-width: 310px;
   background: var(--panel-2); border: 1px solid var(--line-bright);
   transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 .server-status-copy { min-width: 0; }
-.server-status-card .eyebrow { margin-bottom: 4px; }
-.server-status-card p { margin: 0; font-weight: 600; line-height: 1.45; }
+.server-status-card .eyebrow { margin-bottom: 1px; font-size: 10px; letter-spacing: .18em; }
+.server-status-card p { margin: 0; font-weight: 600; font-size: 12.5px; line-height: 1.35; }
 .server-status-dot {
-  flex: none; width: 14px; height: 14px; border-radius: 50%;
-  background: #ff5c5c; box-shadow: 0 0 0 4px rgba(255, 92, 92, .18);
+  flex: none; width: 11px; height: 11px; border-radius: 50%;
+  background: #ff5c5c; box-shadow: 0 0 0 3px rgba(255, 92, 92, .18);
 }
 .server-status-card.off {
   border-color: rgba(255, 92, 92, .5);
@@ -982,7 +987,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .server-status-card.on {
   border-color: rgba(61, 220, 132, .65);
   background: linear-gradient(90deg, rgba(61, 220, 132, .12), var(--panel-2) 55%);
-  box-shadow: 0 0 0 1px rgba(61, 220, 132, .22), 0 0 22px rgba(61, 220, 132, .14);
+  box-shadow: 0 0 0 1px rgba(61, 220, 132, .22), 0 0 18px rgba(61, 220, 132, .14);
 }
 .server-status-card.on .eyebrow { color: #3ddc84; }
 .server-status-card.on .server-status-dot {
@@ -991,7 +996,7 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 @keyframes serverPulse {
   0% { box-shadow: 0 0 0 0 rgba(61, 220, 132, .6); }
-  70% { box-shadow: 0 0 0 11px rgba(61, 220, 132, 0); }
+  70% { box-shadow: 0 0 0 9px rgba(61, 220, 132, 0); }
   100% { box-shadow: 0 0 0 0 rgba(61, 220, 132, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .server-status-card.on .server-status-dot { animation: none; } }

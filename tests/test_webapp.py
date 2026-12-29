@@ -231,11 +231,17 @@ assert lobby_html.index('id="server-status-card"') < lobby_html.index('id="play-
 row_html = lobby_html[lobby_html.index('id="play-top-row"'):lobby_html.index('id="referral-box"')]
 assert row_html.index('id="season-play"') < row_html.index('id="webapp-card"')
 assert 'class="server-status-card off"' in lobby_html and 'class="server-status-dot"' in lobby_html
+# Compact Server status chip lives in the header next to the NA/EU/Asia region selector (no banner row above the top row).
+head_html = lobby_html[lobby_html.index('class="section-head play-head"'):lobby_html.index('id="play-top-row"')]
+assert 'class="play-head-side"' in head_html and 'id="region-seg"' in head_html and 'id="server-status-card"' in head_html
+assert head_html.index('id="region-seg"') < head_html.index('id="server-status-card"')
+assert 'id="server-status-card"' not in row_html
 for needle in ("classList.toggle('on', live)", "classList.toggle('off', !live)",
                "Queueing is closed. The owner opens it when servers are live."):
     assert needle in lobby_js, "lobby.js missing server status state " + needle
 for needle in (".server-status-card", ".server-status-card.on", ".server-status-card.off", ".server-status-dot",
-               "@keyframes serverPulse", "animation: serverPulse", "#season-play .season-banner"):
+               "@keyframes serverPulse", "animation: serverPulse", "#season-play .season-banner",
+               ".play-head-side", ".play-head-side .server-status-card { max-width: 100%; }"):
     assert needle in css, "app.css missing server status style " + needle
 
 # Nothing from the old client/EXE/PWA install era came back.
