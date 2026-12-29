@@ -147,7 +147,8 @@ def ticket_replies_for(conn, ticket_id: str, include_internal: bool = False) -> 
         })
     return out
 
-SEO_IMAGE_PATH = "/assets/og-card.jpg"
+SEO_IMAGE_PATH = "/assets/og-card-v2.jpg"
+OG_IMAGE_ALT = "Queued — solo queue ranked matchmaking system"
 
 PUBLIC_PAGES = {
     "/": "index.html",
@@ -195,12 +196,12 @@ def meta_tags(title: str, description: str, path: str, og_type: str = "website",
         '<meta property="og:image:type" content="image/jpeg">',
         '<meta property="og:image:width" content="1200">',
         '<meta property="og:image:height" content="630">',
-        '<meta property="og:image:alt" content="Queued — invite-only Counter-Strike 2 solo queue rankings">',
+        f'<meta property="og:image:alt" content="{esc(OG_IMAGE_ALT)}">',
         '<meta name="twitter:card" content="summary_large_image">',
         f'<meta name="twitter:title" content="{title_e}">',
         f'<meta name="twitter:description" content="{desc_e}">',
         f'<meta name="twitter:image" content="{img}">',
-        '<meta name="twitter:image:alt" content="Queued — invite-only Counter-Strike 2 solo queue rankings">',
+        f'<meta name="twitter:image:alt" content="{esc(OG_IMAGE_ALT)}">',
     ]
     if extra:
         tags.append(extra)
@@ -1665,8 +1666,7 @@ class Handler(BaseHTTPRequestHandler):
         slug = prof.get("vanity") or prof.get("steamid64") or ident
         path = "/u/" + urllib.parse.quote(str(slug), safe="")
         title = f"{name} · {rank} · {elo} ELO · Queued"
-        desc = (f"{name}'s Queued CS2 profile — {rank} rank, {elo} ELO, {region} region. "
-                "Verified Steam player on Queued solo queue rankings.")
+        desc = f"{name}'s Queued profile — {rank}, {elo} ELO, {region} region. Solo queue ranked matchmaking system."
         meta = meta_tags(title, desc, path, og_type="profile", robots="index,follow")
         html = apply_page_meta(html, title, meta)
         ssr = (

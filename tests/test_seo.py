@@ -50,25 +50,60 @@ def handler(path="/", headers=None):
     return h, cap
 
 
-# 1. Static home metadata, FAQ structured data and OG image.
+# 1. Static home metadata, FAQ structured data and the simple branded share card.
 home = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 for needle in (
-    'property="og:title"', 'property="og:description"', 'property="og:image"',
+    'property="og:title" content="Queued — Solo Queue Ranked Matchmaking"',
+    'property="og:description" content="Solo queue ranked matchmaking system. Verified Steam accounts, real 5v5 matches, real ELO."',
+    'name="twitter:title" content="Queued — Solo Queue Ranked Matchmaking"',
+    'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"',
+    'name="twitter:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"',
+    'property="og:image:type" content="image/jpeg"',
+    'property="og:image:width" content="1200"', 'property="og:image:height" content="630"',
+    'property="og:image:alt" content="Queued — solo queue ranked matchmaking system"',
+    'name="twitter:image:alt" content="Queued — solo queue ranked matchmaking system"',
     'property="og:url" content="https://www.queuedcs.com/"',
     'name="twitter:card" content="summary_large_image"',
-    'name="twitter:image" content="https://www.queuedcs.com/assets/og-card.jpg"',
     'rel="canonical" href="https://www.queuedcs.com/"',
     'itemtype="https://schema.org/FAQPage"', "CS2 solo queue", "CS2 matchmaking",
 ):
     assert needle in home, "index.html missing " + needle
-og = ROOT / "static" / "assets" / "og-card.jpg"
-assert og.is_file() and og.stat().st_size > 30000
+og = ROOT / "static" / "assets" / "og-card-v2.jpg"
+assert og.is_file() and 15000 < og.stat().st_size < 120000, ("og-card-v2.jpg size", og.stat().st_size)
 raw = og.read_bytes()
-assert raw[:2] == b"\xff\xd8" and b"JFIF" in raw[:32], "og-card.jpg is not a JPEG"
-assert (ROOT / "static" / "assets" / "og-card.jpg").stat().st_size == len(raw)
+assert raw[:2] == b"\xff\xd8" and b"JFIF" in raw[:32], "og-card-v2.jpg is not a JPEG"
+assert (ROOT / "static" / "assets" / "og-card.jpg").read_bytes() == raw, "legacy og-card.jpg should alias v2"
 og_script = ROOT / "tools" / "make_og_image.py"
-assert og_script.is_file() and "og-card.jpg" in og_script.read_text(encoding="utf-8")
-print("home OG/Twitter/FAQ + og image: ok", og.stat().st_size)
+script_text = og_script.read_text(encoding="utf-8")
+assert og_script.is_file() and all(s in script_text for s in ("og-card-v2.jpg", "icon-512.png", "Solo queue ranked matchmaking system"))
+
+
+def jpeg_size(data: bytes):
+    i = 2
+    while i < len(data) - 9:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return None
+
+
+assert jpeg_size(raw) == (1200, 630), ("og-card-v2.jpg dimensions", jpeg_size(raw))
+for name in ("index.html", "how-it-works.html", "leaderboard.html", "forum.html", "profile.html"):
+    page = (ROOT / "static" / name).read_text(encoding="utf-8")
+    assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"' in page, name + " missing new og:image"
+    assert 'name="twitter:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"' in page, name + " missing new twitter:image"
+    assert 'property="og:image:alt" content="Queued — solo queue ranked matchmaking system"' in page, name + " missing og:image:alt"
+    assert 'name="twitter:image:alt" content="Queued — solo queue ranked matchmaking system"' in page, name + " missing twitter:image:alt"
+    assert 'property="og:image:width" content="1200"' in page and 'property="og:image:height" content="630"' in page, name + " missing image dimensions"
+    assert "og-card.jpg" not in page.replace("og-card-v2.jpg", ""), name + " still references old og-card.jpg"
+print("home OG/Twitter/FAQ + simple share card: ok", og.stat().st_size)
 
 # Home stat cards: three containers (Verified players, Matches played, Ranked #1);
 # the Active lobbies card is gone (the top live strip still shows the lobby count),
@@ -177,7 +212,7 @@ print("home heading copy + unnumbered container titles: ok")
 # 2. Public content pages have their own metadata; app pages are noindex.
 hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
-assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card.jpg"' in hiw
+assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"' in hiw
 assert "CS2 solo queue" in hiw and "FAQPage" in hiw
 lb = (ROOT / "static" / "leaderboard.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/leaderboard"' in lb and "CS2 Leaderboard" in lb
@@ -220,6 +255,11 @@ assert f'property="og:title" content="{NAME} ·' in body
 assert f'rel="canonical" href="https://www.queuedcs.com/u/{SID}"' in body
 assert f"<h1" in body and NAME in body.split('id="profile-root"', 1)[1].split("</main>", 1)[0]
 assert body.count('property="og:title"') == 1, "duplicate OG tags after injection"
+assert body.count('property="og:image"') == 1, "duplicate og:image after injection"
+assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"' in body
+assert 'property="og:image:alt" content="Queued — solo queue ranked matchmaking system"' in body
+assert 'name="twitter:image:alt" content="Queued — solo queue ranked matchmaking system"' in body
+assert "Solo queue ranked matchmaking system." in body
 h, cap = handler("/u/no-such-player")
 h.do_GET()
 assert cap["status"] == 404 and "noindex" in cap["body"] and "Profile not found" in cap["body"]
