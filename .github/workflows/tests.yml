@@ -30,6 +30,7 @@ jobs:
       - run: python3 tests/test_queue_ux.py
       - run: python3 tests/test_veto.py
       - run: python3 tests/test_location.py
+      - run: python3 tests/test_integrations.py
       - run: python3 tests/test_voice.py
       - run: python3 tests/test_access.py
       - run: python3 tests/test_webapp.py

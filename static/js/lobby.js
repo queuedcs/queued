@@ -135,7 +135,10 @@
   let scene = (function () { try { return localStorage.getItem('q-play-scene') || 'tactical'; } catch (_) { return 'tactical'; } })();
 
   function scenePresets() {
-    const shots = state.config.backdrops || [];
+    // Cache stays in the home slideshow and veto tiles, never in the Play scene slot.
+    const shots = (state.config.backdrops || []).filter(function (b) {
+      return b.image && b.city !== 'Cache' && String(b.image).indexOf('cache-b') < 0;
+    });
     return [{ id: 'tactical', label: 'No scene' }].concat(shots.map(function (b) {
       return { id: b.image, label: b.city + (b.site ? ' · ' + b.site : ''), image: b.image };
     }));
@@ -144,6 +147,7 @@
   function applyScene() {
     const stage = $('stage');
     if (!stage) return;
+    if (!scenePresets().some(function (p) { return p.id === scene; })) scene = 'tactical';
     if (scene === 'tactical') {
       stage.classList.remove('has-scene');
       stage.style.removeProperty('--scene-img');

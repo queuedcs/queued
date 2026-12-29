@@ -44,8 +44,23 @@ for needle in ("ten-map pool", "last two", "T side", "Cache", "Cobblestone"):
 mjs = text("static/js/match.js")
 for needle in ("v.phase === 'pick'", "picks the final map", "starts T side", "' picked <strong>'", "lastBan"):
     assert needle in mjs, "match.js missing " + needle
-assert "veto-map.picked" in text("static/css/app.css")
-print("veto UI/content copy + no knife: ok")
+css = text("static/css/app.css")
+assert "veto-map.picked" in css
+# Home slideshow: no photo captions, all images slightly larger, only Cache zoomed extra.
+home_js = text("static/js/home.js")
+assert "hero-slide-cap" not in home_js, "home slideshow captions returned"
+assert "hero-slide-cache" in home_js and "cache-b" in home_js
+for needle in (
+    ".hero-slide img { width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.05);",
+    ".hero-slide.hero-slide-cache img { transform:scale(1.14); }",
+    ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 70px; overflow: hidden; }",
+    ".hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }",
+    ".hero-slides { position:relative;min-height:460px;",
+):
+    assert needle in css, "app.css missing " + needle
+ljs = text("static/js/lobby.js")
+assert "never in the Play scene slot" in ljs and "b.city !== 'Cache'" in ljs
+print("veto UI/content copy + home slideshow + play scene filter: ok")
 
 
 def handler():

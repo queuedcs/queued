@@ -55,9 +55,8 @@
     if (slides && shots.length) {
       let cur = 0;
       slides.innerHTML = shots.map(function (b, i) {
-        const cap = Q.esc(b.city || '') + (b.site ? ' · ' + Q.esc(b.site) : '') + (b.credit ? ' · ' + Q.esc(b.credit) : '');
-        return '<div class="hero-slide' + (i === 0 ? ' active' : '') + '"><img src="' + Q.esc(b.image) + '" alt="">' +
-          '<div class="hero-slide-cap">' + cap + '</div></div>';
+        const isCache = b.city === 'Cache' || String(b.image || '').indexOf('cache-b') >= 0;
+        return '<div class="hero-slide' + (i === 0 ? ' active' : '') + (isCache ? ' hero-slide-cache' : '') + '"><img src="' + Q.esc(b.image) + '" alt=""></div>';
       }).join('');
       function showShot(i) {
         cur = i;

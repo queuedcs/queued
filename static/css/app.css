@@ -212,8 +212,8 @@ textarea { min-height: 110px; resize: vertical; }
 .seg button.active { background: var(--accent); color: #06101e; }
 
 /* ---------- Hero ---------- */
-.hero { position: relative; padding: clamp(36px, 6vw, 84px) 0 70px; overflow: hidden; }
-.hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+.hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 70px; overflow: hidden; }
+.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }
 .hero h1 { color: var(--text); }
 .hero-lead { font-size: 18px; max-width: 560px; color: var(--text-2); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
@@ -364,10 +364,12 @@ tbody tr:hover { background: var(--accent-soft); }
   position: relative; overflow: hidden;
 }
 .backdrop-img { width:100%;height:100%;object-fit:cover;display:block; }
-.hero-slides { position:relative;min-height:400px;border:1px solid var(--line-bright);border-radius:12px;overflow:hidden;background:var(--panel-2); }
+.hero-slides { position:relative;min-height:460px;border:1px solid var(--line-bright);border-radius:12px;overflow:hidden;background:var(--panel-2); }
 .hero-slide { position:absolute;inset:0;opacity:0;transition:opacity 1s ease; }
 .hero-slide.active { opacity:1; }
-.hero-slide img { width:100%;height:100%;object-fit:cover;display:block; }
+.hero-slide img { width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.05);transform-origin:center center; }
+/* Only the Cache photo gets a little extra zoom in the home slideshow. */
+.hero-slide.hero-slide-cache img { transform:scale(1.14); }
 .hero-slide-cap { position:absolute;left:14px;bottom:12px;right:14px;width:fit-content;max-width:calc(100% - 28px);padding:5px 10px;background:rgba(10,18,30,.78);color:#e6edf7;border:1px solid rgba(230,237,247,.25);border-radius:5px;font-family:var(--font-display);font-size:11px;letter-spacing:.1em;text-transform:uppercase;line-height:1.45; }
 .backdrop-credit { left:12px; bottom:10px; font-size:10px; letter-spacing:.06em; }
 
@@ -832,8 +834,8 @@ tbody tr:hover { background: var(--accent-soft); }
   .panel-head { flex-wrap: wrap; }
   .reward-row { flex-wrap: wrap; }
   .stage { padding: 16px; }
-  .hero { padding-top: 26px; }
-  .hero-slides { min-height: 300px; }
+  .hero { padding-top: 12px; }
+  .hero-slides { min-height: 320px; }
   .q-emblem { width: 170px; height: 170px; }
   .q-emblem span { font-size: 86px; }
   .toast-wrap { max-width: calc(100vw - 36px); }

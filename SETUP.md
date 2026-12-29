@@ -82,14 +82,28 @@ Do **not** reuse the ClearDesk `$149 every 6 months` Payment Link or product.
 3. Add a webhook destination: `https://queuedcs.com/webhook/stripe` with events
    `checkout.session.completed`, `payment_intent.succeeded`, `invoice.paid`,
    `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`.
-4. Save the signing secret with the owner helper.
+4. Save the signing secret + restricted key + price with the owner integration helper:
+   `ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"` -> option **1** (hidden prompts). Live already has a `STRIPE_PRICE_PLUS`; add `STRIPE_SECRET_KEY` (restricted Checkout Sessions write + Price read) and `STRIPE_WEBHOOK_SECRET` (`whsec_...`).
 5. The app already records signed events, membership, and cumulative paid months for tenure tiers.
+6. Check status any time without printing secrets:
+   `ssh agentbox "python3 ~/queued/owner/set_integrations.py --status"`
 
 ### 3b. Ticket email (optional)
-Save these with the owner key helper: `SMTP_USER=queuedcs@gmail.com`,
-`SMTP_APP_PASSWORD=<Gmail app password>`, `SUPPORT_EMAIL=queuedcs@gmail.com`.
-Gmail needs 2-Step Verification and an App Password. Never paste the app password in chat.
+Gmail needs 2-Step Verification and an App Password. Use the same helper -> option **3**:
+`ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"` (enter SMTP user
+`queuedcs@gmail.com` and the Gmail App Password at the hidden prompt; helper tests SMTP login).
 Without it, tickets are still stored in the app but no email is sent.
+
+### 3c. Discord OAuth (optional)
+1. Create an application at https://discord.com/developers/applications.
+2. OAuth2 -> Redirects: add `https://www.queuedcs.com/api/auth/discord/callback`.
+3. Copy the Client ID and Client Secret, then run the helper -> option **2**
+   (`ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"`).
+4. Account page then shows Connect Discord; `/api/config` reports `discordConfigured: true`.
+
+### 3d. CSST API key / Steam Web API key (optional)
+- CSST `.rip` per-source detail: helper option **4** (`CSST_API_KEY`).
+- Steam profile enrichment (country/profile URL): helper option **5** (`STEAM_API_KEY`, https://steamcommunity.com/dev/apikey). Steam OpenID sign-in works without it.
 
 ### 4. Game servers
 Recommended: **DatHost pay-as-you-go** (CS2 Match API), with NA, EU and Asia locations.

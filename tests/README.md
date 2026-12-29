@@ -18,6 +18,7 @@ python3 tests/test_seo.py          # SEO/social previews: OG/Twitter tags, OG im
 python3 tests/test_queue_ux.py     # single Queue up -> QUEUED button, month season labels, owner-trigger + live-server queue gate
 python3 tests/test_veto.py         # 10-map pool (Cache/Cobblestone), 8 bans -> final map pick from last two, picker starts T, no knife
 python3 tests/test_location.py     # DatHost location catalog, WebSocket ping storage, lowest-average-ping match location, fallback
+python3 tests/test_integrations.py # optional integrations: helper secret merge/chmod, Stripe/Discord/SMTP/CSST config flags
 python3 tests/test_voice.py        # headset/output routing, friend-only lobby voice, teammate-only match voice
 python3 tests/test_access.py       # access-code vouch gate, profile codes, queue-up activation, chain redemption
 python3 tests/test_webapp.py       # Play status/web-app cards, popup launcher, backend queue-gate + headers audit
