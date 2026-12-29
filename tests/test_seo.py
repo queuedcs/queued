@@ -91,6 +91,20 @@ for needle in (
     assert needle in home_css, "app.css missing top-rank champion card style " + needle
 print("home 3 stat cards + exclusive top-rank champion card: ok")
 
+# Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,
+# access code from a verified player's profile and the one-match queue code reward.
+# (Brand check in tools/check.py keeps the hero brand-first: no literal "CS2" there.)
+hero_lead = home[home.index('class="hero-lead"'):home.index('</p>', home.index('class="hero-lead"'))]
+for needle in (
+    "Invite-only solo queue ranking platform.",
+    "Sign in with Steam and unlock queueing",
+    "access code from a verified player's profile.",
+    "Queue up one match to earn your own queue code.",
+):
+    assert needle in hero_lead, "home hero lead missing " + needle
+assert "cs2" not in hero_lead.lower(), "hero lead should stay brand-first (no CS2)"
+print("home hero lead copy: ok")
+
 # 2. Public content pages have their own metadata; app pages are noindex.
 hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
