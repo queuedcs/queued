@@ -797,6 +797,9 @@
     }
     const playShell = $('play-shell');
     if (playShell) playShell.hidden = false;
+    // Keep the mic monitored in Play so the player's own PFP mic icon shows
+    // whenever they talk — even queued solo with no one else in the lobby.
+    if (state.user && Q.startLocalMonitor) Q.startLocalMonitor();
     renderRegion();
     renderMatchStatus();
     renderWebAppCard();
@@ -807,6 +810,7 @@
     $('mic-enable-banner').addEventListener('click', async function () {
       const ok = await Q.ensureMic();
       $('mic-banner').hidden = !!Q.micStream;
+      if (ok && Q.startLocalMonitor) Q.startLocalMonitor();
       Q.toast(ok ? 'Microphone connected' : 'Microphone permission was not granted', !ok);
     });
     const serverMode = state.config.serverMode || '';

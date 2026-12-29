@@ -31,7 +31,12 @@
             <div class="field" style="margin-bottom:0"><label>&nbsp;</label>
               <button class="btn btn-primary" id="vs-connect" type="button">Connect microphone</button></div>
           </div>
-          <div class="voice-meter" aria-label="Microphone level" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="vs-meter"><div class="voice-meter-fill" id="vs-meter-fill"></div></div>
+          <div class="voice-meter-head">
+            <span class="tiny muted">Live microphone test — speak and watch the level</span>
+            <span class="voice-meter-read"><strong class="voice-meter-db" id="vs-meter-db">— dB</strong><span class="voice-meter-state" id="vs-meter-state" aria-live="polite">Connect your microphone to test</span></span>
+          </div>
+          <div class="voice-meter" aria-label="Microphone level in decibels" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="vs-meter"><div class="voice-meter-fill" id="vs-meter-fill"></div></div>
+          <div class="voice-meter-scale tiny muted" aria-hidden="true"><span>-60 dB</span><span>-40 dB</span><span>-20 dB</span><span>-6 dB</span></div>
           <div class="voice-setup-line">
             <span class="tiny muted" id="vs-mic-note">Click Connect microphone and allow browser microphone access.</span>
             <span class="tiny muted" id="vs-ptt-state"></span>

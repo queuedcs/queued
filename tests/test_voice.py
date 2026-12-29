@@ -257,4 +257,25 @@ for needle in ("dataset.voiceRaw = peerSid", "keep.srcObject = stream", "keep.mu
     assert needle in voice_js, "voice.js missing raw remote audio keepalive " + needle
 print("remote audio keepalive for Chromium playout: ok")
 
+# Own speaking icon while queued solo: an always-on local mic monitor (own analyser,
+# separate from the outbound call graph) drives the local marker with or without peers.
+for needle in ("ensureLocalAnalyser", "closeLocalAnalyser", "Q.startLocalMonitor", "Q.stopLocalMonitor",
+               "Q.voice.monitor", "getFloatTimeDomainData", "LOCAL_SPEAK_RMS", "REMOTE_SPEAK_RMS",
+               "SPEAK_HOLD_MS", "Q.voice.localFloat"):
+    assert needle in voice_js, "voice.js missing local mic monitor " + needle
+assert "Q.startLocalMonitor()" in lobby_js, "lobby.js must start the local mic monitor in Play"
+assert "Q.startLocalMonitor()" in match_js, "match.js must start the local mic monitor in match rooms"
+assert "Q.voice.monitor" in voice_js and "if (!Q.voiceActive() && !Q.voice.monitor) return;" in voice_js
+print("solo Play lobby own speaking mic icon monitor: ok")
+
+# Connect-microphone screen: live decibel readout + "we hear you" confirmation.
+for needle in ('id="vs-meter-db"', 'id="vs-meter-state"', 'class="voice-meter-scale', "Live microphone test"):
+    assert needle in lobby_html, "lobby.html missing mic decibel test " + needle
+for needle in ("getFloatTimeDomainData", "20 * Math.log10", "We hear you", "vs-meter-db", "vs-meter-state",
+               "Hold ' + Q.keyLabel(Q.pttKey()) + ' and speak to test"):
+    assert needle in setup_js, "voice-setup.js missing mic decibel test " + needle
+for needle in (".voice-meter-head", ".voice-meter-db", ".voice-meter-state", ".voice-meter-state.ok", ".voice-meter-scale"):
+    assert needle in css, "app.css missing mic decibel test styles " + needle
+print("connect-microphone live decibel meter: ok")
+
 print("VOICE TEST: ALL PASS")

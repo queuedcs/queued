@@ -423,15 +423,19 @@
         const matchOut = document.getElementById('match-output');
         if (matchOut) matchOut.addEventListener('change', function () { Q.setAudioOutput(matchOut.value); });
         // Auto-maintain allowed voice peers: all players in the pre-game lobby,
-        // then teammates only once m.state becomes active.
+        // then teammates only once m.state becomes active. Also keep the local
+        // mic monitored so your own PFP mic icon lights when you talk.
+        if (Q.startLocalMonitor && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled && !Q.voice.monitor) {
+          Q.startLocalMonitor();
+        }
         if (Q.syncVoicePeers && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled) {
           Q.syncVoicePeers(peerIds).then(syncVoice).catch(syncVoice);
         }
         syncVoice();
-      } else if (Q.voiceActive && Q.voiceActive()) {
-        Q.stopVoice();
-      } else if (Q.syncVoicePeers && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled) {
-        Q.syncVoicePeers([]);
+      } else {
+        if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
+        else if (Q.syncVoicePeers && Q.voice && Q.voice.readyForAuto && !Q.voice.disabled) Q.syncVoicePeers([]);
+        if (Q.stopLocalMonitor && Q.voice && Q.voice.monitor) Q.stopLocalMonitor();
       }
       const form = document.getElementById('report-form');
       if (form) form.addEventListener('submit', async function (e) {

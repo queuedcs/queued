@@ -75,7 +75,17 @@
     const fill = $('vs-meter-fill');
     if (fill) fill.style.width = '0%';
     const m = $('vs-meter');
-    if (m) m.setAttribute('aria-valuenow', '0');
+    if (m) {
+      m.setAttribute('aria-valuenow', '0');
+      m.setAttribute('aria-valuetext', 'no signal');
+    }
+    const dbEl = $('vs-meter-db');
+    if (dbEl) dbEl.textContent = '— dB';
+    const stateEl = $('vs-meter-state');
+    if (stateEl) {
+      stateEl.textContent = Q.micStream ? 'Speak to test your microphone' : 'Connect your microphone to test';
+      stateEl.classList.remove('ok');
+    }
     const ptt = $('vs-ptt-state');
     if (ptt) { ptt.textContent = ''; ptt.classList.remove('talking'); }
   }
@@ -90,28 +100,55 @@
       if (meterCtx.state === 'suspended') meterCtx.resume().catch(function () {});
       const src = meterCtx.createMediaStreamSource(Q.micStream);
       const an = meterCtx.createAnalyser();
-      an.fftSize = 512;
+      an.fftSize = 1024;
+      an.smoothingTimeConstant = 0.2;
       src.connect(an);
       const buf = new Uint8Array(an.fftSize);
+      const fbuf = (typeof an.getFloatTimeDomainData === 'function') ? new Float32Array(an.fftSize) : null;
       const fill = $('vs-meter-fill');
       const meter = $('vs-meter');
+      const dbEl = $('vs-meter-db');
+      const stateEl = $('vs-meter-state');
       const pttState = $('vs-ptt-state');
+      let shown = 0;
       const tick = function () {
-        const live = Q.micMode() === 'open' || Q.ptt.active;
+        const push = Q.micMode() === 'push';
+        const live = !push || Q.ptt.active;
         let rms = 0;
         if (live) {
           try {
-            an.getByteTimeDomainData(buf);
-            let sum = 0;
-            for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; sum += d * d; }
-            rms = Math.sqrt(sum / buf.length);
+            if (fbuf) {
+              an.getFloatTimeDomainData(fbuf);
+              let sum = 0;
+              for (let i = 0; i < fbuf.length; i++) { const d = fbuf[i]; sum += d * d; }
+              rms = Math.sqrt(sum / fbuf.length);
+            } else {
+              an.getByteTimeDomainData(buf);
+              let sum = 0;
+              for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; sum += d * d; }
+              rms = Math.sqrt(sum / buf.length);
+            }
           } catch (_) { rms = 0; }
         }
-        const pct = Math.max(0, Math.min(100, Math.round(rms * 320)));
-        if (fill) fill.style.width = pct + '%';
-        if (meter) meter.setAttribute('aria-valuenow', String(pct));
+        const db = rms > 0.00001 ? 20 * Math.log10(rms) : -90;
+        // -60 dBFS maps to 0% and -6 dBFS to 100%; normal speech sits around 55-85%.
+        const target = live ? Math.max(0, Math.min(100, Math.round(((db + 60) / 54) * 100))) : 0;
+        shown = target >= shown ? target : Math.max(target, shown - 4);
+        if (fill) fill.style.width = shown + '%';
+        if (meter) {
+          meter.setAttribute('aria-valuenow', String(shown));
+          meter.setAttribute('aria-valuetext', live && db > -90 ? Math.round(db) + ' decibels' : 'no signal');
+        }
+        if (dbEl) dbEl.textContent = live && db > -90 ? Math.round(db) + ' dB' : '— dB';
+        const hearing = live && db > -45;
+        if (stateEl) {
+          if (!live) stateEl.textContent = 'Hold ' + Q.keyLabel(Q.pttKey()) + ' and speak to test';
+          else if (hearing) stateEl.textContent = 'We hear you — microphone is working';
+          else stateEl.textContent = 'Listening — speak or say "test"';
+          stateEl.classList.toggle('ok', hearing);
+        }
         if (pttState) {
-          if (Q.micMode() === 'push') {
+          if (push) {
             pttState.textContent = Q.ptt.active
               ? 'Push to talk: talking (' + Q.keyLabel(Q.pttKey()) + ')'
               : 'Push to talk: hold ' + Q.keyLabel(Q.pttKey());

@@ -80,6 +80,7 @@
     try { localStorage.setItem('q-mic-device', id || ''); } catch (_) {}
     if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
     if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
+    closeLocalAnalyser();
     if (!opts || opts.persist !== false) Q.saveVoiceSettings();
   };
   Q.setMicVolume = function (value, opts) {
@@ -276,6 +277,7 @@
     try {
       Q.micStream = await navigator.mediaDevices.getUserMedia(dev ? { audio: { deviceId: { exact: dev } } } : { audio: true });
       Q.applyMicMode();
+      ensureLocalAnalyser();
       Q.refreshAudioDevices();
       return true;
     } catch (e) {
@@ -284,6 +286,7 @@
           localStorage.removeItem('q-mic-device');
           Q.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           Q.applyMicMode();
+          ensureLocalAnalyser();
           Q.refreshAudioDevices();
           return true;
         } catch (_) {}
@@ -383,8 +386,9 @@
     pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0, session: '',
     peerSessions: {}, pendingOffer: {}, sendTrack: null, sendStream: null,
     outCtx: null, outSource: null, outGain: null, outDest: null, outStream: null, outTrack: null,
-    remoteCtx: null, remoteNodes: {}, localAnalyser: null, localBuf: null,
-    speaking: {}, indicatorRaf: 0, disabled: false, readyForAuto: false, syncing: null,
+    localCtx: null, localSource: null, localSink: null, localAnalyser: null, localBuf: null, localFloat: null,
+    remoteCtx: null, remoteNodes: {},
+    speaking: {}, indicatorRaf: 0, disabled: false, readyForAuto: false, syncing: null, monitor: false,
   };
   try { Q.voice.readyForAuto = sessionStorage.getItem('q-voice-ready') === '1'; } catch (_) {}
   Q.voiceActive = function () { return Object.keys(Q.voice.pcs).length > 0; };
@@ -484,11 +488,8 @@
     if (Q.voice.outSource) { try { Q.voice.outSource.disconnect(); } catch (_) {} }
     if (Q.voice.outGain) { try { Q.voice.outGain.disconnect(); } catch (_) {} }
     if (Q.voice.outDest) { try { Q.voice.outDest.disconnect(); } catch (_) {} }
-    if (Q.voice.localAnalyser) { try { Q.voice.localAnalyser.disconnect(); } catch (_) {} }
     Q.voice.outSource = Q.voice.outGain = Q.voice.outDest = null;
     Q.voice.outStream = Q.voice.outTrack = null;
-    Q.voice.localAnalyser = null;
-    Q.voice.localBuf = null;
   }
 
   function ensureOutCtx() {
@@ -507,6 +508,50 @@
     Q.voice.outCtx = null;
   }
 
+  // Local microphone level monitor. Runs on its own AudioContext so the user's
+  // own speaking icon works whenever the mic is live (even in a solo lobby with
+  // no call peers) and survives outbound graph teardown.
+  function ensureLocalAnalyser() {
+    if (Q.voice.localAnalyser && Q.voice.localCtx && Q.voice.localCtx.state !== 'closed') {
+      if (Q.voice.localCtx.state === 'suspended') Q.voice.localCtx.resume().catch(function () {});
+      return true;
+    }
+    if (!Q.micStream) return false;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    try {
+      const ctx = new Ctx();
+      const src = ctx.createMediaStreamSource(Q.micStream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      an.smoothingTimeConstant = 0.2;
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      src.connect(an);
+      an.connect(sink);
+      sink.connect(ctx.destination);
+      if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+      Q.voice.localCtx = ctx;
+      Q.voice.localSource = src;
+      Q.voice.localAnalyser = an;
+      Q.voice.localSink = sink;
+      Q.voice.localBuf = new Uint8Array(an.fftSize);
+      Q.voice.localFloat = (typeof an.getFloatTimeDomainData === 'function') ? new Float32Array(an.fftSize) : null;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function closeLocalAnalyser() {
+    if (Q.voice.localSource) { try { Q.voice.localSource.disconnect(); } catch (_) {} }
+    if (Q.voice.localAnalyser) { try { Q.voice.localAnalyser.disconnect(); } catch (_) {} }
+    if (Q.voice.localSink) { try { Q.voice.localSink.disconnect(); } catch (_) {} }
+    if (Q.voice.localCtx) { try { Q.voice.localCtx.close(); } catch (_) {} }
+    Q.voice.localCtx = Q.voice.localSource = Q.voice.localAnalyser = Q.voice.localSink = null;
+    Q.voice.localBuf = Q.voice.localFloat = null;
+  }
+
   function buildOutboundMic() {
     resetOutboundNodes();
     const ctx = ensureOutCtx();
@@ -518,22 +563,14 @@
       const dest = ctx.createMediaStreamDestination();
       src.connect(gain);
       gain.connect(dest);
-      const an = ctx.createAnalyser();
-      an.fftSize = 512;
-      const sink = ctx.createGain();
-      sink.gain.value = 0;
-      src.connect(an);
-      an.connect(sink);
-      sink.connect(ctx.destination);
       Q.voice.outSource = src;
       Q.voice.outGain = gain;
       Q.voice.outDest = dest;
       Q.voice.outStream = dest.stream;
       Q.voice.outTrack = dest.stream.getAudioTracks()[0] || null;
-      Q.voice.localAnalyser = an;
-      Q.voice.localBuf = new Uint8Array(an.fftSize);
       if (ctx.state === 'suspended') ctx.resume().catch(function () {});
       Q.applyMicMode();
+      ensureLocalAnalyser();
       return Q.voice.outStream;
     } catch (_) {
       closeOutboundGraph();
@@ -591,6 +628,7 @@
         keep.play().catch(function () {});
         Q.voice.remoteNodes[peerSid] = {
           ctx: ctx, src: src, gain: gain, an: an, sink: sink, dest: dest, keep: keep, buf: new Uint8Array(an.fftSize),
+          fbuf: (typeof an.getFloatTimeDomainData === 'function') ? new Float32Array(an.fftSize) : null,
         };
         return;
       } catch (_) {
@@ -605,8 +643,14 @@
     Q.voice.remoteNodes[peerSid] = { fallback: true };
   }
 
-  function analyserRms(an, buf) {
+  function analyserRms(an, buf, fbuf) {
     try {
+      if (fbuf && typeof an.getFloatTimeDomainData === 'function') {
+        an.getFloatTimeDomainData(fbuf);
+        let sum = 0;
+        for (let i = 0; i < fbuf.length; i++) { const d = fbuf[i]; sum += d * d; }
+        return Math.sqrt(sum / fbuf.length);
+      }
       an.getByteTimeDomainData(buf);
       let sum = 0;
       for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; sum += d * d; }
@@ -614,13 +658,19 @@
     } catch (_) { return 0; }
   }
 
+  // Voice-activity thresholds on the processed mic audio. Browser noise suppression
+  // keeps the idle floor very low (~0.002-0.005 RMS); normal speech sits well above 0.02.
+  const LOCAL_SPEAK_RMS = 0.012;
+  const REMOTE_SPEAK_RMS = 0.009;
+  const SPEAK_HOLD_MS = 420;
+
   function updateSpeaking(sid, active) {
     if (!sid) return;
     const nowMs = Date.now();
     const prev = Q.voice.speaking[sid] || { on: false, until: 0 };
     if (active) {
       prev.on = true;
-      prev.until = nowMs + 350;
+      prev.until = nowMs + SPEAK_HOLD_MS;
     } else if (prev.on && nowMs > prev.until) {
       prev.on = false;
     }
@@ -631,17 +681,19 @@
     if (Q.voice.indicatorRaf) return;
     const tick = function () {
       Q.voice.indicatorRaf = 0;
-      if (!Q.voiceActive()) return;
+      if (!Q.voiceActive() && !Q.voice.monitor) return;
       const me = mySid();
-      const micOn = Q.micMode() === 'open' || Q.ptt.active;
-      const localRms = (micOn && Q.micVolume() > 0 && Q.voice.localAnalyser)
-        ? analyserRms(Q.voice.localAnalyser, Q.voice.localBuf) : 0;
-      updateSpeaking(me, localRms > 0.035);
+      if (me) {
+        const micOn = Q.micMode() === 'open' || Q.ptt.active;
+        const localRms = (micOn && Q.micVolume() > 0 && Q.voice.localAnalyser)
+          ? analyserRms(Q.voice.localAnalyser, Q.voice.localBuf, Q.voice.localFloat) : 0;
+        updateSpeaking(me, localRms > LOCAL_SPEAK_RMS);
+      }
       Object.keys(Q.voice.remoteNodes).forEach(function (peer) {
         const node = Q.voice.remoteNodes[peer];
         const rms = (!Q.isPeerMuted(peer) && node && node.an && node.buf)
-          ? analyserRms(node.an, node.buf) : 0;
-        updateSpeaking(peer, rms > 0.03);
+          ? analyserRms(node.an, node.buf, node.fbuf || null) : 0;
+        updateSpeaking(peer, rms > REMOTE_SPEAK_RMS);
       });
       Q.applyVoiceSpeaking();
       Q.voice.indicatorRaf = requestAnimationFrame(tick);
@@ -732,7 +784,9 @@
     const ok = await Q.ensureMic();
     if (!ok) return false;
     if (explicit) {
-      // Explicit Join succeeded: allow auto-maintenance for this tab/session.
+      // Explicit Join succeeded: allow auto-maintenance for this tab/session and
+      // keep the local mic monitor (own speaking icon) on until Leave voice.
+      Q.voice.monitor = true;
       Q.voice.readyForAuto = true;
       try { sessionStorage.setItem('q-voice-ready', '1'); } catch (_) {}
     }
@@ -783,8 +837,41 @@
     return work;
   };
 
+  // Keep the local microphone monitor alive so the player's own speaking icon
+  // works whenever the mic is live — including a solo Play lobby with no peers.
+  Q.startLocalMonitor = async function () {
+    if (Q.voice.disabled) return false;
+    if (!Q.micStream) {
+      if (!Q.voice.readyForAuto) return false;
+      const ok = await Q.ensureMic();
+      if (!ok) return false;
+    }
+    Q.voice.monitor = true;
+    ensureLocalAnalyser();
+    startSpeakingLoop();
+    if (Q.applyVoiceSpeaking) Q.applyVoiceSpeaking();
+    return true;
+  };
+
+  Q.stopLocalMonitor = function () {
+    Q.voice.monitor = false;
+    const me = mySid();
+    if (me) delete Q.voice.speaking[me];
+    if (!Q.voiceActive()) {
+      if (Q.voice.indicatorRaf) { cancelAnimationFrame(Q.voice.indicatorRaf); Q.voice.indicatorRaf = 0; }
+      if (Q.micStream) {
+        Q.micStream.getTracks().forEach(function (t) { t.stop(); });
+        Q.micStream = null;
+      }
+      closeLocalAnalyser();
+      Q.voice.speaking = {};
+    }
+    if (Q.applyVoiceSpeaking) Q.applyVoiceSpeaking();
+  };
+
   Q.leaveVoice = function () {
     Q.voice.disabled = true;
+    Q.voice.monitor = false;
     Q.stopVoice();
   };
 
@@ -880,22 +967,33 @@
       Q.voice.pendingOffer = {};
       Q.voice.sendTrack = null;
       Q.voice.sendStream = null;
-      if (Q.voice.indicatorRaf) {
-        cancelAnimationFrame(Q.voice.indicatorRaf);
-        Q.voice.indicatorRaf = 0;
-      }
       closeOutboundGraph();
       if (Q.voice.remoteCtx) {
         try { Q.voice.remoteCtx.close(); } catch (_) {}
         Q.voice.remoteCtx = null;
       }
       Q.voice.remoteNodes = {};
-      Q.voice.speaking = {};
-      Q.applyVoiceSpeaking();
-      if (Q.micStream) {
-        Q.micStream.getTracks().forEach(function (t) { t.stop(); });
-        Q.micStream = null;
+      const me = mySid();
+      Object.keys(Q.voice.speaking).forEach(function (sid) {
+        if (!(Q.voice.monitor && sid === me)) delete Q.voice.speaking[sid];
+      });
+      if (!Q.voice.monitor) {
+        if (Q.voice.indicatorRaf) {
+          cancelAnimationFrame(Q.voice.indicatorRaf);
+          Q.voice.indicatorRaf = 0;
+        }
+        if (Q.micStream) {
+          Q.micStream.getTracks().forEach(function (t) { t.stop(); });
+          Q.micStream = null;
+        }
+        closeLocalAnalyser();
+        Q.voice.speaking = {};
+      } else {
+        // Stay listening for the player's own voice (solo queue / waiting lobby).
+        ensureLocalAnalyser();
+        startSpeakingLoop();
       }
+      Q.applyVoiceSpeaking();
       Q.applyMicMode();
       voiceStatus('');
       const vb = document.getElementById('voice-btn');

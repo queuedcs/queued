@@ -14,8 +14,8 @@ simulated queues. Zero means zero and says so.
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
 - Friends, direct messages, forum, support tickets with screenshots
 - Cosmetics (free and paid), paid-tenure tiers and Stripe Payment Links for Plus; optional server-side Stripe Checkout when a restricted key is set
-- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, saved mic/headset volumes (0-200%), saved per-player mutes, black speaking mic icon on a talking player's avatar (hidden when silent) and auto-connected voice: 1:1 with your Play lobby friend, all 10 players together in the pre-game/veto match lobby, then teammates only once the game starts (STUN-only; a TURN relay is not configured)
-- Play voice gate: hitting Play opens a microphone + headset + PTT/connection check before the Play tab is visible; microphone, headset/output, PTT key/mode and volumes save to signed-in accounts
+- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, saved mic/headset volumes (0-200%), saved per-player mutes, black speaking mic icon on a talking player's avatar (hidden when silent; your own icon also shows while talking queued solo in Play) and auto-connected voice: 1:1 with your Play lobby friend, all 10 players together in the pre-game/veto match lobby, then teammates only once the game starts (STUN-only; a TURN relay is not configured)
+- Play voice gate: hitting Play opens a microphone + headset + PTT/connection check before the Play tab is visible, including a live decibel meter (-60 to -6 dBFS) with a "We hear you" confirmation so you can verify your microphone is picking up your voice; microphone, headset/output, PTT key/mode and volumes save to signed-in accounts
 - Web app popup on Play: works in any modern browser and opens the same `/lobby` in its own window with no EXE/install; identical session and access-code gate enforced on the backend
 
 ## Structure
