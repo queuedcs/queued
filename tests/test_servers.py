@@ -120,4 +120,18 @@ assert res_bad.returncode == 1
 assert cfg.read_text(encoding="utf-8") == text
 print("set_gslt helper: ok")
 
+# Official server files: usable RCON binding, loopback-only RCON, held warmup.
+tpl = (ROOT / "deploy" / "cs2" / "queued.cfg.example").read_text(encoding="utf-8")
+assert "mp_warmuptime 600" in tpl and "mp_warmup_pausetimer 1" in tpl
+assert "mp_warmuptime_all_players_connected 0" in tpl
+assert "mp_match_end_changelevel 1" in tpl and "mp_match_end_restart 0" in tpl
+assert "mp_endmatch_votenextmap 0" in tpl and "mp_match_restart_delay 10" in tpl
+mode_cfg = (ROOT / "deploy" / "cs2" / "gamemode_competitive_server.cfg").read_text(encoding="utf-8")
+assert "exec queued.cfg" in mode_cfg
+svc = (ROOT / "systemd" / "cs2-server.service").read_text(encoding="utf-8")
+assert "-ip 0.0.0.0" in svc and "-usercon" in svc
+guard = (ROOT / "systemd" / "queued-rcon-guard.service").read_text(encoding="utf-8")
+assert "--dport 27015" in guard and "! -i lo" in guard and "DROP" in guard
+print("official server config/units: ok")
+
 print("SERVERS TEST: ALL PASS")

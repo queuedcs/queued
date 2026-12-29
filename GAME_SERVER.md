@@ -16,12 +16,17 @@ two matches to the same instance.
 
 ## Setup (owner)
 1. Install SteamCMD and download the CS2 dedicated server (app 730) to `~/cs2`.
-2. Sign in to Steam once for the server files, and create a Game Server Login Token (GSLT) for the
-   server account.
-3. Put a `queued.cfg` in `~/cs2/game/csgo/cfg/` with the competitive settings
-   (round time, buy time, overtime, max rounds, `sv_setsteamaccount`).
+2. Create a Game Server Login Token (GSLT) for App ID 730 at
+   https://steamcommunity.com/dev/managegameservers and save it with
+   `python3 owner/set_gslt.py` (hidden prompt, never in chat or Git).
+3. Put `queued.cfg` (from `deploy/cs2/queued.cfg.example`) and
+   `gamemode_competitive_server.cfg` in `~/cs2/game/csgo/cfg/`. The mode
+   `_server.cfg` re-runs `queued.cfg` after Valve's mode defaults, holds warmup
+   until all 10 rostered players connect, and resets the map for the next match.
 4. Forward only UDP 27015 (game) and UDP 27020 (GOTV) on the router to the Linux
-   box's reserved LAN IP. Do not forward TCP 27015: RCON stays on loopback.
+   box's reserved LAN IP. Do not forward TCP 27015. CS2 runs with
+   `-ip 0.0.0.0` so RCON is usable, and `systemd/queued-rcon-guard.service`
+   drops non-loopback TCP 27015 on the host.
 5. Copy `systemd/cs2-server.service` to `~/.config/systemd/user/`, run
    `systemctl --user daemon-reload && systemctl --user enable --now cs2-server.service`.
 6. Register it:

@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=%h/cs2/game
-ExecStart=%h/cs2/game/cs2.sh -dedicated -usercon -port 27015 +game_type 0 +game_mode 1 +map de_mirage +exec queued.cfg
+ExecStart=%h/cs2/game/cs2.sh -dedicated -ip 0.0.0.0 -usercon -port 27015 +game_type 0 +game_mode 1 +map de_mirage +exec queued.cfg
 Restart=always
 RestartSec=10
 # Keep the Queued site responsive even during a match.

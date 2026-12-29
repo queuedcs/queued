@@ -7,6 +7,7 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Events;
+using CounterStrikeSharp.API.Modules.Timers;
 using Microsoft.Extensions.Logging;
 
 namespace QueuedReporter;
@@ -95,6 +96,20 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
     private bool _live;
     private string _matchId = "";
     private string _assignedMatchId = "";
+    private string _targetMap = "";
+    private string _warmupEndedFor = "";
+
+    private static readonly Dictionary<string, string> MapFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Mirage"] = "de_mirage",
+        ["Inferno"] = "de_inferno",
+        ["Nuke"] = "de_nuke",
+        ["Ancient"] = "de_ancient",
+        ["Anubis"] = "de_anubis",
+        ["Dust II"] = "de_dust2",
+        ["Train"] = "de_train",
+        ["Overpass"] = "de_overpass",
+    };
 
     public void OnConfigParsed(QueuedConfig config)
     {
@@ -146,6 +161,7 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
         });
 
         LoadAssignment();
+        AddTimer(2.0f, CheckWarmupReady, TimerFlags.REPEAT);
         if (Config.ServerApiKey.Length == 0)
             Logger.LogWarning("QueuedReporter: ServerApiKey is empty. Set it in the plugin config.");
     }
@@ -181,7 +197,18 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
         _reported = 0;
         _live = false;
         _matchId = "";
+        _targetMap = "";
+        _warmupEndedFor = "";
         _generation++;
+    }
+
+    private static string Cs2MapFile(string? map)
+    {
+        string name = (map ?? "").Trim();
+        if (MapFiles.TryGetValue(name, out var file)) return file;
+        if (name.StartsWith("de_", StringComparison.OrdinalIgnoreCase) || name.StartsWith("cs_", StringComparison.OrdinalIgnoreCase))
+            return name.ToLowerInvariant();
+        return "";
     }
 
     private PlayerTrack EnsurePlayerLocked(string sid, CCSPlayerController? p, int side = 0)
@@ -475,6 +502,7 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
             var match = doc.RootElement.GetProperty("match");
             string id = match.TryGetProperty("id", out var idEl) ? (idEl.GetString() ?? "") : "";
             if (id.Length == 0) return;
+            string cs2Map = Cs2MapFile(match.TryGetProperty("map", out var mapEl) ? mapEl.GetString() : "");
 
             var roster = new HashSet<string>();
             var teamBySteam = new Dictionary<string, string>();
@@ -494,18 +522,75 @@ public class QueuedReporterPlugin : BasePlugin, IPluginConfig<QueuedConfig>
             {
                 if (generation != _generation) return;
                 _matchId = id;
+                _targetMap = cs2Map;
                 _roster.Clear();
                 foreach (var sid in roster) _roster.Add(sid);
                 _teamBySteam.Clear();
                 foreach (var kv in teamBySteam) _teamBySteam[kv.Key] = kv.Value;
                 foreach (var sid in roster) EnsurePlayerLocked(sid, null);
             }
-            Logger.LogInformation("QueuedReporter: tracking match {MatchId} with {Count} players.", id, roster.Count);
+            Logger.LogInformation("QueuedReporter: tracking match {MatchId} with {Count} players (map {Map}).", id, roster.Count, cs2Map.Length > 0 ? cs2Map : "unchanged");
+            if (cs2Map.Length > 0)
+            {
+                Server.NextWorldUpdate(() =>
+                {
+                    lock (_lock)
+                    {
+                        if (generation != _generation || !string.Equals(_targetMap, cs2Map, StringComparison.OrdinalIgnoreCase)) return;
+                    }
+                    if (!string.Equals(Server.MapName, cs2Map, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Logger.LogInformation("QueuedReporter: changing map to {Map} for match {MatchId}.", cs2Map, id);
+                        Server.ExecuteCommand("changelevel " + cs2Map);
+                    }
+                });
+            }
         }
         catch (Exception ex)
         {
             Logger.LogWarning("QueuedReporter: match lookup failed: {Message}", ex.Message);
         }
+    }
+
+    // Ends warmup once every player on the Queued roster is connected and the
+    // server is on the match map. queued.cfg sets a long mp_warmuptime so the
+    // match does not start early with fewer than 10 players.
+    private void CheckWarmupReady()
+    {
+        string assigned;
+        string targetMap;
+        int gen;
+        int rosterCount;
+        lock (_lock)
+        {
+            assigned = _assignedMatchId;
+            if (assigned.Length == 0 || _warmupEndedFor == assigned) return;
+            rosterCount = _roster.Count;
+            if (rosterCount == 0) return;
+            targetMap = _targetMap;
+            gen = _generation;
+        }
+        if (targetMap.Length > 0 && !string.Equals(Server.MapName, targetMap, StringComparison.OrdinalIgnoreCase)) return;
+        var rules = Utilities.GetGameRules();
+        if (rules == null || !rules.WarmupPeriod) return;
+        int connected = 0;
+        foreach (var p in Utilities.GetPlayers())
+        {
+            var sid = Sid(p);
+            if (sid is null) continue;
+            lock (_lock)
+            {
+                if (gen == _generation && _roster.Contains(sid)) connected++;
+            }
+        }
+        if (connected < rosterCount) return;
+        lock (_lock)
+        {
+            if (gen != _generation || _assignedMatchId != assigned || _warmupEndedFor == assigned) return;
+            _warmupEndedFor = assigned;
+        }
+        Logger.LogInformation("QueuedReporter: all {Count} players connected for match {MatchId}; ending warmup.", rosterCount, assigned);
+        Server.ExecuteCommand("mp_warmup_end");
     }
 
     private void FinishMatch()

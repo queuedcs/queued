@@ -132,16 +132,22 @@ The official server is installed by SteamCMD and runs as a systemd user service.
 2. Copy `deploy/cs2/queued.cfg.example` to
    `~/cs2/game/csgo/cfg/queued.cfg` and set `hostname` and `rcon_password` (the
    same value as `CS2_RCON_PASSWORD` in `owner/queued.env`). Leave the GSLT line
-   for the next step.
+   for the next step. Also copy `deploy/cs2/gamemode_competitive_server.cfg` to
+   `~/cs2/game/csgo/cfg/gamemode_competitive_server.cfg`. CS2 runs
+   `server.cfg`, then Valve's `gamemode_competitive.cfg`, then
+   `gamemode_competitive_server.cfg` on every map load; the last file re-runs
+   `queued.cfg` so the Queued warmup and match settings are not overwritten by
+   Valve's defaults.
 3. Install the user service (enable only; it starts after the GSLT is saved):
    ```
    cp systemd/cs2-server.service ~/.config/systemd/user/cs2-server.service
    systemctl --user daemon-reload
    systemctl --user enable cs2-server.service
    ```
-   The unit passes `-usercon` so the server accepts RCON on TCP 27015. It caps
-   the server at 3.5 CPU cores, 6 GB RAM and lower priority so the web app stays
-   responsive.
+   The unit passes `-ip 0.0.0.0` and `-usercon`. Without `-ip 0.0.0.0`, CS2
+   binds RCON TCP to the hostname entry (`127.0.1.1`) instead of a usable
+   address. The unit caps the server at 3.5 CPU cores, 6 GB RAM and lower
+   priority so the web app stays responsive.
 4. Create a Game Server Login Token at
    https://steamcommunity.com/dev/managegameservers (App ID 730) and save it
    without pasting it into chat:
@@ -152,10 +158,17 @@ The official server is installed by SteamCMD and runs as a systemd user service.
    600) and enables/restarts `cs2-server.service`. Check it with
    `systemctl --user status cs2-server.service --no-pager`.
 5. Allow inbound UDP 27015 (game) and 27020 (GOTV) in the firewall/router.
-   Do not forward TCP 27015 on the router. When the app runs on the same box,
-   RCON stays on loopback (`127.0.0.1:27015`): no TCP firewall rule is needed.
-   For a separate app host, allow TCP 27015 only from that host's IP. Never open
-   TCP 27015 to the internet: Source RCON sends the password as plain text.
+   Do not forward TCP 27015 on the router: Source RCON sends the password as
+   plain text. With `-ip 0.0.0.0`, CS2 listens for RCON on TCP 27015 on all
+   interfaces. On the game-server host install the small host firewall unit so
+   only loopback (`127.0.0.1:27015`) can reach RCON:
+   ```
+   sudo cp systemd/queued-rcon-guard.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now queued-rcon-guard.service
+   ```
+   For a separate app host, replace the loopback-only rule with one that allows
+   TCP 27015 only from that host's IP; never open TCP 27015 to the internet.
 6. Register the server in Queued and open matchmaking:
    ```
    python3 owner/add_server.py --region NA --addr <public-ip>:27015 --rcon-addr 127.0.0.1:27015 --label "Official NA" --max-matches 1
@@ -179,10 +192,12 @@ still connect through the public `addr`.
 Set these values:
 - `rcon_password` in `~/cs2/game/csgo/cfg/queued.cfg`.
 - `CS2_RCON_PASSWORD` in `owner/queued.env` with the same value.
-- `-usercon` in the server start line (`systemd/cs2-server.service` has it).
+- `-ip 0.0.0.0 -usercon` in the server start line (`systemd/cs2-server.service`
+  has it). `-ip 0.0.0.0` is required or RCON binds the hostname entry instead.
 - `--rcon-addr 127.0.0.1:27015` on `owner/add_server.py` for a same-box server.
-- Firewall: leave TCP 27015 closed on the router; for a remote app host open it
-  only to that host's IP.
+- Firewall: leave TCP 27015 closed on the router; `queued-rcon-guard.service`
+  drops non-loopback TCP 27015 on the game host. For a remote app host allow it
+  only from that host's IP.
 
 When the push works, the plugin replies `Queued match set to <matchId>` and the
 app records a `match_start` row in `server_events` with `processed=1`. If the
@@ -209,9 +224,21 @@ If no push arrives, the plugin falls back to the active match for `ServerAddr`
 or the fixed `MatchId` in its config. The console command `css_queued_match`
 stays available as a manual fallback.
 
-1. Install Metamod:Source 2.x and CounterStrikeSharp (the `with-runtime` build)
-   into `~/cs2/game/csgo/addons/`, and add the Metamod line to
-   `~/cs2/game/csgo/gameinfo.gi` as their install guides say.
+1. Install Metamod:Source **2.0 dev** (not the 1.12 stable build, which is for
+   Source 1 and will not load in CS2) and CounterStrikeSharp (the
+   `with-runtime` build) into `~/cs2/game/csgo/`:
+   - Download `mmsource-2.0.0-git1494-linux.tar.gz` (or a newer 2.0.0 dev build)
+     from https://www.sourcemm.net/downloads.php?branch=master and extract its
+     `addons/` into `~/cs2/game/csgo/`.
+   - Download the CounterStrikeSharp `with-runtime` Linux zip and extract its
+     `addons/` into `~/cs2/game/csgo/`. This must add
+     `addons/counterstrikesharp/` **and**
+     `addons/metamod/counterstrikesharp.vdf`; without the vdf Metamod loads but
+     CounterStrikeSharp does not.
+   - In `~/cs2/game/csgo/gameinfo.gi`, add
+     `Game	csgo/addons/metamod` directly under the
+     `Game_LowViolence csgo_lv` line, **before** `Game csgo`. Metamod must be
+     the first SearchPaths entry or it will not load.
 2. Install the .NET 10 SDK on the host or build on another machine. The
    CounterStrikeSharp 1.0.381 `with-runtime` build runs on .NET 10, so the
    plugin targets `net10.0` (for a different CounterStrikeSharp release, change

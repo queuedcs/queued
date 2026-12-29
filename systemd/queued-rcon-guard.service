@@ -1,0 +1,16 @@
+[Unit]
+Description=Queued: allow CS2 RCON TCP 27015 only from loopback
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+# CS2 needs -ip 0.0.0.0 so its RCON listener does not bind to the 127.0.1.1
+# hostname entry. That also binds TCP 27015 on all interfaces, so drop
+# non-loopback RCON before any other input rules. The router must still never
+# forward TCP 27015.
+ExecStart=/bin/sh -c '/usr/sbin/iptables -C INPUT -p tcp --dport 27015 ! -i lo -j DROP 2>/dev/null || /usr/sbin/iptables -I INPUT 1 -p tcp --dport 27015 ! -i lo -j DROP'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

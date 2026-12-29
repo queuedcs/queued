@@ -19,5 +19,20 @@ mp_freezetime 15
 mp_buytime 20
 mp_roundtime 1.92
 
-// Keep the server ready for match assignment.
+// Match flow: hold warmup until QueuedReporter switches to the vetoed map and
+// sees all 10 rostered players connected, then it runs mp_warmup_end. Disable
+// CS2's own end-warmup shortcut so a full server with the wrong players cannot
+// start the match. (CS2 uses mp_warmuptime; mp_warmup_period is not a CS2 cvar.)
+mp_warmuptime 600
+mp_warmup_pausetimer 1
+mp_warmuptime_all_players_connected 0
+
+// After the result is reported, load a fresh map and hold warmup for the next
+// Queued match. Never run the end-of-match map vote on the official server.
+mp_endmatch_votenextmap 0
+mp_match_end_changelevel 1
+mp_match_end_restart 0
+mp_match_restart_delay 10
+
+// Keep the server ready for match assignment (public, not LAN).
 sv_lan 0
