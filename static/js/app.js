@@ -522,8 +522,8 @@
     const items = [
       ['/', 'Home'],
       ['/lobby', 'Play'],
-      ['/leaderboard', 'Rankings'],
-      ['/compare', 'Compare'],
+      ['/leaderboard', 'Leaderboards'],
+      ['/compare', 'Players'],
       ['/friends', 'Friends'],
       ['/forum', 'Forum'],
       ['/support', 'Support'],
@@ -577,7 +577,7 @@
     footer.className = 'site-footer';
     footer.innerHTML = '<div class="wrap footer-row">' +
       '<div><strong style="color:var(--text);letter-spacing:.1em">QUEUED</strong> · Invite-only solo queue ranking platform. Verified Steam identities, real matches, real stats.</div>' +
-      '<div class="footer-links"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/lobby">Play</a><a href="/leaderboard">Rankings</a><a href="/compare">Compare</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a></div>' +
+      '<div class="footer-links"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/lobby">Play</a><a href="/leaderboard">Leaderboards</a><a href="/compare">Players</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a></div>' +
       '</div>';
     document.body.appendChild(footer);
 

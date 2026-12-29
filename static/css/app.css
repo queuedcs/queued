@@ -592,6 +592,48 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 720px) { .compare-grid { grid-template-columns: 1fr; } }
+/* Players page: compare slots + autofill + all-accounts directory. */
+.players-head { align-items: flex-end; }
+.players-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+.players-main { min-width: 0; }
+.players-directory-panel { min-width: 0; }
+@media (max-width: 960px) { .players-layout { grid-template-columns: 1fr; } }
+.compare-panel { margin-bottom: 20px; }
+.compare-panel-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.compare-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 720px) { .compare-slots { grid-template-columns: 1fr; } }
+.compare-slot { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 13px; min-width: 0; }
+.compare-slot.filled { border-color: var(--line-bright); }
+.compare-slot.is-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft); }
+.compare-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.compare-slot-head .eyebrow { font-size: 11px; letter-spacing: .2em; }
+.compare-slot-picked { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.compare-slot-picked[hidden] { display: none; }
+.compare-picked-main { min-width: 0; flex: 1; }
+.compare-picked-main strong { display: block; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compare-picked-main .tiny { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compare-slot-picker { position: relative; }
+.compare-slot-picker[hidden] { display: none; }
+.compare-slot-picker input { width: 100%; }
+.player-suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; background: var(--panel); border: 1px solid var(--line-bright); border-radius: 8px; box-shadow: var(--shadow); max-height: 270px; overflow-y: auto; padding: 4px; }
+.player-suggest[hidden] { display: none; }
+.player-suggest-item { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 7px 8px; color: var(--text-2); cursor: pointer; }
+.player-suggest-item:hover, .player-suggest-item.active { background: var(--accent-soft); color: var(--text); }
+.ps-avatar { width: 28px; height: 28px; border-radius: 5px; flex: none; display: grid; place-items: center; background: var(--panel-3); color: var(--accent); font-family: var(--font-display); font-weight: 700; font-size: 12px; border: 1px solid var(--line); overflow: hidden; }
+.ps-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ps-main strong { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-main .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-directory { display: flex; flex-direction: column; gap: 8px; max-height: 600px; overflow-y: auto; padding-right: 2px; }
+.player-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; }
+.player-row.in-slot { border-color: var(--line-bright); background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel-2)); }
+.player-row-main { flex: 1; min-width: 0; }
+.player-row-main strong { display: block; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-row-main .tiny { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-row-actions { display: flex; gap: 5px; flex: none; }
+.player-row-actions .btn { min-width: 30px; padding: 4px 8px; }
+.player-row-actions .btn.active { background: var(--accent); color: #06101e; border-color: var(--accent); }
+[data-theme="light"] .player-row-actions .btn.active { color: #fff; }
 .profile-head {
   display: flex; gap: 22px; align-items: center; padding: 24px 26px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 12px 12px; flex-wrap: wrap;
@@ -1188,7 +1230,7 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 
 /* ---------- Home + Play Season One banners: cinematic pre-season block (same outer size) ---------- */
-:is(#season-strip, #season-play) .season-banner {
+:is(#season-strip, #season-play, #season-panel) .season-banner {
   border-color: color-mix(in srgb, var(--accent) 46%, var(--line-bright));
   background:
     radial-gradient(120% 190% at 0% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 52%),
@@ -1196,14 +1238,14 @@ tbody tr:hover { background: var(--accent-soft); }
     linear-gradient(120deg, color-mix(in srgb, var(--panel-2) 84%, var(--accent) 16%), var(--bg-2) 52%, color-mix(in srgb, var(--panel-2) 84%, var(--gold) 16%));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 16px 36px rgba(2, 8, 18, .32), 0 0 26px color-mix(in srgb, var(--accent) 12%, transparent);
 }
-:is(#season-strip, #season-play) .season-banner::before {
+:is(#season-strip, #season-play, #season-panel) .season-banner::before {
   inset: -45% -10%;
   background: conic-gradient(from 120deg at 28% 42%, transparent 0deg, color-mix(in srgb, var(--accent) 24%, transparent) 70deg, transparent 150deg, color-mix(in srgb, var(--gold) 18%, transparent) 230deg, transparent 320deg, transparent 360deg);
   filter: blur(16px); opacity: .85;
   transform: translate3d(-3%, 0, 0) scale(1.05);
   animation: seasonDrift 13s ease-in-out infinite alternate;
 }
-:is(#season-strip, #season-play) .season-banner::after {
+:is(#season-strip, #season-play, #season-panel) .season-banner::after {
   content: ""; position: absolute; top: -35%; bottom: -35%; left: 0; width: 20%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .10), transparent);
   transform: translateX(-170%) skewX(-22deg); pointer-events: none;
@@ -1217,16 +1259,16 @@ tbody tr:hover { background: var(--accent-soft); }
   0%, 58% { transform: translateX(-170%) skewX(-22deg); }
   100% { transform: translateX(560%) skewX(-22deg); }
 }
-:is(#season-strip, #season-play) .season-copy, :is(#season-strip, #season-play) .season-clock { z-index: 1; }
-:is(#season-strip, #season-play) .season-copy::before {
+:is(#season-strip, #season-play, #season-panel) .season-copy, :is(#season-strip, #season-play, #season-panel) .season-clock { z-index: 1; }
+:is(#season-strip, #season-play, #season-panel) .season-copy::before {
   content: ""; position: absolute; left: -16px; top: 3px; bottom: 3px; width: 3px; border-radius: 3px;
   background: linear-gradient(180deg, var(--cyan), var(--accent) 48%, var(--gold));
   box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent);
 }
-:is(#season-strip, #season-play) .season-kicker {
+:is(#season-strip, #season-play, #season-panel) .season-kicker {
   position: relative; padding-left: 17px; color: var(--gold); letter-spacing: .24em;
 }
-:is(#season-strip, #season-play) .season-kicker::before {
+:is(#season-strip, #season-play, #season-panel) .season-kicker::before {
   content: ""; position: absolute; left: 0; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
   background: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 24%, transparent), 0 0 12px color-mix(in srgb, var(--gold) 65%, transparent);
   animation: seasonDot 2.4s ease-out infinite;
@@ -1237,24 +1279,24 @@ tbody tr:hover { background: var(--accent-soft); }
   100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 0%, transparent), 0 0 12px color-mix(in srgb, var(--gold) 65%, transparent); }
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  :is(#season-strip, #season-play) .season-hype {
+  :is(#season-strip, #season-play, #season-panel) .season-hype {
     background-image: linear-gradient(92deg, #ffffff 0%, #cfe4ff 48%, var(--accent) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   }
-  :is(#season-strip, #season-play) .season-count {
+  :is(#season-strip, #season-play, #season-panel) .season-count {
     background-image: linear-gradient(180deg, #fff2cb 0%, #eac97f 46%, var(--gold) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   }
 }
-:is(#season-strip, #season-play) .season-dates { color: var(--text-2); }
-:is(#season-strip, #season-play) .season-clock-label { color: var(--gold); letter-spacing: .24em; }
-:is(#season-strip, #season-play) .season-count { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 32%, transparent)); }
-:is(#season-strip, #season-play) .season-clock::before {
+:is(#season-strip, #season-play, #season-panel) .season-dates { color: var(--text-2); }
+:is(#season-strip, #season-play, #season-panel) .season-clock-label { color: var(--gold); letter-spacing: .24em; }
+:is(#season-strip, #season-play, #season-panel) .season-count { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 32%, transparent)); }
+:is(#season-strip, #season-play, #season-panel) .season-clock::before {
   content: ""; position: absolute; right: -26px; top: 50%; width: 190px; height: 190px; margin-top: -95px; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--gold) 26%, transparent) 0%, transparent 68%);
   pointer-events: none; z-index: -1;
 }
-[data-theme="light"] :is(#season-strip, #season-play) .season-banner {
+[data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-banner {
   border-color: var(--line-bright);
   background:
     radial-gradient(120% 190% at 0% 0%, rgba(47, 127, 207, .16), transparent 55%),
@@ -1262,29 +1304,33 @@ tbody tr:hover { background: var(--accent-soft); }
     linear-gradient(120deg, #fffdf8, #eef4fb 52%, #fbf4e6);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 12px 26px rgba(23, 33, 47, .10);
 }
-[data-theme="light"] :is(#season-strip, #season-play) .season-banner::before { opacity: .45; }
-[data-theme="light"] :is(#season-strip, #season-play) .season-banner::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); }
+[data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-banner::before { opacity: .45; }
+[data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-banner::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  [data-theme="light"] :is(#season-strip, #season-play) .season-hype {
+  [data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-hype {
     background-image: linear-gradient(92deg, #17212f 0%, #1e4b7a 52%, #2f7fcf 100%);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent;
   }
-  [data-theme="light"] :is(#season-strip, #season-play) .season-count {
+  [data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-count {
     background-image: linear-gradient(180deg, #9a7728 0%, #7a5c17 55%, #6b4f12 100%);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent;
   }
 }
-[data-theme="light"] :is(#season-strip, #season-play) .season-count { filter: none; }
-[data-theme="light"] :is(#season-strip, #season-play) .season-clock::before { background: radial-gradient(circle, rgba(200, 165, 94, .22) 0%, transparent 68%); }
+[data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-count { filter: none; }
+[data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-clock::before { background: radial-gradient(circle, rgba(200, 165, 94, .22) 0%, transparent 68%); }
 @media (prefers-reduced-motion: reduce) {
-  :is(#season-strip, #season-play) .season-banner::before, :is(#season-strip, #season-play) .season-banner::after, :is(#season-strip, #season-play) .season-kicker::before { animation: none; }
+  :is(#season-strip, #season-play, #season-panel) .season-banner::before, :is(#season-strip, #season-play, #season-panel) .season-banner::after, :is(#season-strip, #season-play, #season-panel) .season-kicker::before { animation: none; }
 }
 /* Home "Get ready to play" banner sits still: no sheen swipe, aurora drift or dot pulse (Play card keeps its motion). */
 #season-strip .season-banner::after { display: none; animation: none; }
 #season-strip .season-banner::before { animation: none; }
 #season-strip .season-kicker::before { animation: none; }
+/* Leaderboard banner matches the home banner look, with only the sheen swipe moving. */
+#season-panel .season-banner::before { animation: none; }
+#season-panel .season-kicker::before { animation: none; }
+#season-panel .season-banner::after { display: block; animation: seasonSheen 6.8s ease-in-out infinite; }
 
 /* ---------- Light theme color polish: dark-blue container outlines, readable accents ---------- */
 /* Server status stays red / green, just darker so it reads on cream. */

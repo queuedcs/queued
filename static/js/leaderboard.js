@@ -100,6 +100,6 @@
   })();
 
   function renderSeason() {
-    Q.seasonBanner(document.getElementById('season-panel'), { hype: 'Get ready for the first climb' });
+    Q.seasonBanner(document.getElementById('season-panel'), { hype: 'Get ready to play' });
   }
 })();

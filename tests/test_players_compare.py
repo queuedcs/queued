@@ -1,0 +1,136 @@
+"""Players page: all-account directory API + two-slot autofill compare UI wiring."""
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import app  # noqa: E402
+import db  # noqa: E402
+
+TMP = Path("/tmp/qplayerscomparetest")
+shutil.rmtree(TMP, ignore_errors=True)
+TMP.mkdir(parents=True)
+db.DB_FILE = TMP / "queued.db"
+now = db.now()
+
+A = "76561198000080001"
+B = "76561198000080002"
+C = "76561198000080003"
+captured = {}
+
+
+def add_user(conn, sid, qid, name, vanity, elo, region="NA", avatar="/assets/steam.svg"):
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,display_name,vanity,avatar,created_at,last_seen_at,region,elo,peak_elo) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (sid, qid, "PLC" + str(qid).zfill(5), name, vanity, avatar, now, now, region, elo, elo),
+    )
+
+
+def api_get(uid, path):
+    captured.clear()
+    h = object.__new__(app.Handler)
+    h.headers = {}
+    h.client_address = ("127.0.0.1", 12345)
+    h.send_json = lambda obj, status=200, headers=None: captured.update(obj=obj, status=status)
+    h.current_user = lambda conn: (uid, "tok")
+    h.api_get(path, {})
+    return captured.get("status"), captured.get("obj")
+
+
+with db.connect() as conn:
+    conn.executescript(db.SCHEMA)
+    db.migrate(conn)
+    add_user(conn, A, 1, "Zulu Tester", "zulu", 1120)
+    add_user(conn, B, 2, "Alpha Tester", "alpha", 1000, region="EU")
+    add_user(conn, C, 3, "Mike Tester", "", 1040, region="ASIA")
+    # Non-Steam / non-account row must not appear in the real account directory.
+    conn.execute(
+        "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) "
+        "VALUES ('not-a-steamid', 4, 'PLCBAD01', 'Not An Account', ?, ?, 'NA')",
+        (now, now),
+    )
+    conn.commit()
+
+    # Signed-out cannot read the directory.
+    st, data = api_get(None, "/api/players")
+    assert st == 401 and "sign in" in data.get("error", "").lower(), (st, data)
+
+    # Signed-in gets every real Steam account, sorted by display name, excluding non-accounts.
+    st, data = api_get(A, "/api/players")
+    print("players api:", st, data.get("count"), [p.get("display_name") for p in data.get("players", [])])
+    assert st == 200 and data["count"] == 3 and len(data["players"]) == 3
+    names = [p["display_name"] for p in data["players"]]
+    assert names == ["Alpha Tester", "Mike Tester", "Zulu Tester"], names
+    assert {p["steamid64"] for p in data["players"]} == {A, B, C}
+    by = {p["steamid64"]: p for p in data["players"]}
+    assert by[A]["vanity"] == "zulu" and by[B]["vanity"] == "alpha" and by[C]["vanity"] == ""
+    assert by[A]["qidLabel"] == "Q1" and by[A]["region"] == "NA" and by[A]["elo"] == 1120
+    assert by[B]["region"] == "EU" and by[C]["region"] == "ASIA"
+    for p in data["players"]:
+        for k in ("steamid64", "display_name", "avatar", "vanity", "qidLabel", "rank", "elo", "region"):
+            assert k in p, (k, p)
+        for secret in ("invite_code", "invited_by", "accessCode", "voiceMutes", "blockedPlayers",
+                       "discord_id", "discordName", "email", "password"):
+            assert secret not in p, "players directory leaked " + secret
+    print("players directory API (all real accounts, safe fields): ok")
+
+# ---------- Static compare/players page checks ----------
+def text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+html = text("static/compare.html")
+for needle in (
+    "<title>Players · Queued</title>",
+    '<div class="eyebrow">Player database</div>',
+    ">Player database and compare</h1>",
+    'id="compare-slots"', 'class="compare-slot" data-slot="a"', 'class="compare-slot" data-slot="b"',
+    'id="a"', 'id="b"', 'id="suggest-a"', 'id="suggest-b"',
+    'id="compare-slot-status"', 'id="clear-compare"', 'data-remove="a"', 'data-remove="b"',
+    'id="result"', 'id="player-search"', 'id="player-directory"', 'id="player-directory-empty"',
+    'id="player-count"', 'id="player-count-pill"',
+    "/js/charts.js", "/js/compare.js",
+):
+    assert needle in html, "compare.html missing " + needle
+for old in ("Head to head", "Compare players", 'id="go"', "Enter two Queued players"):
+    assert old not in html, "compare.html still has old design text " + old
+
+js = text("static/js/compare.js")
+for needle in (
+    "/api/players", "function matchesQuery", "function renderSuggest", "function hideSuggest",
+    "if (!list.length) {", "hideSuggest(slot);", "otherSid", "p.steamid64 === otherSid",
+    "function pickPlayer", "function removeSlot", "function clearSlots", "function syncUrl",
+    "history.replaceState", "data-slot-pick", "data-pick-sid", "data-swap-slot",
+    "aria-expanded", "ArrowDown", "ArrowUp", "Escape", "player-directory-empty",
+    "Q.requireSignIn('/compare')", "Q.get('/api/profile/'", "Q.drawCompareRadar",
+    "No players match", "account",
+):
+    assert needle in js, "compare.js missing " + needle
+assert "Enter their vanity URL or SteamID64 to compare real stats." not in js
+assert "fake" not in js.lower() and "sample" not in js.lower()
+
+css = text("static/css/app.css")
+for needle in (
+    ".players-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);",
+    "@media (max-width: 960px) { .players-layout { grid-template-columns: 1fr; } }",
+    ".compare-slots { display: grid; grid-template-columns: 1fr 1fr;",
+    ".compare-slot-picked", ".compare-picked-main", ".compare-slot-picker",
+    ".player-suggest { position: absolute;", ".player-suggest[hidden] { display: none; }",
+    ".player-suggest-item:hover, .player-suggest-item.active",
+    ".player-directory {", ".player-row {", ".player-row.in-slot",
+    ".player-row-actions .btn.active",
+    '[data-theme="light"] .player-row-actions .btn.active',
+):
+    assert needle in css, "app.css missing compare players style " + needle
+
+# FAQ title + leaderboard copy/style wiring live in the pages too.
+home = text("static/index.html")
+assert "<h2>Frequently Asked Questions</h2>" in home and "CS2 solo queue questions" not in home
+lb = text("static/leaderboard.html")
+assert ">Leaderboard</h1>" in lb and "CS2 Rankings" not in lb
+lb_js = text("static/js/leaderboard.js")
+assert "Q.seasonBanner(document.getElementById('season-panel'), { hype: 'Get ready to play' })" in lb_js
+print("compare/players redesign + FAQ title + Leaderboard copy wiring: ok")
+print("PLAYERS COMPARE TEST: ALL PASS")

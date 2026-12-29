@@ -2127,6 +2127,27 @@ class Handler(BaseHTTPRequestHandler):
                     out.append(d)
                 self.send_json({"region": region, "mode": "solo", "players": out, "rewards": rewards})
                 return
+            if path == "/api/players":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                if not rate_ok(sid, "players-directory", 120, 60):
+                    self.send_json({"error": "Too many player lookups. Try again shortly."}, 429)
+                    return
+                rows = conn.execute(
+                    "SELECT steamid64, vanity FROM users WHERE steamid64 GLOB ?",
+                    (STEAM_ID_GLOB,),
+                ).fetchall()
+                players = []
+                for r in rows:
+                    ag = agent_of(conn, r["steamid64"])
+                    if not ag:
+                        continue
+                    ag["vanity"] = r["vanity"] or ""
+                    players.append(ag)
+                players.sort(key=lambda p: ((p.get("display_name") or "").lower(), p["steamid64"]))
+                self.send_json({"players": players, "count": len(players)})
+                return
             if path.startswith("/api/profile/"):
                 if not rate_ok("ip:" + self.client_ip(), "profile-lookup", 120, 600):
                     self.send_json({"error": "Too many lookups. Try again later."}, 429)

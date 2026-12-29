@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Compare players · Queued</title>
+  <title>Players · Queued</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -14,15 +14,47 @@
 <body>
 <div class="page">
   <main class="wrap" style="padding:36px 0 20px">
-    <div class="section-head"><div><div class="eyebrow">Head to head</div><h1 style="font-size:clamp(30px,5vw,48px)">Compare players</h1></div></div>
-    <div class="panel" style="margin-bottom:20px">
-      <div class="form-row" style="align-items:end">
-        <div class="field" style="margin:0"><label>Player A (vanity or SteamID64)</label><input id="a" type="text" placeholder="your-tag or 76561198..."></div>
-        <div class="field" style="margin:0"><label>Player B (vanity or SteamID64)</label><input id="b" type="text" placeholder="their-tag or 76561198..."></div>
-        <button class="btn btn-primary" id="go">Compare</button>
-      </div>
+    <div class="section-head players-head">
+      <div><div class="eyebrow">Player database</div><h1 style="font-size:clamp(30px,5vw,48px)">Player database and compare</h1></div>
+      <span class="pill pill-muted" id="player-count-pill">Loading players…</span>
     </div>
-    <div id="result"><div class="empty"><strong>Enter two Queued players</strong>Only real platform profiles and confirmed match stats are compared.</div></div>
+    <div class="players-layout">
+      <div class="players-main">
+        <div class="panel compare-panel">
+          <div class="panel-head"><h3>Compare slots</h3>
+            <div class="compare-panel-tools">
+              <span class="pill pill-muted" id="compare-slot-status">0 / 2 selected</span>
+              <button class="btn btn-sm btn-ghost" id="clear-compare" type="button" hidden>Clear both</button>
+            </div>
+          </div>
+          <div class="compare-slots" id="compare-slots">
+            <div class="compare-slot" data-slot="a">
+              <div class="compare-slot-head"><span class="eyebrow">Player A</span><button class="btn btn-sm btn-ghost compare-remove" data-remove="a" type="button" hidden>Remove</button></div>
+              <div class="compare-slot-picked" data-picked="a" hidden></div>
+              <div class="compare-slot-picker" data-picker="a">
+                <input id="a" type="text" autocomplete="off" spellcheck="false" placeholder="Search players by name, vanity, QID or SteamID64" aria-label="Add Player A" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-a">
+                <div class="player-suggest" id="suggest-a" role="listbox" hidden></div>
+              </div>
+            </div>
+            <div class="compare-slot" data-slot="b">
+              <div class="compare-slot-head"><span class="eyebrow">Player B</span><button class="btn btn-sm btn-ghost compare-remove" data-remove="b" type="button" hidden>Remove</button></div>
+              <div class="compare-slot-picked" data-picked="b" hidden></div>
+              <div class="compare-slot-picker" data-picker="b">
+                <input id="b" type="text" autocomplete="off" spellcheck="false" placeholder="Search players by name, vanity, QID or SteamID64" aria-label="Add Player B" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-b">
+                <div class="player-suggest" id="suggest-b" role="listbox" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="result"><div class="empty"><strong>Pick two players to compare</strong>Search a slot above or add players from the database list.</div></div>
+      </div>
+      <aside class="panel players-directory-panel" aria-label="All Queued players">
+        <div class="panel-head"><h3>All players</h3><span class="pill pill-muted" id="player-count">0 accounts</span></div>
+        <div class="field" style="margin-bottom:10px"><label for="player-search">Search player database</label><input id="player-search" type="text" autocomplete="off" spellcheck="false" placeholder="Name, vanity, QID or SteamID64…"></div>
+        <div id="player-directory" class="player-directory"></div>
+        <div id="player-directory-empty" class="empty" hidden><strong>No players match</strong>Try a different name, vanity, QID or SteamID64.</div>
+      </aside>
+    </div>
   </main>
 </div>
 <script src="/js/api.js"></script>

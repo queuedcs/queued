@@ -97,8 +97,8 @@ wm_block = wm_block[:wm_block.index('}')]
 assert 'color: var(--gold);' in wm_block and '-webkit-text-stroke' not in wm_block, "top-rank #1 watermark should be filled gold in every theme"
 print("home 3 stat cards + exclusive top-rank champion card: ok")
 
-# Home + Play Season One banner restyle is scoped to #season-strip / #season-play and keeps the base size metrics.
-sel = ":is(#season-strip, #season-play)"
+# Home + Play + Leaderboard Season One banner restyle is scoped to the season containers and keeps the base size metrics.
+sel = ":is(#season-strip, #season-play, #season-panel)"
 for needle in (
     sel + " .season-banner {", sel + " .season-banner::before", sel + " .season-banner::after",
     "@keyframes seasonDrift", "@keyframes seasonSheen", "@keyframes seasonDot",
@@ -115,7 +115,14 @@ for needle in (
     "#season-strip .season-kicker::before { animation: none; }",
 ):
     assert needle in home_css, "home season banner should sit still: missing " + needle
-print("home + Play Season One banner restyle (size preserved, home static): ok")
+# Leaderboard banner matches the home look but keeps only the sheen swipe moving.
+for needle in (
+    "#season-panel .season-banner::before { animation: none; }",
+    "#season-panel .season-kicker::before { animation: none; }",
+    "#season-panel .season-banner::after { display: block; animation: seasonSheen 6.8s ease-in-out infinite; }",
+):
+    assert needle in home_css, "leaderboard season banner should only swipe: missing " + needle
+print("home + Play + Leaderboard Season One banner styles (home static, leaderboard swipe only): ok")
 
 # Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,
 # access code from a verified player's profile and the one-match queue code reward.
@@ -129,7 +136,18 @@ for needle in (
 ):
     assert needle in hero_lead, "home hero lead missing " + needle
 assert "cs2" not in hero_lead.lower(), "hero lead should stay brand-first (no CS2)"
-print("home hero lead copy: ok")
+assert "<h2>Frequently Asked Questions</h2>" in home and "CS2 solo queue questions" not in home
+print("home hero lead copy + FAQ title: ok")
+
+# Nav labels: Leaderboards tab and Players tab (plus footer links follow).
+app_js = (ROOT / "static" / "js" / "app.js").read_text(encoding="utf-8")
+for needle in (
+    "['/leaderboard', 'Leaderboards']", "['/compare', 'Players']",
+    '<a href="/leaderboard">Leaderboards</a>', '<a href="/compare">Players</a>',
+):
+    assert needle in app_js, "app.js missing updated nav/footer label " + needle
+assert "['/leaderboard', 'Rankings']" not in app_js and "['/compare', 'Compare']" not in app_js
+print("Leaderboards + Players tab labels: ok")
 
 # Home copy edits: community-first How it works heading styled to fit,
 # and card kickers without number prefixes.
@@ -149,6 +167,9 @@ assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card.jpg
 assert "CS2 solo queue" in hiw and "FAQPage" in hiw
 lb = (ROOT / "static" / "leaderboard.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/leaderboard"' in lb and "CS2 Leaderboard" in lb
+assert ">Leaderboard</h1>" in lb and "CS2 Rankings" not in lb
+lb_js = (ROOT / "static" / "js" / "leaderboard.js").read_text(encoding="utf-8")
+assert "hype: 'Get ready to play'" in lb_js and "first climb" not in lb_js
 fo = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/forum"' in fo and 'name="robots" content="index,follow"' in fo
 for name in ("signin.html", "lobby.html", "match.html", "account.html", "friends.html", "support.html", "shop.html", "upgrade.html", "compare.html"):
