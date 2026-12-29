@@ -671,8 +671,20 @@ Also fixed a startup-order schema bug where an index referenced a migrated colum
 | Staff naming | `COFOUNDER_STEAMID64` → `STAFF_STEAMID64` (legacy env still mapped on load); `is_cofounder`/`is_founder` → `is_staff`/`has_full_access`; API `isCofounder` → `isStaff`; CSS `.cofounder-chip` → `.staff-chip`; UI copy says creator and staff | `test_wave3.py` + `test_founders.py`: staff keeps Plus, full catalog and uploads; no stale naming in runtime code/static assets |
 | Unused IPC removed | Deleted `queued:browser-login` handler (Electron `main.js`) and `browserLogin` preload bridge; `preload.js` exposes only the static `queuedClient` marker; dropped `ipcMain`/`net` imports and `?client=1` start param | Node syntax checks; `test_wave3.py` static audit; client sign-in uses the signed web handshake from Wave 2 |
 
+## Reviewed zip integration: audit finalization (commit 6a9e856)
+
+The reviewed zip was extracted to a separate folder and every changed/new file was reviewed before replacing the working tree.
+
+| Area | Result | Verified |
+|------|--------|----------|
+| EXE client removal | Deleted `desktop/electron/`, `.github/workflows/build-client.yml`, `static/assets/Queued-Client.bat`; removed `/api/client/download`, `/api/client/info`, client-required-play gate, download button, client hash and auto-connect; check + tests forbid EXE artifacts in the project | `check.py`, `test_wave2.py`, `test_wave3.py`, `smoke.py` |
+| Security and correctness | `/healthz`; proxy-aware client IPs; safe local redirects; invite codes no longer resolve as public profile/friend IDs; rate limits on friend adds/referrals/profile lookups; Steam OpenID endpoint check; server-result-only ELO with atomic finalization; public config hides `serverAddr`; signed-in-only match list; staff ticket/attachment review; Steam jpg/webp icon cache; Stripe item-period and price hardening; lobby referral/locked fixes | all 8 test suites |
+| CS2 hosting | `cs2_rcon.py`, `cs2-plugin/QueuedReporter` CounterStrikeSharp plugin, `/api/server/match`, RCON match-start push/retry, `match_end` processing; `Dockerfile`, `docker-compose.yml`, `deploy/` docs/examples, updated systemd units | `test_cs2_plugin.py` (plugin C# not compiled locally; no CS2/.NET on this box) |
+| Merge fixes on top of zip | Kept `/shared` streaming link route + `tests/test_shared.py`; fixed friend-add UI copy after invite-code lookup removal; updated plugin/docs defaults to `www.queuedcs.com`; fixed cloudflared unit path; added `test_cs2_plugin.py` + `test_shared.py` to CI; removed dead `client-download` code | `check.py`, `test_shared.py`, live smoke |
+| Live deployment | `queued.service` active; `/healthz` 200; client endpoints 404; staff/creator profiles intact; shared zip link serves reviewed zip (`31cd1049…`); DB backups kept; orphaned server/PC EXE artifacts removed | live `check.py` + `smoke.py` |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
 - Real data only: 2 real Steam users, 0 matches, verified revenue $0.00.
-- Client EXE must be rebuilt after Wave 2/3 to pick up the signed handshake and removed IPC; existing sessions sign in once more.
+- The Windows Electron client has been removed from the setup. The web app runs in the browser; existing browser sessions stay valid.
