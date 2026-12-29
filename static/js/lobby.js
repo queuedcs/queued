@@ -360,17 +360,7 @@
       if (status) status.textContent = 'Web app window active';
       return;
     }
-    const kind = Q.browserKind ? Q.browserKind() : 'other';
-    const line = kind === 'chrome'
-      ? 'Chrome: opens its own pop-up window. You can also install from the address bar.'
-      : kind === 'edge'
-        ? 'Edge: opens its own pop-up window. You can also install from the address bar.'
-        : kind === 'firefox'
-          ? 'Firefox: opens a pop-up window. Firefox has no install prompt, so this is the web app.'
-          : kind === 'safari'
-            ? 'Safari: opens a pop-up window, or use Share > Add to Home Screen.'
-            : 'Opens in its own browser window. Works in Chrome, Edge and Firefox.';
-    if (note) note.textContent = 'No download, no install, no EXE. Same Steam sign-in and access-code gate. ' + line;
+    if (note) note.textContent = 'No download, no install, no EXE. Opens in its own window in any browser — same Steam sign-in and access-code gate.';
     if (status) status.textContent = '';
   }
 

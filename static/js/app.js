@@ -26,16 +26,6 @@
       '<span>' + Q.esc(label || 'Sign in through Steam') + '</span></a>';
   };
 
-  Q.browserKind = function () {
-    const ua = navigator.userAgent || '';
-    if (/Edg\//.test(ua)) return 'edge';
-    if (/OPR\//.test(ua)) return 'other';
-    if (/Firefox\//.test(ua)) return 'firefox';
-    if (/Chrome\//.test(ua)) return 'chrome';
-    if (/Safari\//.test(ua)) return 'safari';
-    return 'other';
-  };
-
   Q.isWebAppWindow = function () {
     try { return new URLSearchParams(location.search).get('webapp') === '1'; } catch (_) { return false; }
   };

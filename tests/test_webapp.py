@@ -196,21 +196,23 @@ for needle in (
 
 app_js = text("static/js/app.js")
 for needle in (
-    "Q.browserKind", "Q.isWebAppWindow", "Q.openWebApp", "queued-webapp",
+    "Q.isWebAppWindow", "Q.openWebApp", "queued-webapp",
     "/lobby?webapp=1", "popup=yes", "webapp-window", "Pop-up blocked",
 ):
     assert needle in app_js, "app.js missing " + needle
-for bad in ("Q.openAppWindow", "manifest.webmanifest", "/sw.js", "/api/client/"):
+for bad in ("Q.openAppWindow", "Q.browserKind", "manifest.webmanifest", "/sw.js", "/api/client/"):
     assert bad not in app_js, "app.js should not contain " + bad
 
 lobby_js = text("static/js/lobby.js")
 for needle in (
     "renderMatchStatus", "renderWebAppCard", "open-webapp-btn", "Q.isWebAppWindow",
-    "Chrome:", "Edge:", "Firefox:", "Web app window active", "webapp-note",
+    "Web app window active", "webapp-note", "any browser",
 ):
     assert needle in lobby_js, "lobby.js missing " + needle
 assert "Matchmaking opens when the Queued game server is live." in lobby_js
 assert "notice('Matchmaking opens" not in lobby_js
+assert "'Chrome:'" not in lobby_js and "'Edge:'" not in lobby_js and "'Firefox:'" not in lobby_js
+assert "browserKind" not in lobby_js
 
 css = text("static/css/app.css")
 for needle in (
