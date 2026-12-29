@@ -47,6 +47,8 @@ _wake = threading.Event()
 _last_orphan_sweep = 0.0
 _last_delete_attempt: dict[str, float] = {}
 _last_poll_error: dict[str, float] = {}
+_ended_seen: dict[str, float] = {}
+END_GRACE_SECONDS = 25.0  # keep the duplicate briefly after match_ended for the end screen/GOTV flush
 
 
 class DatHostError(Exception):
@@ -283,7 +285,19 @@ def _is_canceled(match: dict) -> bool:
 def _is_finished(match: dict) -> bool:
     if match.get("finished") is True:
         return True
-    return _has_event(match, "match_ended") and not _is_canceled(match)
+    if _is_canceled(match):
+        return False
+    return _has_event(match, "gotv_stopped") or _has_event(match, "players_exited")
+
+
+def _ended_grace_elapsed(mid: str, match: dict) -> bool:
+    """After match_ended, wait for DatHost's post-match grace before teardown."""
+    if not (_has_event(match, "match_ended") or _has_event(match, "players_exited")):
+        return False
+    if _is_canceled(match):
+        return False
+    first = _ended_seen.setdefault(mid, time.monotonic())
+    return time.monotonic() - first >= END_GRACE_SECONDS
 
 
 def _addr_from_server(srv: dict) -> str:
@@ -508,6 +522,7 @@ def _payload_from_match(conn, mid: str, match: dict) -> dict:
 
 def _handle_end(conn, row: dict, match: dict) -> None:
     mid = row["id"]
+    _ended_seen.pop(mid, None)
     local = conn.execute("SELECT state FROM matches WHERE id=?", (mid,)).fetchone()
     if local and local["state"] == "finished":
         _update_match(conn, mid, provision_state="ended")
@@ -544,6 +559,7 @@ def _handle_end(conn, row: dict, match: dict) -> None:
 
 def _handle_cancel(conn, row: dict, match: dict) -> None:
     mid = row["id"]
+    _ended_seen.pop(mid, None)
     reason = str(match.get("cancel_reason") or "Server canceled the match")[:200]
     local = conn.execute("SELECT state FROM matches WHERE id=?", (mid,)).fetchone()
     if local and local["state"] == "finished":
@@ -678,7 +694,7 @@ def _tick_match(conn, row: dict) -> None:
         if _is_canceled(m):
             _handle_cancel(conn, row, m)
             return
-        if _is_finished(m):
+        if _is_finished(m) or _ended_grace_elapsed(mid, m):
             _handle_end(conn, row, m)
             return
         if _has_event(m, "server_ready_for_players") and sid:
@@ -712,7 +728,7 @@ def _tick_match(conn, row: dict) -> None:
         if _is_canceled(m):
             _handle_cancel(conn, row, m)
             return
-        if _is_finished(m):
+        if _is_finished(m) or _ended_grace_elapsed(mid, m):
             _handle_end(conn, row, m)
             return
         if now() - updated > MAX_MATCH_SECONDS:

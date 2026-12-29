@@ -327,12 +327,16 @@
       b.hidden = false;
       b.textContent = Q.voiceActive && Q.voiceActive() ? 'Leave voice' : 'Join voice';
     }
+    // Mute the other person in the lobby: host -> guest, guest -> host.
+    const isGuest = l.guest === hostId();
+    const target = isGuest ? l.hostAgent : guest;
     if (mb) {
-      mb.hidden = !guest;
-      if (guest) {
-        mb.dataset.sid = guest.steamid64;
-        const muted = Q.isPeerMuted && Q.isPeerMuted(guest.steamid64);
-        mb.textContent = (muted ? 'Unmute ' : 'Mute ') + guest.display_name;
+      mb.hidden = !target;
+      if (target) {
+        mb.dataset.sid = target.steamid64;
+        mb.dataset.name = target.display_name || 'Player';
+        const muted = Q.isPeerMuted && Q.isPeerMuted(target.steamid64);
+        mb.textContent = (muted ? 'Unmute ' : 'Mute ') + (target.display_name || 'Player');
         mb.classList.toggle('btn-primary', muted);
       }
     }
@@ -557,8 +561,7 @@
       const sid = this.dataset.sid;
       if (!sid || !Q.togglePeerMute) return;
       const muted = Q.togglePeerMute(sid);
-      const guest = state.lobby && state.lobby.guestAgent;
-      const name = guest ? guest.display_name : 'Player';
+      const name = this.dataset.name || 'Player';
       this.textContent = (muted ? 'Unmute ' : 'Mute ') + name;
       this.classList.toggle('btn-primary', muted);
       Q.toast(muted ? 'Muted ' + name : 'Unmuted ' + name);

@@ -89,7 +89,9 @@ CREATE TABLE IF NOT EXISTS matches (
     provision_state TEXT NOT NULL DEFAULT '',
     provision_error TEXT NOT NULL DEFAULT '',
     provision_updated_at INTEGER NOT NULL DEFAULT 0,
-    cancel_reason TEXT NOT NULL DEFAULT ''
+    cancel_reason TEXT NOT NULL DEFAULT '',
+    veto_deadline INTEGER NOT NULL DEFAULT 0,
+    active_deadline INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS servers (
@@ -133,7 +135,15 @@ CREATE TABLE IF NOT EXISTS voice_signals (
     to_sid TEXT NOT NULL,
     kind TEXT NOT NULL,
     payload TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    from_session TEXT NOT NULL DEFAULT '',
+    to_session TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS voice_sessions (
+    steamid64 TEXT PRIMARY KEY,
+    session TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS voice_mutes (
@@ -511,6 +521,8 @@ def migrate(conn) -> None:
         "provision_error": "TEXT NOT NULL DEFAULT ''",
         "provision_updated_at": "INTEGER NOT NULL DEFAULT 0",
         "cancel_reason": "TEXT NOT NULL DEFAULT ''",
+        "veto_deadline": "INTEGER NOT NULL DEFAULT 0",
+        "active_deadline": "INTEGER NOT NULL DEFAULT 0",
     }.items():
         if col not in match_cols:
             conn.execute(f"ALTER TABLE matches ADD COLUMN {col} {decl}")
@@ -536,6 +548,10 @@ def migrate(conn) -> None:
         conn.execute("ALTER TABLE servers ADD COLUMN max_matches INTEGER NOT NULL DEFAULT 1")
     if "rcon_addr" not in srv_cols:
         conn.execute("ALTER TABLE servers ADD COLUMN rcon_addr TEXT NOT NULL DEFAULT ''")
+    vs_cols = {r["name"] for r in conn.execute("PRAGMA table_info(voice_signals)")}
+    for col in ("from_session", "to_session"):
+        if col not in vs_cols:
+            conn.execute(f"ALTER TABLE voice_signals ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
     msg_cols = {r["name"] for r in conn.execute("PRAGMA table_info(messages)")}
     if "read_at" not in msg_cols:
         conn.execute("ALTER TABLE messages ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0")

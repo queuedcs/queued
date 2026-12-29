@@ -90,7 +90,7 @@
   }
 
   function connectPanel(m) {
-    if (!m.server_addr) return '';
+    if (!m.server_addr || m.state === 'finished' || m.state === 'cancelled') return '';
     const steam = m.connect_url && String(m.connect_url).indexOf('steam://') === 0
       ? m.connect_url : 'steam://connect/' + m.server_addr;
     const setRegion = Q.session && Q.session.user && Q.session.user.region === m.region;
@@ -217,7 +217,7 @@
         connectPanel(m) +
         voicePanel(m, players, d.you) +
         '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>Server</h3>' +
-          (m.connect_url ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
+          (m.connect_url && m.state !== 'finished' && m.state !== 'cancelled' ? '<a class="btn btn-sm btn-primary" href="' + Q.esc(m.connect_url) + '">Connect ↗</a>' : '') + '</div>' +
           '<div class="kv"><span>Match ID</span><span class="mono">' + Q.esc(m.id) + '</span></div>' +
           '<div class="kv"><span>Region</span><span>' + Q.esc(m.region) + ' · ' + Q.esc(regionName(m.region)) + '</span></div>' +
           '<div class="kv"><span>Server</span><span>' + (m.server_addr ? Q.esc(m.server_addr)

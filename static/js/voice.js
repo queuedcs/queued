@@ -313,12 +313,20 @@
 
   // Voice state supports one friend in a lobby and a mesh of same-team match players.
   Q.voice = {
-    pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0,
+    pcs: {}, audios: {}, pending: {}, discTimers: {}, poll: null, since: 0, session: '',
     outCtx: null, outSource: null, outGain: null, outDest: null, outStream: null, outTrack: null,
     remoteCtx: null, remoteNodes: {}, localAnalyser: null, localBuf: null,
     speaking: {}, indicatorRaf: 0,
   };
   Q.voiceActive = function () { return Object.keys(Q.voice.pcs).length > 0; };
+  Q.ensureVoiceSession = async function () {
+    if (Q.voice.session) return Q.voice.session;
+    try {
+      const d = await Q.post('/api/voice/session', {});
+      if (d && d.session) Q.voice.session = d.session;
+    } catch (_) {}
+    return Q.voice.session || '';
+  };
   function voiceStatus(text) {
     const el = document.getElementById('voice-status');
     if (el) el.textContent = text;
@@ -572,6 +580,8 @@
     if (!Q.voice.outStream) buildOutboundMic();
     const sendTrack = Q.voice.outTrack || (Q.micStream && Q.micStream.getAudioTracks()[0]);
     const sendStream = Q.voice.outStream || Q.micStream;
+    // Register this voice session so signals from a previous join/reload are not replayed.
+    await Q.ensureVoiceSession();
     for (const peerSid of peers) {
       if (Q.voice.pcs[peerSid]) continue;
       const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
@@ -619,6 +629,7 @@
     if (!Q.voiceActive() || document.visibilityState === 'hidden') return;
     try {
       const d = await Q.get('/api/voice/signals?since=' + Q.voice.since);
+      if (d && typeof d.latest === 'number' && d.latest > Q.voice.since) Q.voice.since = d.latest;
       for (const s of (d.signals || [])) {
         Q.voice.since = Math.max(Q.voice.since, s.id);
         await Q.handleVoiceSignal(s);
@@ -670,6 +681,7 @@
       if (Q.voice.poll) clearInterval(Q.voice.poll);
       Q.voice.poll = null;
       Q.voice.since = 0;
+      Q.voice.session = '';
       Q.voice.pending = {};
       if (Q.voice.indicatorRaf) {
         cancelAnimationFrame(Q.voice.indicatorRaf);

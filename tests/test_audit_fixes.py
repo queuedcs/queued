@@ -8,6 +8,7 @@ sys.path.insert(0, str(ROOT))
 import app  # noqa: E402
 import config  # noqa: E402
 import db  # noqa: E402
+import matchmaker  # noqa: E402
 
 TMP = Path("/tmp/qauditfixes")
 shutil.rmtree(TMP, ignore_errors=True)
@@ -122,4 +123,179 @@ with db.connect() as conn:
     assert "['waiting', 'ready'].indexOf(l.state) < 0" in lobby_js
     print("L6 found-lobby invite guard: ok")
 
-print("AUDIT FIXES TEST: LOW PASS")
+with db.connect() as conn:
+    # ---------------- MEDIUM ----------------
+    # M1: veto end uses the match/lobby region, not the players' profile regions.
+    conn.execute("UPDATE users SET region='EU' WHERE steamid64 IN (?,?)", (A, B))
+    conn.execute("UPDATE matches SET state='finished' WHERE id='m-pres'")
+    conn.execute("UPDATE lobbies SET state='cancelled' WHERE id='lp'")
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,server_id,created_at) VALUES ('m-reg','NA','solo','','veto','',?)", (now,))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES ('m-reg',?,'T1','',1000,1000,0)", (A,))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed) VALUES ('m-reg',?,'T2','',1000,1000,0)", (B,))
+    for i, banned in enumerate(app.MAP_POOL[:6]):
+        conn.execute("INSERT INTO match_veto (match_id,steamid64,team,action,map,created_at) VALUES ('m-reg',?,?,?,?,?)",
+                     (A if i % 2 == 0 else B, "T1" if i % 2 == 0 else "T2", "ban", banned, now + i))
+    conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                 "VALUES ('srv-eu','EU','EU','manual','','2.2.2.2:27015','','steam://connect/2.2.2.2:27015','online',1,?,?)", (now, now))
+    conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                 "VALUES ('srv-na','NA','NA','manual','','1.1.1.1:27015','','steam://connect/1.1.1.1:27015','online',1,?,?)", (now, now))
+    conn.commit()
+    h, cap = new_handler()
+    h.match_veto_action(conn, A, "m-reg", {"map": app.MAP_POOL[6]})
+    assert cap["status"] == 200, cap
+    row = conn.execute("SELECT region, server_id, state FROM matches WHERE id='m-reg'").fetchone()
+    print("M1 region after veto:", dict(row))
+    assert row["region"] == "NA" and row["server_id"] == "srv-na" and row["state"] == "active"
+    # M6 active deadline was set on manual activation.
+    assert conn.execute("SELECT active_deadline FROM matches WHERE id='m-reg'").fetchone()["active_deadline"] > now
+    conn.execute("UPDATE matches SET state='finished' WHERE id='m-reg'")
+    conn.execute("DELETE FROM servers WHERE id IN ('srv-eu','srv-na')")
+    conn.commit()
+    print("M1 match region stable: ok")
+
+    # M2: lobby voice mute targets the other participant (guest can mute host).
+    lobby_js = text("static/js/lobby.js")
+    assert "const isGuest = l.guest === hostId();" in lobby_js
+    assert "const target = isGuest ? l.hostAgent : guest;" in lobby_js
+    assert "mb.dataset.name = target.display_name" in lobby_js
+    print("M2 lobby mute target: ok")
+
+    # M3: PTT capture cleans up on modal close / Escape.
+    prof = text("static/js/profile.js")
+    assert "let pttCleanup = null;" in prof and "function () { if (pttCleanup) pttCleanup(); }" in prof
+    assert "if (Q.ptt.capture) return;" in prof and "e.code === 'Escape'" in prof
+    print("M3 PTT capture cleanup: ok")
+
+    # M4: show_stats/show_rip are enforced server-side (and still returned to the owner).
+    D = "76561198000030010"
+    E = "76561198000030011"
+    conn.execute("INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region,show_stats,show_rip) "
+                 "VALUES (?,?,?,?,?,?, 'NA',0,0)", (D, 50, "AUDD50", "PrivatePlayer", now, now))
+    conn.execute("INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) "
+                 "VALUES (?,?,?,?,?,?, 'NA')", (E, 51, "AUDE51", "Viewer", now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,created_at,ended_at) VALUES ('m-priv','NA','solo','Mirage','finished',?,?)", (now, now))
+    conn.execute("INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed) "
+                 "VALUES ('m-priv',?,'T1','W',1000,1018,20,10,3,90.0,50.0,70.0,1.2,1)", (D,))
+    conn.commit()
+    orig_current_user = app.Handler.current_user
+    try:
+        app.Handler.current_user = lambda self, c: (E, "tok")
+        hv, capv = new_handler()
+        hv.headers = {}
+        hv.client_address = ("127.0.0.1", 12345)
+        hv.api_get("/api/profile/" + D, {})
+        assert capv["status"] == 200, capv
+        assert capv["obj"]["profile"]["stats"] is None
+        assert capv["obj"]["profile"]["duoPartners"] == [] and capv["obj"]["profile"]["eloHistory"] == []
+        capv.clear()
+        hv.api_get("/api/rip/" + D, {})
+        assert capv["status"] == 200 and capv["obj"]["sources"] == {} and "private" in capv["obj"].get("note", "")
+        app.Handler.current_user = lambda self, c: (D, "tok")
+        hd, capd = new_handler()
+        hd.headers = {}
+        hd.client_address = ("127.0.0.1", 12345)
+        hd.api_get("/api/profile/" + D, {})
+        assert capd["obj"]["profile"]["stats"] and capd["obj"]["profile"]["stats"]["matches"] == 1
+    finally:
+        app.Handler.current_user = orig_current_user
+    print("M4 hidden stats enforced server-side: ok")
+
+    # M5: closing matchmaking pauses finding lobbies and blocks match formation.
+    U = [f"7656119800004{i:04d}" for i in range(10)]
+    for i, sid in enumerate(U):
+        conn.execute("INSERT INTO users (steamid64,qid,invite_code,invited_by,display_name,created_at,last_seen_at,region) "
+                     "VALUES (?,?,?,?,?,?,?, 'NA')", (sid, 100 + i, f"AUDF{i:02d}", "creator", f"F{i}", now, now))
+        conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,created_at,updated_at,search_started_at) "
+                     "VALUES (?,?, 'NA','solo',?,'finding',?,?,?)", (f"Lf{i}", f"LFC{i}", sid, now, now, now))
+    conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                 "VALUES ('srv-m5','M5','NA','manual','','3.3.3.3:27015','','steam://connect/3.3.3.3:27015','online',1,?,?)", (now, now))
+    conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('matchmaking_open','0')")
+    conn.commit()
+    print("M5 closed form_matches:", matchmaker.form_matches(conn))
+    assert matchmaker.form_matches(conn) == []
+    assert conn.execute("SELECT COUNT(*) FROM lobbies WHERE id LIKE 'Lf%' AND state='waiting'").fetchone()[0] == 10
+    conn.execute("UPDATE settings SET value='1' WHERE key='matchmaking_open'")
+    for i in range(10):
+        conn.execute("UPDATE lobbies SET state='finding', search_started_at=? WHERE id=?", (now, f"Lf{i}"))
+    conn.commit()
+    made_m5 = matchmaker.form_matches(conn)
+    assert len(made_m5) == 1, made_m5
+    print("M5 matchmaking_open gate: ok")
+
+    # M6: veto and manual active deadlines cancel, release lobbies, and leave DatHost matches to the DatHost worker.
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,match_id,host_ready,created_at,updated_at) "
+                 "VALUES ('Lf-time','LFT','NA','solo',?,'found','vt',1,?,?)", (U[0], now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,accept_deadline,veto_deadline,created_at) "
+                 "VALUES ('vt','NA','solo','','veto',?, ?,?)", (now + 30, now - 5, now))
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,match_id,host_ready,created_at,updated_at) "
+                 "VALUES ('Lf-act','LFA','NA','solo',?,'found','at',1,?,?)", (U[1], now, now))
+    conn.execute("INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+                 "VALUES ('srv-t','T','NA','manual','','4.4.4.4:27015','','steam://connect/4.4.4.4:27015','online',1,?,?)", (now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,server_id,active_deadline,created_at) "
+                 "VALUES ('at','NA','solo','Mirage','active','srv-t',?,?)", (now - 5, now))
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,match_id,host_ready,created_at,updated_at) "
+                 "VALUES ('Lf-dh','LFD','NA','solo',?,'found','dh-at',1,?,?)", (U[2], now, now))
+    conn.execute("INSERT INTO matches (id,region,mode,map,state,server_id,provider_server_id,provider_match_id,active_deadline,created_at) "
+                 "VALUES ('dh-at','NA','solo','Mirage','active','srv-dh','dup-x','dh-match',?,?)", (now - 5, now))
+    conn.commit()
+    assert matchmaker.expire_veto(conn) == 1
+    row = conn.execute("SELECT state, cancel_reason FROM matches WHERE id='vt'").fetchone()
+    lob = conn.execute("SELECT state, match_id, host_ready FROM lobbies WHERE id='Lf-time'").fetchone()
+    print("M6 veto timeout:", dict(row), dict(lob))
+    assert row["state"] == "cancelled" and "timed out" in row["cancel_reason"]
+    assert lob["state"] == "waiting" and lob["match_id"] is None and lob["host_ready"] == 0
+    assert matchmaker.expire_active(conn) == 1
+    row = conn.execute("SELECT state, cancel_reason FROM matches WHERE id='at'").fetchone()
+    assert row["state"] == "cancelled" and "timed out" in row["cancel_reason"]
+    assert conn.execute("SELECT state FROM matches WHERE id='dh-at'").fetchone()["state"] == "active"
+    print("M6 veto/active timeouts: ok")
+
+    # M7: match room hides connect UI on finished/cancelled matches.
+    mjs = text("static/js/match.js")
+    assert "if (!m.server_addr || m.state === 'finished' || m.state === 'cancelled') return '';" in mjs
+    assert "m.connect_url && m.state !== 'finished' && m.state !== 'cancelled'" in mjs
+    print("M7 hide connect on finished/cancelled: ok")
+
+    # M8: voice signals are scoped to the current voice session; stale signals are filtered and cursor advances.
+    conn.execute("INSERT INTO lobbies (id,code,region,mode,host,guest,state,created_at,updated_at) "
+                 "VALUES ('lv','LVC','NA','duo',?,?,'ready',?,?)", (A, B, now, now))
+    conn.commit()
+    a1 = app.new_voice_session(conn, A)
+    b1 = app.new_voice_session(conn, B)
+    old_id = app.store_voice_signal(conn, A, B, "offer", {"sdp": "old"})
+    b2 = app.new_voice_session(conn, B)
+    res = app.voice_signals_for(conn, B, 0)
+    print("M8 after B rejoins, stale signals:", res["signals"], "latest:", res["latest"])
+    assert all(s["id"] != old_id for s in res["signals"])
+    assert res["latest"] >= old_id
+    a2 = app.new_voice_session(conn, A)
+    new_id = app.store_voice_signal(conn, A, B, "offer", {"sdp": "new"})
+    res2 = app.voice_signals_for(conn, B, res["latest"])
+    assert [s["id"] for s in res2["signals"]] == [new_id], res2
+    # 100+ stale signals must not stall the cursor for a fresh session.
+    for i in range(105):
+        app.store_voice_signal(conn, A, B, "ice", {"i": i})
+    b3 = app.new_voice_session(conn, B)
+    res3 = app.voice_signals_for(conn, B, 0)
+    assert res3["signals"] == [] and res3["latest"] > 0
+    newest = app.store_voice_signal(conn, A, B, "answer", {"sdp": "fresh"})
+    res4 = app.voice_signals_for(conn, B, res3["latest"])
+    assert [s["id"] for s in res4["signals"]] == [newest], res4
+    assert "Q.voice.session = '';" in text("static/js/voice.js") and "Q.ensureVoiceSession" in text("static/js/voice.js")
+    print("M8 voice session-scoped signals: ok")
+
+    # M9: DatHost waits for finished/gotv or the grace window instead of deleting on the raw match_ended event.
+    import time as _time
+    import dathost as _dh
+    _dh._ended_seen.clear()
+    ended = {"events": [{"event": "match_ended"}], "finished": False, "cancel_reason": None}
+    assert _dh._is_finished(ended) is False
+    assert _dh._ended_grace_elapsed("m9", ended) is False
+    assert _dh._ended_grace_elapsed("m9", ended) is False
+    _dh._ended_seen["m9"] = _time.monotonic() - _dh.END_GRACE_SECONDS - 1
+    assert _dh._ended_grace_elapsed("m9", ended) is True
+    assert _dh._is_finished({"events": [{"event": "match_ended"}], "finished": True, "cancel_reason": None}) is True
+    _dh._ended_seen.clear()
+    print("M9 DatHost end grace: ok")
+
+print("AUDIT FIXES TEST: LOW + MEDIUM PASS")

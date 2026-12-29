@@ -608,6 +608,66 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
     return out
 
 
+def voice_session_of(conn, sid: str) -> str:
+    row = conn.execute("SELECT session FROM voice_sessions WHERE steamid64=?", (sid,)).fetchone()
+    return row["session"] if row else ""
+
+
+def new_voice_session(conn, sid: str) -> str:
+    session = secrets.token_hex(12)
+    conn.execute("DELETE FROM voice_sessions WHERE updated_at < ?", (now() - 3600,))
+    conn.execute(
+        "INSERT INTO voice_sessions (steamid64, session, updated_at) VALUES (?,?,?) "
+        "ON CONFLICT(steamid64) DO UPDATE SET session=excluded.session, updated_at=excluded.updated_at",
+        (sid, session, now()),
+    )
+    conn.commit()
+    return session
+
+
+def store_voice_signal(conn, sid: str, to: str, kind: str, payload) -> int:
+    raw = payload if isinstance(payload, str) else json.dumps(payload, separators=(",", ":"))
+    if not raw or len(raw) > 20000:
+        raise ValueError("bad payload")
+    conn.execute("DELETE FROM voice_signals WHERE created_at < ?", (now() - 120,))
+    cur = conn.execute(
+        "INSERT INTO voice_signals (from_sid, to_sid, kind, payload, created_at, from_session, to_session) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (sid, to, kind, raw, now(), voice_session_of(conn, sid), voice_session_of(conn, to)),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def voice_signals_for(conn, sid: str, since: int) -> dict:
+    peers = voice_peers(conn, sid)
+    mine = voice_session_of(conn, sid)
+    rows = conn.execute(
+        """SELECT id, from_sid, kind, payload, created_at, from_session, to_session
+           FROM voice_signals WHERE to_sid=? AND id>? ORDER BY id LIMIT 100""",
+        (sid, since),
+    ).fetchall()
+    latest = rows[-1]["id"] if rows else since
+    sender_sessions: dict[str, str] = {}
+    out = []
+    for r in rows:
+        if r["from_sid"] not in peers:
+            continue
+        if r["from_session"]:
+            if r["from_sid"] not in sender_sessions:
+                sender_sessions[r["from_sid"]] = voice_session_of(conn, r["from_sid"])
+            current_sender = sender_sessions[r["from_sid"]]
+            if current_sender and r["from_session"] != current_sender:
+                continue  # sender has rejoined voice since this signal
+        if mine and r["to_session"] and r["to_session"] != mine:
+            continue  # signal was addressed to an earlier voice session of mine
+        out.append({
+            "id": r["id"], "from": r["from_sid"], "kind": r["kind"],
+            "payload": r["payload"], "createdAt": r["created_at"],
+        })
+    return {"signals": out, "latest": latest}
+
+
 def voice_peers(conn, steamid64: str) -> set[str]:
     """Allowed voice peers: same-team players in a live match, otherwise lobby friend only."""
     peers: set[str] = set()
@@ -1427,17 +1487,7 @@ class Handler(BaseHTTPRequestHandler):
                     since = int((q.get("since") or ["0"])[0] or 0)
                 except ValueError:
                     since = 0
-                peers = voice_peers(conn, sid)
-                rows = conn.execute(
-                    """SELECT id, from_sid, kind, payload, created_at FROM voice_signals
-                       WHERE to_sid=? AND id>? ORDER BY id LIMIT 100""",
-                    (sid, since),
-                ).fetchall()
-                self.send_json({"signals": [
-                    {"id": r["id"], "from": r["from_sid"], "kind": r["kind"],
-                     "payload": r["payload"], "createdAt": r["created_at"]}
-                    for r in rows if r["from_sid"] in peers
-                ]})
+                self.send_json(voice_signals_for(conn, sid, since))
                 return
             if path == "/api/messages":
                 if not sid:
@@ -1645,14 +1695,23 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 profile = user_public(conn, target)
                 profile["vouchCode"] = vouch_code_for(conn, target)
-                profile["stats"] = player_stats(conn, target, "solo")
-                profile["duoPartners"] = duo_partnerships(conn, target)
-                profile["eloHistory"] = [
-                    rowdict(r) for r in conn.execute(
-                        "SELECT elo, recorded_at, match_id FROM elo_history WHERE steamid64=? AND mode='solo' ORDER BY recorded_at DESC LIMIT 60",
-                        (target,),
-                    )
-                ]
+                # Hidden stats are enforced server-side, not just hidden in the UI.
+                can_see_stats = bool(
+                    sid == target or has_full_access(sid or "") or profile.get("show_stats")
+                )
+                if can_see_stats:
+                    profile["stats"] = player_stats(conn, target, "solo")
+                    profile["duoPartners"] = duo_partnerships(conn, target)
+                    profile["eloHistory"] = [
+                        rowdict(r) for r in conn.execute(
+                            "SELECT elo, recorded_at, match_id FROM elo_history WHERE steamid64=? AND mode='solo' ORDER BY recorded_at DESC LIMIT 60",
+                            (target,),
+                        )
+                    ]
+                else:
+                    profile["stats"] = None
+                    profile["duoPartners"] = []
+                    profile["eloHistory"] = []
                 profile["cosmetics"] = [
                     rowdict(r) for r in conn.execute(
                         """SELECT c.id, c.name, c.kind, c.description, uc.acquired_at, uc.source
@@ -1705,7 +1764,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path.startswith("/api/rip/"):
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
-                self.rip_lookup(conn, resolve_user(conn, ident) or ident)
+                target = resolve_user(conn, ident)
+                if target and target != sid and not has_full_access(sid or ""):
+                    pref = conn.execute("SELECT show_rip FROM users WHERE steamid64=?", (target,)).fetchone()
+                    if pref and not pref["show_rip"]:
+                        self.send_json({"sources": {}, "note": "This player keeps .rip intel private."})
+                        return
+                self.rip_lookup(conn, target or ident)
                 return
             if path.startswith("/api/steamimg/"):
                 self.steam_item_image(path.rsplit("/", 1)[-1])
@@ -2150,6 +2215,15 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 mid = path.split("/")[3]
                 self.match_report(conn, sid, mid, data)
+                return
+            if path == "/api/voice/session":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                if not rate_ok(sid, "voice-session", 60, 60):
+                    self.send_json({"error": "Too many voice sessions"}, 429)
+                    return
+                self.send_json({"session": new_voice_session(conn, sid)})
                 return
             if path == "/api/voice/settings":
                 if not sid:
@@ -3099,18 +3173,12 @@ class Handler(BaseHTTPRequestHandler):
         if to not in voice_peers(conn, sid):
             self.send_json({"error": "that player is not in your lobby"}, 403)
             return
-        payload = data.get("payload")
-        raw = payload if isinstance(payload, str) else json.dumps(payload, separators=(",", ":"))
-        if not raw or len(raw) > 20000:
+        try:
+            sid_new = store_voice_signal(conn, sid, to, kind, data.get("payload"))
+        except ValueError:
             self.send_json({"error": "bad payload"}, 400)
             return
-        conn.execute("DELETE FROM voice_signals WHERE created_at < ?", (now() - 120,))
-        cur = conn.execute(
-            "INSERT INTO voice_signals (from_sid, to_sid, kind, payload, created_at) VALUES (?,?,?,?,?)",
-            (sid, to, kind, raw, now()),
-        )
-        conn.commit()
-        self.send_json({"ok": True, "id": cur.lastrowid})
+        self.send_json({"ok": True, "id": sid_new})
 
     def redeem_referral(self, conn, sid, data):
         if (not rate_ok(sid, "referral", 10, 600)
@@ -3414,7 +3482,9 @@ class Handler(BaseHTTPRequestHandler):
         provision = ""
         push_mid = ""
         if len(left) <= 1:
-            region = match_region(conn, mid, match["region"])
+            region = str(match["region"] or "").strip().upper()
+            if region not in PLAY_REGIONS:
+                region = match_region(conn, mid, "NA")
             srv = reserved_server(conn, match["server_id"] or "") or assign_server(conn, region)
             if not srv:
                 conn.rollback()
@@ -3429,15 +3499,18 @@ class Handler(BaseHTTPRequestHandler):
                 # server_addr/connect_url once DatHost reports it ready.
                 conn.execute(
                     """UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr='', connect_url='',
-                       provision_state='queued', provision_error='', cancel_reason='', provision_updated_at=? WHERE id=?""",
+                       provision_state='queued', provision_error='', cancel_reason='', provision_updated_at=?,
+                       active_deadline=0 WHERE id=?""",
                     (chosen_map, region, srv["id"], now(), mid),
                 )
                 provision = mid
             else:
                 cu = srv["connect_url"] or (("steam://connect/" + srv["addr"]) if srv["addr"] else "")
+                import matchmaker
                 conn.execute(
-                    "UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=?, provision_state='' WHERE id=?",
-                    (chosen_map, region, srv["id"], srv["addr"], cu, mid),
+                    """UPDATE matches SET map=?, state='active', region=?, server_id=?, server_addr=?, connect_url=?,
+                       provision_state='', active_deadline=? WHERE id=?""",
+                    (chosen_map, region, srv["id"], srv["addr"], cu, now() + matchmaker.ACTIVE_WINDOW, mid),
                 )
                 push_mid = mid
         conn.commit()

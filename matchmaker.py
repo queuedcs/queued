@@ -8,6 +8,8 @@ import cs2_rcon
 from db import connect, now
 
 ACCEPT_WINDOW = 30
+VETO_WINDOW = 600          # 10 minutes to finish all map bans
+ACTIVE_WINDOW = 3 * 3600   # manual-server match hard cap (DatHost has its own worker timeout)
 
 
 def balance_teams(players: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -95,7 +97,10 @@ def accept_match(conn, mid: str, sid: str) -> tuple[str, int]:
         "SELECT COUNT(*) FROM match_players WHERE match_id=? AND accepted=0", (mid,)
     ).fetchone()[0]
     if left == 0:
-        conn.execute("UPDATE matches SET state='veto' WHERE id=?", (mid,))
+        conn.execute(
+            "UPDATE matches SET state='veto', veto_deadline=? WHERE id=?",
+            (now() + VETO_WINDOW, mid),
+        )
     conn.commit()
     return "accepted", 200
 
@@ -130,8 +135,79 @@ def expire_accepting(conn) -> int:
     return len(rows)
 
 
+def release_lobbies(conn, mid: str) -> None:
+    """Return this match's formed lobbies to waiting after a terminal/cancelled match."""
+    conn.execute(
+        "UPDATE lobbies SET state='waiting', match_id=NULL, host_ready=0, guest_ready=0, updated_at=? "
+        "WHERE match_id=? AND state='found'",
+        (now(), mid),
+    )
+
+
+def expire_veto(conn) -> int:
+    """Cancel matches whose map veto was abandoned past its deadline."""
+    rows = conn.execute(
+        "SELECT id FROM matches WHERE state='veto' AND veto_deadline > 0 AND veto_deadline < ?",
+        (now(),),
+    ).fetchall()
+    st = now()
+    for r in rows:
+        mid = r["id"]
+        conn.execute(
+            "UPDATE matches SET state='cancelled', ended_at=?, cancel_reason='Map veto timed out' "
+            "WHERE id=? AND state='veto'",
+            (st, mid),
+        )
+        release_lobbies(conn, mid)
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES ('system','veto-timeout',?,?)",
+            (mid, st),
+        )
+    if rows:
+        conn.commit()
+    return len(rows)
+
+
+def expire_active(conn) -> int:
+    """Cancel manual-hosted matches that never reported a result in time."""
+    rows = conn.execute(
+        """SELECT m.id FROM matches m LEFT JOIN servers s ON s.id=m.server_id
+           WHERE m.state IN ('active','knife') AND m.active_deadline > 0 AND m.active_deadline < ?
+             AND m.provider_server_id='' AND m.provider_match_id=''
+             AND (s.provider IS NULL OR s.provider='manual')""",
+        (now(),),
+    ).fetchall()
+    st = now()
+    for r in rows:
+        mid = r["id"]
+        conn.execute(
+            "UPDATE matches SET state='cancelled', ended_at=?, cancel_reason='Match timed out' "
+            "WHERE id=? AND state IN ('active','knife')",
+            (st, mid),
+        )
+        release_lobbies(conn, mid)
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES ('system','match-timeout',?,?)",
+            (mid, st),
+        )
+    if rows:
+        conn.commit()
+    return len(rows)
+
+
 def form_matches(conn) -> list[str]:
     made = []
+    setting = conn.execute("SELECT value FROM settings WHERE key='matchmaking_open'").fetchone()
+    if setting is not None and str(setting["value"]).strip() == "0":
+        # Matchmaking was closed by the owner: pause every waiting search.
+        cur = conn.execute(
+            "UPDATE lobbies SET state='waiting', search_started_at=NULL, host_ready=0, guest_ready=0, updated_at=? "
+            "WHERE state='finding' AND guest IS NULL AND mode='solo'",
+            (now(),),
+        )
+        if cur.rowcount:
+            conn.commit()
+        return made
     regions = [r["region"] for r in conn.execute(
         "SELECT DISTINCT region FROM lobbies WHERE state='finding' AND guest IS NULL AND mode='solo'"
     )]
@@ -168,6 +244,8 @@ def loop() -> None:
         try:
             with connect() as conn:
                 expire_accepting(conn)
+                expire_veto(conn)
+                expire_active(conn)
                 form_matches(conn)
                 cs2_rcon.push_pending(conn)
         except Exception:

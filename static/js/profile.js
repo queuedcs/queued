@@ -520,7 +520,8 @@
       '</div>' +
       '<button class="btn btn-primary" type="submit">Save profile</button>' +
       '</form>';
-    const modal = Q.openModal('Customize profile', html);
+    let pttCleanup = null;
+    const modal = Q.openModal('Customize profile', html, function () { if (pttCleanup) pttCleanup(); });
     const vmode = modal.el.querySelector('#voice-mode');
     if (vmode) vmode.value = Q.micMode();
     const vdev = modal.el.querySelector('#voice-device');
@@ -529,17 +530,27 @@
     if (Q.syncVolumeControls) Q.syncVolumeControls();
     const vptt = modal.el.querySelector('#voice-ptt');
     if (vptt) vptt.addEventListener('click', function () {
+      if (Q.ptt.capture) return;
       Q.ptt.capture = true;
       vptt.textContent = 'Press a key…';
-      const done = function (code) {
+      const cleanup = function () {
         Q.ptt.capture = false;
-        vptt.dataset.code = code;
-        vptt.textContent = Q.keyLabel(code);
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('mousedown', onMouse, true);
+        if (pttCleanup === cleanup) pttCleanup = null;
       };
-      const onKey = function (e) { e.preventDefault(); done(e.code); };
+      const done = function (code) {
+        cleanup();
+        vptt.dataset.code = code;
+        vptt.textContent = Q.keyLabel(code);
+      };
+      const onKey = function (e) {
+        e.preventDefault();
+        if (e.code === 'Escape') { cleanup(); vptt.textContent = Q.keyLabel(Q.pttKey()); return; }
+        done(e.code);
+      };
       const onMouse = function (e) { e.preventDefault(); e.stopPropagation(); done('Mouse' + (e.button + 1)); };
+      pttCleanup = cleanup;
       document.addEventListener('keydown', onKey, true);
       document.addEventListener('mousedown', onMouse, true);
     });
