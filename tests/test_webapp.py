@@ -191,6 +191,7 @@ for needle in (
     "play-top-row", "server-status-card", "server-status-text",
     "Matchmaking opens when the Queued game server is live.",
     "Use the web app for matchmaking", "open-webapp-btn", "webapp-note", "webapp-status",
+    "webapp-actions",
 ):
     assert needle in lobby_html, "lobby.html missing " + needle
 
@@ -218,6 +219,7 @@ css = text("static/css/app.css")
 for needle in (
     ".play-top-row", ".play-top-card", ".webapp-window .site-header",
     ".webapp-window .site-footer", "grid-template-columns: 1fr 1fr",
+    ".webapp-actions { display: flex; flex-direction: column; align-items: center;",
 ):
     assert needle in css, "app.css missing " + needle
 
