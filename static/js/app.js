@@ -3,6 +3,49 @@
   'use strict';
   const Q = window.Q;
 
+  Q.mutedPlayers = Q.mutedPlayers || {};
+  Q.blockedPlayers = Q.blockedPlayers || {};
+  Q.isPlayerBlocked = function (sid) { return !!(sid && Q.blockedPlayers && Q.blockedPlayers[sid]); };
+
+  // Persisted per-profile voice mute (shared by right-click menu, profile page and voice UI).
+  Q.setPlayerMuted = async function (sid, muted) {
+    if (!sid) return false;
+    const d = await Q.post('/api/voice/mute', { steamid64: sid, muted: !!muted });
+    const list = (d && Array.isArray(d.voiceMutes)) ? d.voiceMutes.slice() : Object.keys(Q.mutedPlayers || {});
+    if (!d || !Array.isArray(d.voiceMutes)) {
+      if (muted && list.indexOf(sid) < 0) list.push(sid);
+      if (!muted) { const i = list.indexOf(sid); if (i >= 0) list.splice(i, 1); }
+    }
+    Q.mutedPlayers = {};
+    list.forEach(function (x) { if (x) Q.mutedPlayers[x] = true; });
+    if (Q.session && Q.session.user) Q.session.user.voiceMutes = list.slice();
+    if (Q.applyOutputVolumes) Q.applyOutputVolumes();
+    window.dispatchEvent(new CustomEvent('q-relationship-change', { detail: { steamid64: sid, muted: !!muted, blocked: false } }));
+    return !!muted;
+  };
+
+  // Persisted per-profile block: cuts friendship/invites/messages/queueing together.
+  Q.setPlayerBlocked = async function (sid, blocked) {
+    if (!sid) return false;
+    const d = await Q.post('/api/player/block', { steamid64: sid, blocked: !!blocked });
+    const list = (d && Array.isArray(d.blockedPlayers)) ? d.blockedPlayers.slice() : [];
+    Q.blockedPlayers = {};
+    list.forEach(function (x) { if (x) Q.blockedPlayers[x] = true; });
+    if (Q.session && Q.session.user) {
+      Q.session.user.blockedPlayers = list.slice();
+      if (d && d.pending) Q.session.pending = d.pending;
+    }
+    if (blocked && Q.stopVoice && Q.voice && Q.voiceActive && Q.voiceActive()) {
+      try { Q.stopVoice(sid); } catch (_) {}
+    }
+    if (Q.applyOutputVolumes) Q.applyOutputVolumes();
+    const badge = document.getElementById('q-friends-badge');
+    const pend = (Q.session && Q.session.pending) || {};
+    if (badge && !(pend.friendRequests || pend.lobbyInvites || pend.unreadMessages)) badge.remove();
+    window.dispatchEvent(new CustomEvent('q-relationship-change', { detail: { steamid64: sid, blocked: !!blocked, muted: false } }));
+    return !!blocked;
+  };
+
   function applyTheme(t, persist) {
     const v = t === 'light' ? 'light' : t === 'black' ? 'black' : 'dark';
     document.documentElement.setAttribute('data-theme', v);
@@ -79,9 +122,12 @@
 
   Q.avatarOf = function (u, size) {
     const s = size || 22;
-    return u && u.avatar
-      ? '<img src="' + Q.esc(u.avatar) + '" alt="" style="width:' + s + 'px;height:' + s + 'px;border-radius:4px;object-fit:cover">'
+    if (!u || !u.avatar) return '';
+    const playerAttrs = u.steamid64
+      ? ' data-player-id="' + Q.esc(u.steamid64) + '" data-player-name="' + Q.esc(Q.nameOf(u)) + '"'
       : '';
+    return '<img src="' + Q.esc(u.avatar) + '" alt=""' + playerAttrs +
+      ' style="width:' + s + 'px;height:' + s + 'px;border-radius:4px;object-fit:cover">';
   };
 
   Q.voiceMicIcon = function () {
@@ -89,7 +135,7 @@
   };
 
   Q.voiceAvatar = function (innerHtml, sid, extraClass) {
-    return '<span class="voice-avatar' + (extraClass ? ' ' + extraClass : '') + '" data-voice-sid="' + Q.esc(sid || '') + '">' +
+    return '<span class="voice-avatar' + (extraClass ? ' ' + extraClass : '') + '" data-voice-sid="' + Q.esc(sid || '') + '" data-player-id="' + Q.esc(sid || '') + '">' +
       innerHtml + Q.voiceMicIcon() + '</span>';
   };
 
@@ -188,6 +234,250 @@
     }, { passive: true });
   }
 
+  // ---------- Player context menu (right-click any profile representation) ----------
+  const PM_ICONS = {
+    profile: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.6-4 3.7-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/></svg>',
+    rate: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.6l-5.3 2.8 1.1-5.9L3.5 9.4l5.9-.8Z"/></svg>',
+    mute: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+    block: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M6 6l12 12"/></svg>',
+  };
+  let playerMenuEl = null;
+  let playerMenuToken = 0;
+
+  function closePlayerMenu() {
+    playerMenuToken += 1;
+    if (playerMenuEl) {
+      playerMenuEl.remove();
+      playerMenuEl = null;
+    }
+  }
+
+  function playerTargetFromEvent(e) {
+    const t = e.target;
+    if (!t || !t.closest) return null;
+    if (t.closest('#q-player-menu')) return null;
+    if (t.closest('button, input, textarea, select, [contenteditable="true"]')) return null;
+    const link = t.closest('a[href^="/u/"]');
+    const tagged = t.closest('[data-player-id], [data-player-ident]');
+    if (!tagged && !link) return null;
+    let sid = '', ident = '', name = '';
+    if (tagged) {
+      sid = tagged.getAttribute('data-player-id') || '';
+      ident = tagged.getAttribute('data-player-ident') || '';
+      name = tagged.getAttribute('data-player-name') || '';
+    }
+    if (link) {
+      const raw = link.getAttribute('href') || '';
+      let linkIdent = raw.replace(/^\/u\//, '').split(/[/?#]/)[0] || '';
+      try { linkIdent = decodeURIComponent(linkIdent); } catch (_) {}
+      if (!ident && !sid) ident = linkIdent;
+      if (!name) name = (link.textContent || '').trim();
+    }
+    if (!sid && !ident) return null;
+    return { sid: sid, ident: ident || sid, name: name, el: tagged || link };
+  }
+
+  function skipPlayerMenuTarget(target) {
+    const ids = [target.sid, target.ident].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+    const pSid = (document.body.getAttribute('data-profile-sid') || '').toLowerCase();
+    const pIdent = (document.body.getAttribute('data-profile-ident') || '').toLowerCase();
+    if (pSid && ids.indexOf(pSid) >= 0) return true;
+    if (pIdent && ids.indexOf(pIdent) >= 0) return true;
+    const me = Q.session && Q.session.user;
+    if (!me) return false;
+    const selfIds = [me.steamid64, me.vanity].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+    return ids.some(function (x) { return selfIds.indexOf(x) >= 0; });
+  }
+
+  function openPlayerMenu(target, x, y) {
+    closePlayerMenu();
+    const token = ++playerMenuToken;
+    const signedIn = !!(Q.session && Q.session.user);
+    const menu = document.createElement('div');
+    menu.className = 'q-player-menu';
+    menu.id = 'q-player-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Player actions');
+    menu.innerHTML =
+      '<div class="q-player-menu-head"><span class="q-player-menu-avatar" aria-hidden="true"></span>' +
+        '<div class="q-player-menu-who"><strong class="q-player-menu-name">' + Q.esc(target.name || 'Player') + '</strong>' +
+        '<span class="q-player-menu-sub">' + (signedIn ? 'Loading player…' : 'Sign in to mute or block') + '</span></div></div>' +
+      '<div class="q-player-menu-sep"></div>' +
+      '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="profile">' + PM_ICONS.profile + '<span>Profile</span></button>' +
+      '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="rate">' + PM_ICONS.rate + '<span>Rate player</span></button>' +
+      '<div class="q-player-menu-sep"></div>' +
+      '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="mute"' + (signedIn ? '' : ' disabled') + '>' + PM_ICONS.mute + '<span>' + (signedIn ? 'Mute voice' : 'Sign in to mute') + '</span></button>' +
+      '<button type="button" class="q-player-menu-item danger" role="menuitem" data-pmenu="block"' + (signedIn ? '' : ' disabled') + '>' + PM_ICONS.block + '<span>' + (signedIn ? 'Block player' : 'Sign in to block') + '</span></button>';
+    document.body.appendChild(menu);
+    playerMenuEl = menu;
+    const state = {
+      sid: target.sid || '', ident: target.ident || ''.toLowerCase(), name: target.name || 'Player',
+      player: null, loaded: !signedIn, blocked: false, muted: false, canRate: false, busy: false,
+      profileUrl: '/u/' + encodeURIComponent(target.ident || target.sid || ''),
+    };
+    const place = function () {
+      if (!menu.isConnected) return;
+      const pad = 14;
+      const r = menu.getBoundingClientRect();
+      const left = Math.max(pad, Math.min(x, window.innerWidth - r.width - pad));
+      const top = Math.max(pad, Math.min(y, window.innerHeight - r.height - pad));
+      menu.style.left = Math.round(left) + 'px';
+      menu.style.top = Math.round(top) + 'px';
+    };
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { if (playerMenuEl === menu) place(); });
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(function () { if (playerMenuEl === menu) place(); }).catch(function () {});
+    }
+    const sync = function () {
+      if (playerMenuEl !== menu) return;
+      const name = state.name || 'Player';
+      const nameEl = menu.querySelector('.q-player-menu-name');
+      if (nameEl) nameEl.textContent = name;
+      const subEl = menu.querySelector('.q-player-menu-sub');
+      if (subEl) {
+        if (state.player) {
+          const bits = [];
+          const pl = state.player;
+          if (pl.qidLabel) bits.push(pl.qidLabel);
+          if (pl.rank) bits.push(pl.rank);
+          if (pl.elo != null) bits.push(Q.fmt(pl.elo) + ' ELO');
+          subEl.textContent = bits.join(' · ') || 'Player';
+        } else if (signedIn) subEl.textContent = state.loaded ? 'Player' : 'Loading player…';
+        else subEl.textContent = 'Sign in to mute or block';
+      }
+      const avEl = menu.querySelector('.q-player-menu-avatar');
+      if (avEl) {
+        if (state.player && state.player.avatar) {
+          avEl.innerHTML = '<img src="' + Q.esc(state.player.avatar) + '" alt="">';
+        } else {
+          avEl.textContent = name.slice(0, 1).toUpperCase();
+        }
+      }
+      const muteBtn = menu.querySelector('[data-pmenu="mute"]');
+      const blockBtn = menu.querySelector('[data-pmenu="block"]');
+      const ready = signedIn && state.loaded && !state.busy;
+      if (muteBtn) {
+        muteBtn.disabled = !ready;
+        muteBtn.classList.toggle('on', signedIn && state.muted);
+        muteBtn.querySelector('span:last-child').textContent = signedIn
+          ? (state.muted ? 'Unmute voice' : 'Mute voice') : 'Sign in to mute';
+        muteBtn.title = !signedIn ? 'Sign in with Steam to mute players' : (!ready ? 'Loading player…' : (state.muted ? 'Stop muting this player in voice' : 'Mute this player in voice (saved to your account)'));
+      }
+      if (blockBtn) {
+        blockBtn.disabled = !ready;
+        blockBtn.classList.toggle('danger', !state.blocked);
+        blockBtn.classList.toggle('on', signedIn && state.blocked);
+        blockBtn.querySelector('span:last-child').textContent = signedIn
+          ? (state.blocked ? 'Unblock player' : 'Block player') : 'Sign in to block';
+        blockBtn.title = !signedIn ? 'Sign in with Steam to block players' : (!ready ? 'Loading player…' : (state.blocked ? 'Allow messages, invites and queueing together again' : 'Block this player (saved to your account)'));
+      }
+      const rateBtn = menu.querySelector('[data-pmenu="rate"]');
+      if (rateBtn) {
+        rateBtn.title = signedIn && state.loaded && !state.canRate
+          ? 'You can rate players after finishing a match with them'
+          : 'Open the rating section on this profile';
+      }
+      place();
+    };
+    sync();
+    menu.addEventListener('click', async function (ev) {
+      const btn = ev.target.closest('[data-pmenu]');
+      if (!btn || btn.disabled) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const action = btn.dataset.pmenu;
+      if (action === 'profile') {
+        const href = state.profileUrl;
+        closePlayerMenu();
+        if (href) location.href = href;
+        return;
+      }
+      if (action === 'rate') {
+        const href = state.profileUrl + '#rate-player';
+        closePlayerMenu();
+        location.href = href;
+        return;
+      }
+      const sid = state.sid || (state.player && state.player.steamid64);
+      if (!sid) { Q.toast('Player not found', true); return; }
+      if (state.busy) return;
+      state.busy = true;
+      sync();
+      try {
+        if (action === 'mute') {
+          const next = !state.muted;
+          await Q.setPlayerMuted(sid, next);
+          state.muted = next;
+          Q.toast((next ? 'Muted ' : 'Unmuted ') + (state.name || 'player'));
+        } else if (action === 'block') {
+          const next = !state.blocked;
+          await Q.setPlayerBlocked(sid, next);
+          state.blocked = next;
+          Q.toast(next
+            ? 'Blocked ' + (state.name || 'player') + ' — they can no longer message, invite, or queue with you.'
+            : 'Unblocked ' + (state.name || 'player'));
+        }
+      } catch (err) {
+        Q.toast(err.message || 'Could not save that setting', true);
+      } finally {
+        state.busy = false;
+        if (playerMenuEl === menu) sync();
+      }
+    });
+    if (signedIn) {
+      const lookup = target.sid || target.ident;
+      Q.get('/api/player/' + encodeURIComponent(lookup)).then(function (d) {
+        if (playerMenuEl !== menu || token !== playerMenuToken) return;
+        if (d.isSelf) { closePlayerMenu(); return; }
+        const pSid = document.body.getAttribute('data-profile-sid') || '';
+        if (d.player && d.player.steamid64 && pSid && d.player.steamid64 === pSid) {
+          closePlayerMenu();
+          return;
+        }
+        state.player = d.player || null;
+        state.sid = (d.player && d.player.steamid64) || state.sid;
+        state.name = (d.player && d.player.display_name) || state.name;
+        state.profileUrl = '/u/' + encodeURIComponent(
+          (d.player && (d.player.vanity || d.player.steamid64)) || target.ident || target.sid
+        );
+        state.blocked = !!d.blocked;
+        state.muted = !!d.muted;
+        state.canRate = !!d.canRate;
+        state.loaded = true;
+        sync();
+      }).catch(function () {
+        if (playerMenuEl !== menu) return;
+        state.loaded = true;
+        const sub = menu.querySelector('.q-player-menu-sub');
+        if (sub) sub.textContent = 'Could not load player';
+      });
+    }
+  }
+
+  function initPlayerContextMenu() {
+    document.addEventListener('contextmenu', function (e) {
+      const target = playerTargetFromEvent(e);
+      if (!target) return;
+      if (skipPlayerMenuTarget(target)) return;
+      e.preventDefault();
+      if (playerMenuEl) closePlayerMenu();
+      let x = e.clientX, y = e.clientY;
+      if (!x && !y && target.el && target.el.getBoundingClientRect) {
+        const r = target.el.getBoundingClientRect();
+        x = r.left + 16; y = r.top + 16;
+      }
+      openPlayerMenu(target, x, y);
+    });
+    document.addEventListener('mousedown', function (e) {
+      if (playerMenuEl && !(e.target.closest && e.target.closest('#q-player-menu'))) closePlayerMenu();
+    }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePlayerMenu(); });
+    window.addEventListener('resize', closePlayerMenu);
+    window.addEventListener('blur', closePlayerMenu);
+    window.addEventListener('scroll', function () { if (playerMenuEl) closePlayerMenu(); }, true);
+    window.addEventListener('pageshow', closePlayerMenu);
+  }
+
   async function initShell() {
     initScrollFeel();
     if (Q.isWebAppWindow()) document.body.classList.add('webapp-window');
@@ -218,6 +508,12 @@
     applyTheme(saved || 'dark');
     await Q.ready;
     const user = Q.session.user;
+    Q.blockedPlayers = {};
+    if (user) {
+      (user.blockedPlayers || []).forEach(function (sid) { if (sid) Q.blockedPlayers[sid] = true; });
+      if (!Q.mutedPlayers) Q.mutedPlayers = {};
+      (user.voiceMutes || []).forEach(function (sid) { if (sid) Q.mutedPlayers[sid] = true; });
+    }
     if (user && user.theme) applyTheme(user.theme);
 
     const path = location.pathname;
@@ -288,6 +584,7 @@
     const toastWrap = document.createElement('div');
     toastWrap.className = 'toast-wrap';
     document.body.appendChild(toastWrap);
+    initPlayerContextMenu();
 
     const tbtn = document.getElementById('q-theme-btn');
     if (tbtn) tbtn.addEventListener('click', function () {

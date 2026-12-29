@@ -245,6 +245,28 @@ def expire_active(conn) -> int:
     return len(rows)
 
 
+def blocked_pairs(conn) -> set[tuple[str, str]]:
+    """Undirected set of pairs with a block in either direction."""
+    out: set[tuple[str, str]] = set()
+    for r in conn.execute("SELECT blocker, blocked FROM player_blocks"):
+        out.add((r["blocker"], r["blocked"]))
+        out.add((r["blocked"], r["blocker"]))
+    return out
+
+
+def pick_compatible(candidates: list, bad: set[tuple[str, str]], need: int = 10) -> list:
+    """Pick the earliest compatible group of `need` searching lobbies (no blocked pairs)."""
+    for start in range(0, max(0, len(candidates) - need + 1)):
+        group = [candidates[start]]
+        for row in candidates[start + 1:]:
+            host = row["host"]
+            if all((host, g["host"]) not in bad for g in group):
+                group.append(row)
+                if len(group) == need:
+                    return group
+    return []
+
+
 def form_matches(conn) -> list[str]:
     made = []
     setting = conn.execute("SELECT value FROM settings WHERE key='matchmaking_open'").fetchone()
@@ -270,15 +292,16 @@ def form_matches(conn) -> list[str]:
                 conn.execute("BEGIN IMMEDIATE")
             except Exception:
                 pass
-            rows = conn.execute(
+            candidates = conn.execute(
                 """SELECT * FROM lobbies
                    WHERE state='finding' AND guest IS NULL AND mode='solo' AND region=?
                      AND NOT EXISTS (SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id
                                      WHERE mp.steamid64=lobbies.host
                                        AND m.state IN ('accepting','scheduled','veto','active'))
-                   ORDER BY COALESCE(search_started_at, created_at) ASC, created_at ASC LIMIT 10""",
+                   ORDER BY COALESCE(search_started_at, created_at) ASC, created_at ASC LIMIT 400""",
                 (region,),
             ).fetchall()
+            rows = pick_compatible(candidates, blocked_pairs(conn), 10)
             if len(rows) < 10:
                 conn.commit()
                 break

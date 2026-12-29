@@ -155,6 +155,14 @@ CREATE TABLE IF NOT EXISTS voice_mutes (
     PRIMARY KEY (muter, muted)
 );
 
+CREATE TABLE IF NOT EXISTS player_blocks (
+    blocker TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    blocked TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (blocker, blocked),
+    CHECK (blocker <> blocked)
+);
+
 CREATE TABLE IF NOT EXISTS match_veto (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
@@ -397,6 +405,7 @@ CREATE INDEX IF NOT EXISTS idx_match_players_user ON match_players(steamid64);
 CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(from_sid, to_sid, created_at);
 CREATE INDEX IF NOT EXISTS idx_forum_posts_thread ON forum_posts(thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_friends_status ON friends(status);
+CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks(blocked);
 CREATE INDEX IF NOT EXISTS idx_reputation_target ON reputation(target);
 CREATE INDEX IF NOT EXISTS idx_subscription_history_user ON subscription_history(steamid64);
 CREATE INDEX IF NOT EXISTS idx_profile_backgrounds_user ON profile_backgrounds(steamid64, created_at);

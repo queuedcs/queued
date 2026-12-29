@@ -88,6 +88,8 @@
         if (players.length) {
           const top = players[0];
           if (topCard) topCard.classList.add('has-player');
+          topName.setAttribute('data-player-id', top.steamid64 || '');
+          topName.setAttribute('data-player-name', top.display_name || '');
           topName.innerHTML = (top.avatar ? '<img src="' + Q.esc(top.avatar) + '" alt="">' : '') +
             '<a href="/u/' + encodeURIComponent(top.vanity || top.steamid64) + '">' + Q.esc(top.display_name) + '</a>';
           topSub.textContent = top.rank + ' · ' + Q.fmt(top.elo) + ' ELO';
@@ -105,7 +107,7 @@
       box.innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th>Rank</th><th>ELO</th><th>Matches</th><th>W/L</th><th>Win %</th><th>Reward</th></tr></thead><tbody>' +
         players.slice(0, 8).map(function (p, i) {
           return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
-            '<td><span class="lb-agent">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="" style="width:26px;height:26px">' : '') +
+            '<td><span class="lb-agent" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(p.display_name || '') + '">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="" style="width:26px;height:26px">' : '') +
             '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
             (p.isCreator ? '<span class="pill creator-chip">Creator</span>' : '') + '</span></td>' +
             '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +

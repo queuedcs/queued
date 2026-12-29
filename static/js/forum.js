@@ -26,7 +26,7 @@
       '<span class="tiny muted">' + threads.length + ' threads</span></div>' +
       (threads.length ? threads.map(function (t) {
         const author = t.author || {};
-        return '<div class="thread-row">' + Q.avatarOf(author, 36) +
+        return '<div class="thread-row" data-player-id="' + Q.esc(author.steamid64 || '') + '" data-player-name="' + Q.esc(author.display_name || '') + '">' + Q.avatarOf(author, 36) +
           '<div class="thread-main"><a href="#t/' + encodeURIComponent(t.id) + '" class="thread-item">' + Q.esc(t.title) + '</a>' +
           '<div class="tiny muted"><span class="thread-tag">' + Q.esc(CATS[t.category] || t.category) + '</span> · ' +
           Q.esc(author.display_name || 'Player') +
@@ -54,7 +54,7 @@
     box.innerHTML = '<div style="margin-bottom:12px"><button class="btn btn-sm btn-ghost" id="back-forum">← All discussions</button></div>' +
       '<div class="panel"><div class="panel-head"><h3>' + Q.esc(t.title) + '</h3>' +
       '<span class="thread-tag">' + Q.esc(CATS[t.category] || t.category) + '</span></div>' +
-      '<div class="tiny muted" style="margin-bottom:14px">' + Q.avatarOf(author, 24) + ' ' +
+      '<div class="tiny muted" style="margin-bottom:14px" data-player-id="' + Q.esc(author.steamid64 || '') + '" data-player-name="' + Q.esc(author.display_name || '') + '">' + Q.avatarOf(author, 24) + ' ' +
       Q.esc(author.display_name || 'Player') +
       (author.isCreator ? ' <span class="pill creator-chip">Creator</span>' : '') + ' · ' + Q.timeAgo(t.created_at) + '</div>' +
       '<div class="post-body">' + Q.esc(t.body) + '</div></div>' +
@@ -92,7 +92,7 @@
       $('reply-count').textContent = posts.length + (posts.length === 1 ? ' reply' : ' replies');
       $('reply-list').innerHTML = posts.length ? posts.map(function (p) {
         const a = p.author || {};
-        return '<div class="post-row">' + Q.avatarOf(a, 36) +
+        return '<div class="post-row" data-player-id="' + Q.esc(a.steamid64 || '') + '" data-player-name="' + Q.esc(a.display_name || '') + '">' + Q.avatarOf(a, 36) +
           '<div style="flex:1"><div class="tiny muted"><strong style="color:var(--text)">' + Q.esc(a.display_name || 'Player') + '</strong> ' +
 
           (a.isCreator ? ' <span class="pill creator-chip">Creator</span>' : '') + ' · ' + Q.timeAgo(p.created_at) + '</div>' +

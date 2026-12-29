@@ -33,7 +33,7 @@
       (list.length ? list.map(function (p, i) {
         const av = '<span class="avatar-box match-av ' + Q.esc(p.frame || 'frame-none') + '">' +
           (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : '') + '</span>';
-        return '<div class="team-player' + (i === 0 ? ' captain' : '') + '">' +
+        return '<div class="team-player' + (i === 0 ? ' captain' : '') + '" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(p.display_name || '') + '">' +
           '<div class="tp-top">' + (i === 0 ? '<span class="captain-tag">Captain</span>' : '') +
           '<span class="tiny muted">' + Q.fmt(p.elo) + ' ELO</span></div>' +
           '<div class="tp-main">' + Q.voiceAvatar(av, p.steamid64, 'sm') +
@@ -152,10 +152,11 @@
 
   function voiceMuteRow(p) {
     const muted = Q.isPeerMuted && Q.isPeerMuted(p.steamid64);
-    return '<div class="voice-mute-row' + (muted ? ' muted' : '') + '">' +
-      '<span class="voice-mute-name">' + Q.esc(p.display_name || p.steamid64) + '</span>' +
-      '<button type="button" class="btn btn-sm ' + (muted ? 'btn-primary' : 'btn-ghost') + '" data-voice-mute="' + Q.esc(p.steamid64) + '">' +
-      (muted ? 'Unmute' : 'Mute') + '</button></div>';
+    const blocked = Q.isPeerBlocked && Q.isPeerBlocked(p.steamid64);
+    return '<div class="voice-mute-row' + (muted ? ' muted' : '') + '" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(p.display_name || '') + '">' +
+      '<span class="voice-mute-name">' + Q.esc(p.display_name || p.steamid64) + (blocked ? ' <span class="pill pill-muted">Blocked</span>' : '') + '</span>' +
+      '<button type="button" class="btn btn-sm ' + (muted ? 'btn-primary' : 'btn-ghost') + '" data-voice-mute="' + Q.esc(p.steamid64) + '"' + (blocked ? ' disabled title="Unblock this player from their profile to enable voice"' : '') + '>' +
+      (blocked ? 'Blocked' : (muted ? 'Unmute' : 'Mute')) + '</button></div>';
   }
 
   function voiceContext(m, players, you) {
@@ -286,7 +287,7 @@
                   '<td>' + p.kills + ' / ' + p.deaths + ' / ' + p.assists + '</td><td>' + p.adr + '</td><td>' + p.hs_pct + '%</td>' +
                   '<td>' + (p.kast_known === 0 ? '—' : p.kast + '%') + '</td><td>' + (p.rating_known === 0 ? '—' : p.rating) + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td>' +
                   '<td>' + (p.confirmed ? 'Yes' : (m.state === 'accepting' ? (p.accepted === 1 ? 'Accepted' : (p.accepted === -1 ? 'Declined' : 'Pending')) : 'Pending')) + '</td>';
-              return '<tr><td><span class="lb-agent">' + Q.voiceAvatar(av, p.steamid64, 'sm') +
+              return '<tr data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(p.display_name || '') + '"><td><span class="lb-agent">' + Q.voiceAvatar(av, p.steamid64, 'sm') +
                 '<a href="/u/' + encodeURIComponent(p.steamid64) + '">' + Q.esc(p.display_name || p.steamid64) + '</a></span></td>' +
                 statCells + '</tr>';
             }).join('') + '</tbody></table></div>'
@@ -459,6 +460,9 @@
   }
   window.addEventListener('beforeunload', function () {
     if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
+  });
+  window.addEventListener('q-relationship-change', function (e) {
+    if (e.detail && (e.detail.blocked || e.detail.muted)) load();
   });
   load();
 })();

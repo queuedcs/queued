@@ -231,6 +231,8 @@
     const slot = $(slotId);
     if (agent) {
       slot.className = 'agent-slot filled';
+      slot.setAttribute('data-player-id', agent.steamid64 || '');
+      slot.setAttribute('data-player-name', agent.display_name || '');
       const av = agent.avatar
         ? '<span class="avatar-box queue-pfp ' + Q.esc(agent.frame || 'frame-none') + '"><img src="' + Q.esc(agent.avatar) + '" alt=""></span>'
         : agentSvg(slotId === 'slot-host' ? 'h' : 'g');
@@ -244,6 +246,8 @@
   function renderGuestEmpty() {
     const can = !!(state.user && state.user.hasPlus);
     $('slot-guest').className = 'agent-slot empty waiting clickable';
+    $('slot-guest').removeAttribute('data-player-id');
+    $('slot-guest').removeAttribute('data-player-name');
     $('figure-guest').innerHTML = can
       ? '<span class="queue-avatar" style="display:grid;place-items:center;border-style:dashed;color:var(--accent);font-size:30px;background:var(--panel-2)">+</span>'
       : agentSvg('x');
@@ -261,7 +265,7 @@
     box.innerHTML = state.friends.map(function (f) {
       const online = !!f.online;
       const label = online ? 'Online' : 'Offline';
-      return '<div class="friend-row">' + Q.voiceAvatar(Q.avatarOf(f, 32), f.steamid64, 'sm') +
+      return '<div class="friend-row" data-player-id="' + Q.esc(f.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(f)) + '">' + Q.voiceAvatar(Q.avatarOf(f, 32), f.steamid64, 'sm') +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
         '<span class="tiny muted"><span class="friend-state ' + (online ? 'online' : 'offline') + '">' + Q.esc(f.state || label) + '</span></span></div>' +
         '<span class="friend-presence-dot ' + (online ? 'online' : 'offline') + '" title="' + label + '" aria-label="' + label + '"></span></div>';
@@ -275,7 +279,7 @@
     card.hidden = !state.invites.length;
     if (!state.invites.length) { box.innerHTML = ''; return; }
     box.innerHTML = state.invites.map(function (v) {
-      return '<div class="friend-row">' + Q.avatarOf(v.host, 36) +
+      return '<div class="friend-row" data-player-id="' + Q.esc((v.host && v.host.steamid64) || '') + '" data-player-name="' + Q.esc(Q.nameOf(v.host)) + '">' + Q.avatarOf(v.host, 36) +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(v.host)) + '</strong>' +
         '<span class="tiny muted">' + Q.esc(v.region) + ' · ' + Q.esc(v.mode.toUpperCase()) + ' · ' + Q.timeAgo(v.createdAt) + '</span></div>' +
         '<div class="friend-actions">' +
@@ -303,7 +307,7 @@
     const list = state.friends.filter(function (f) { return f.online; });
     const html = list.length
       ? list.map(function (f) {
-          return '<div class="friend-row">' + Q.avatarOf(f, 36) +
+          return '<div class="friend-row" data-player-id="' + Q.esc(f.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(f)) + '">' + Q.avatarOf(f, 36) +
             '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
             '<span class="tiny muted">' + Q.esc(f.state || 'Online') + '</span></div>' +
             '<button class="btn btn-sm btn-primary" data-pick="' + Q.esc(f.steamid64) + '">Invite</button></div>';
@@ -695,8 +699,10 @@
       renderAgent('slot-guest', 'figure-guest', 'name-guest', 'status-guest', l.guestAgent, !!l.guest_ready);
     } else if (l.pendingInvite) {
       $('slot-guest').className = 'agent-slot filled waiting clickable';
+      $('slot-guest').setAttribute('data-player-id', l.pendingInvite.steamid64 || '');
+      $('slot-guest').setAttribute('data-player-name', Q.nameOf(l.pendingInvite));
       $('figure-guest').innerHTML = l.pendingInvite.avatar
-        ? '<span class="avatar-box queue-pfp ' + Q.esc(l.pendingInvite.frame || 'frame-none') + '"><img src="' + Q.esc(l.pendingInvite.avatar) + '" alt=""></span>'
+        ? '<span class="avatar-box queue-pfp ' + Q.esc(l.pendingInvite.frame || 'frame-none') + '" data-player-id="' + Q.esc(l.pendingInvite.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(l.pendingInvite)) + '"><img src="' + Q.esc(l.pendingInvite.avatar) + '" alt=""></span>'
         : agentSvg('x');
       $('name-guest').textContent = l.pendingInvite.display_name;
       $('status-guest').textContent = 'Invite sent · waiting for accept';
@@ -970,6 +976,10 @@
     $('referral-box').hidden = !locked;
     if (locked) loadVouchers();
     initControls();
+    window.addEventListener('q-relationship-change', function () {
+      loadFriends();
+      loadLobby(true);
+    });
     try { ensureAlertAudio(customAlertSrc() || DEFAULT_ALERT_SRC); } catch (_) {}
     await loadFriends();
     await loadLobby(true);

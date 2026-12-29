@@ -415,10 +415,13 @@
   Q.isPeerMuted = function (sid) {
     return !!(sid && sid !== mySid() && Q.mutedPlayers && Q.mutedPlayers[sid]);
   };
+  Q.isPeerBlocked = function (sid) {
+    return !!(sid && sid !== mySid() && Q.blockedPlayers && Q.blockedPlayers[sid]);
+  };
   Q.applyOutputVolumes = function () {
     const base = Q.outputVolume() / 100;
     Object.keys(Q.voice.audios || {}).forEach(function (peer) {
-      const target = Q.isPeerMuted(peer) ? 0 : base;
+      const target = (Q.isPeerMuted(peer) || Q.isPeerBlocked(peer)) ? 0 : base;
       const node = Q.voice.remoteNodes[peer];
       const au = Q.voice.audios[peer];
       if (node && node.gain) {
@@ -779,7 +782,9 @@
     const explicit = !opts || !opts.auto;
     if (explicit) Q.voice.disabled = false;
     const raw = Array.isArray(peerSids) ? peerSids : [peerSids];
-    const peers = raw.filter(function (x, i) { return x && x !== mySid && raw.indexOf(x) === i; });
+    const peers = raw.filter(function (x, i) {
+      return x && x !== mySid && raw.indexOf(x) === i && !Q.isPeerBlocked(x);
+    });
     if (!peers.length) return false;
     const added = peers.filter(function (p) { return !Q.voice.pcs[p]; });
     if (!added.length && Q.voiceActive()) return true;
@@ -822,7 +827,9 @@
       const sid = mySid();
       if (!sid) return false;
       const raw = Array.isArray(peerSids) ? peerSids : [peerSids];
-      const desired = raw.filter(function (x, i) { return x && x !== sid && raw.indexOf(x) === i; });
+      const desired = raw.filter(function (x, i) {
+        return x && x !== sid && raw.indexOf(x) === i && !Q.isPeerBlocked(x);
+      });
       Object.keys(Q.voice.pcs).forEach(function (peerSid) {
         if (desired.indexOf(peerSid) < 0) Q.stopVoice(peerSid);
       });
@@ -897,6 +904,7 @@
     const from = s.from;
     const sid = mySid();
     if (!from || !sid || from === sid) return;
+    if (Q.isPeerBlocked(from)) return;
     let p;
     try { p = JSON.parse(s.payload); } catch (_) { return; }
     const session = s.fromSession || '';

@@ -25,8 +25,8 @@
         list.map(function (p, i) {
           const a = p.a || {}, b = p.b || {};
           return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
-            '<td><span class="lb-agent">' + Q.avatarOf(a, 24) + '<a href="/u/' + encodeURIComponent(a.vanity || a.steamid64) + '">' + Q.esc(Q.nameOf(a)) + '</a>' +
-            '<span class="tiny muted">+</span>' + Q.avatarOf(b, 24) + '<a href="/u/' + encodeURIComponent(b.vanity || b.steamid64) + '">' + Q.esc(Q.nameOf(b)) + '</a></span></td>' +
+            '<td><span class="lb-agent" data-player-id="' + Q.esc(a.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(a)) + '">' + Q.avatarOf(a, 24) + '<a href="/u/' + encodeURIComponent(a.vanity || a.steamid64) + '">' + Q.esc(Q.nameOf(a)) + '</a>' +
+            '<span class="tiny muted">+</span>' + Q.avatarOf(b, 24) + '<a href="/u/' + encodeURIComponent(b.vanity || b.steamid64) + '" data-player-id="' + Q.esc(b.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(b)) + '">' + Q.esc(Q.nameOf(b)) + '</a></span></td>' +
             '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
             '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td><td>' + p.winrate + '%</td></tr>';
         }).join('') + '</tbody></table>';
@@ -46,7 +46,7 @@
     box.innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th>Rank</th><th>ELO</th><th>Peak</th><th>Matches</th><th>Wins</th><th>Win %</th><th>Membership</th><th>Reward</th></tr></thead><tbody>' +
       list.map(function (p, i) {
         return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
-          '<td><span class="lb-agent">' + Q.avatarOf(p, 26) + '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
+          '<td><span class="lb-agent" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' + Q.avatarOf(p, 26) + '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
           (p.isCreator ? '<span class="pill creator-chip">Creator</span>' : '') + '</span></td>' +
           '<td><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></td>' +
           '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td>' +

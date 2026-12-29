@@ -5,7 +5,7 @@
   function card(p) {
     if (!p) return '<div class="empty"><strong>Profile not found</strong></div>';
     const s = p.stats || {};
-    return '<div class="panel">' +
+    return '<div class="panel" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' +
       '<div class="panel-head"><h3>' + Q.avatarOf(p, 28) + ' ' + Q.esc(Q.nameOf(p)) +
       (p.isCreator ? ' <span class="pill creator-chip">Creator</span>' : '') +
       '</h3><span class="rank-badge"><span class="rank-dot" style="background:' + Q.esc(p.rankColor) + '"></span>' + Q.esc(p.rank) + '</span></div>' +

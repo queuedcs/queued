@@ -69,7 +69,7 @@
       const kv = function (k, v) {
         return '<div class="duo-stat"><div class="k">' + Q.esc(k) + '</div><div class="v">' + Q.esc(v) + '</div></div>';
       };
-      return '<div class="duo-card">' +
+      return '<div class="duo-card" data-player-id="' + Q.esc(pt.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(pt)) + '">' +
         '<div class="duo-head">' + Q.avatarOf(pt, 40) +
           '<div style="flex:1;min-width:0"><a href="' + Q.esc(url) + '"><strong>' + Q.esc(Q.nameOf(pt)) + '</strong></a>' +
           '<div class="tiny muted">' + Q.esc(d.rank) + ' · ' + Q.fmt(d.elo) + ' duo ELO · ' + d.matches + ' matches together</div></div>' +
@@ -116,17 +116,21 @@
     const head = '<div class="panel-head"><h3>Rate ' + Q.esc(name) + '</h3>' +
       '<span class="pill pill-muted">' + rep.count + ' rating' + (rep.count === 1 ? '' : 's') + '</span></div>';
     if (!Q.session.user) {
-      return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
+      return '<div class="panel rate-card" id="rate-player" style="margin-top:20px">' + head + repSummary(rep) +
         '<a class="btn btn-sm" style="margin-top:10px" href="/signin?next=' +
         encodeURIComponent('/u/' + (p.vanity || p.steamid64)) + '">Sign in with Steam to rate</a></div>';
     }
+    if (p.blocked) {
+      return '<div class="panel rate-card" id="rate-player" style="margin-top:20px">' + head + repSummary(rep) +
+        '<div class="tiny muted" style="margin-top:10px">Unblock this player to rate them.</div></div>';
+    }
     if (!p.canRate) {
-      return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
+      return '<div class="panel rate-card" id="rate-player" style="margin-top:20px">' + head + repSummary(rep) +
         '<div class="tiny muted" style="margin-top:10px">You can rate players after finishing a match with them.</div></div>';
     }
     const mine = p.myReputation || { stars: 0, tags: [] };
     const chosen = Number(mine.stars) || 0;
-    return '<div class="panel" style="margin-top:20px">' + head + repSummary(rep) +
+    return '<div class="panel rate-card" id="rate-player" style="margin-top:20px">' + head + repSummary(rep) +
       '<div class="star-pick" id="star-pick" role="group" aria-label="Star rating">' +
         [1, 2, 3, 4, 5].map(function (n) {
           return '<button type="button" data-star="' + n + '" aria-label="' + n + ' stars" class="' + (n <= chosen ? 'on' : '') + '">★</button>';
@@ -203,6 +207,18 @@
     const st = p.stats || {};
     const name = Q.nameOf(p);
     const initials = name.slice(0, 2).toUpperCase();
+    document.body.setAttribute('data-profile-sid', p.steamid64 || '');
+    document.body.setAttribute('data-profile-ident', identFromLocation() || '');
+    const actionsHtml = p.isOwn
+      ? '<button class="btn btn-sm" id="customize-btn">Customize profile</button>'
+      : (Q.session.user
+        ? '<div class="profile-actions" id="profile-actions">' +
+            '<button class="btn btn-sm btn-ghost" id="profile-mute-btn" type="button" aria-pressed="' + (p.muted ? 'true' : 'false') + '">' +
+              (p.muted ? 'Unmute voice' : 'Mute voice') + '</button>' +
+            '<button class="btn btn-sm ' + (p.blocked ? 'btn-primary' : 'btn-ghost btn-block-player') + ' profile-block-btn" id="profile-block-btn" type="button" aria-pressed="' + (p.blocked ? 'true' : 'false') + '">' +
+              (p.blocked ? 'Unblock player' : 'Block player') + '</button>' +
+          '</div>'
+        : '');
     const bgUrl = p.backgroundUrl || '';
     const bg = ['bg-grid', 'bg-vector', 'bg-deep', 'bg-pulse'].indexOf(p.background) >= 0 ? p.background : 'bg-grid';
     const rep = p.reputation || { count: 0, average: 0, tags: {} };
@@ -249,8 +265,9 @@
             p.rankReward.place + '</span><div><strong>Season reward: ' + Q.esc(p.rankReward.skin) + '</strong>' +
             '<div class="tiny muted">Qualified by confirmed matches &amp; ladder position</div></div></div>' : '') +
           (p.bio ? '<p style="margin:10px 0 0;max-width:680px">' + Q.esc(p.bio) + '</p>' : '') +
+          (p.isOwn ? '' : '<div class="notice warn profile-block-note" id="profile-blocked-note"' + (p.blocked ? '' : ' hidden') + '>You blocked this player. They cannot message you, invite you, or queue with you.</div>') +
         '</div>' +
-        (p.isOwn ? '<button class="btn btn-sm" id="customize-btn">Customize profile</button>' : '') +
+        actionsHtml +
       '</div>' +
 
       '<div class="tabs" id="profile-tabs"' + (showStats ? '' : ' hidden') + '>' +
@@ -315,7 +332,7 @@
             '<span class="pill pill-muted">' + (p.friendsList || []).length + '</span></div>' +
             ((p.friendsList || []).length
               ? p.friendsList.map(function (f) {
-                  return '<div class="friend-mini">' + Q.avatarOf(f, 28) +
+                  return '<div class="friend-mini" data-player-id="' + Q.esc(f.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(f)) + '">' + Q.avatarOf(f, 28) +
                     '<a href="/u/' + encodeURIComponent(f.vanity || f.steamid64) + '">' + Q.esc(Q.nameOf(f)) + '</a>' +
                     '<span class="tiny muted">' + Q.esc(f.rank || '') + ' · ' + Q.fmt(f.elo) + '</span></div>';
                 }).join('')
@@ -358,6 +375,47 @@
     if (p.show_rip) loadRip(p.steamid64);
     const cb = document.getElementById('customize-btn');
     if (cb) cb.addEventListener('click', function () { openCustomize(p); });
+    const profileMute = document.getElementById('profile-mute-btn');
+    if (profileMute) profileMute.addEventListener('click', async function () {
+      const next = !p.muted;
+      profileMute.disabled = true;
+      try {
+        await Q.setPlayerMuted(p.steamid64, next);
+        p.muted = next;
+        profileMute.textContent = next ? 'Unmute voice' : 'Mute voice';
+        profileMute.setAttribute('aria-pressed', next ? 'true' : 'false');
+        Q.toast(next ? 'Muted ' + name : 'Unmuted ' + name);
+      } catch (err) {
+        Q.toast(err.message || 'Could not save mute setting', true);
+      } finally {
+        profileMute.disabled = false;
+      }
+    });
+    const profileBlock = document.getElementById('profile-block-btn');
+    if (profileBlock) profileBlock.addEventListener('click', async function () {
+      const next = !p.blocked;
+      profileBlock.disabled = true;
+      try {
+        await Q.setPlayerBlocked(p.steamid64, next);
+        p.blocked = next;
+        profileBlock.textContent = next ? 'Unblock player' : 'Block player';
+        profileBlock.classList.toggle('btn-primary', next);
+        profileBlock.classList.toggle('btn-ghost', !next);
+        profileBlock.classList.toggle('btn-block-player', !next);
+        profileBlock.setAttribute('aria-pressed', next ? 'true' : 'false');
+        const note = document.getElementById('profile-blocked-note');
+        if (note) note.hidden = !next;
+        Q.toast(next
+          ? 'Blocked ' + name + ' — they can no longer message, invite, or queue with you.'
+          : 'Unblocked ' + name);
+        // Re-render so the rate card and header state reflect the persisted block.
+        await load();
+      } catch (err) {
+        Q.toast(err.message || 'Could not save block setting', true);
+      } finally {
+        profileBlock.disabled = false;
+      }
+    });
     const starPick = document.getElementById('star-pick');
     if (starPick) {
       starPick.querySelectorAll('[data-star]').forEach(function (b) {
@@ -635,6 +693,17 @@
     });
   }
 
+  function focusRateHash() {
+    if (location.hash !== '#rate-player') return;
+    const card = document.getElementById('rate-player');
+    if (!card) return;
+    card.classList.remove('rate-flash');
+    void card.offsetWidth;
+    card.classList.add('rate-flash');
+    try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    catch (_) { card.scrollIntoView(); }
+  }
+
   async function load() {
     await Q.ready;
     const ident = identFromLocation();
@@ -647,6 +716,7 @@
     try {
       const d = await Q.get('/api/profile/' + encodeURIComponent(ident));
       render(d.profile);
+      focusRateHash();
     } catch (e) {
       if (e.status === 401 || e.status === 403) {
         root.innerHTML = '<div class="empty"><strong>Sign in to view this profile</strong>' +
@@ -665,5 +735,11 @@
       }
     }
   }
+  window.addEventListener('hashchange', focusRateHash);
+  window.addEventListener('q-relationship-change', function (e) {
+    if (!e.detail || !e.detail.blocked) return;
+    if (e.detail.steamid64 && e.detail.steamid64 === (document.body.getAttribute('data-profile-sid') || '')) return;
+    load();
+  });
   load();
 })();

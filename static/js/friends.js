@@ -26,7 +26,7 @@
     });
     list.innerHTML = data.accepted.length ? (shown.length ? shown.map(function (f) {
       const online = f.state !== 'Offline';
-      return '<div class="friend-row">' + Q.avatarOf(f, 36) +
+      return '<div class="friend-row" data-player-id="' + Q.esc(f.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(f)) + '">' + Q.avatarOf(f, 36) +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong> ' +
         (f.unread ? '<span class="badge-dot" title="Unread messages">!</span> ' : '') +
         (f.staffTitle ? Q.staffBadge(f.staffTitle) + ' ' : '') +
@@ -59,7 +59,7 @@
     const all = data.incoming.map(function (f) { return Object.assign({ dir: 'in' }, f); })
       .concat(data.outgoing.map(function (f) { return Object.assign({ dir: 'out' }, f); }));
     reqs.innerHTML = all.length ? all.map(function (f) {
-      return '<div class="friend-row">' + Q.avatarOf(f, 32) +
+      return '<div class="friend-row" data-player-id="' + Q.esc(f.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(f)) + '">' + Q.avatarOf(f, 32) +
         '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
         '<div class="tiny muted">' + (f.dir === 'in' ? 'Wants to be friends' : 'Request sent') + ' · ' + Q.timeAgo(f.requestedAt) + '</div></div>' +
         '<div class="friend-actions">' +
@@ -102,12 +102,16 @@
     const atBottom = !prevLog || (prevLog.scrollHeight - prevLog.scrollTop - prevLog.clientHeight < 24);
     if (!chatWith) {
       $('chat-title').textContent = 'Direct messages';
+      $('chat-title').removeAttribute('data-player-id');
+      $('chat-title').removeAttribute('data-player-name');
       area.innerHTML = '<div class="empty"><strong>Pick a friend</strong>Click Message on a friend to start a conversation.</div>';
       return;
     }
     try {
       const d = await Q.get('/api/messages?with=' + encodeURIComponent(chatWith));
       $('chat-title').textContent = 'With ' + Q.nameOf(d.with);
+      $('chat-title').setAttribute('data-player-id', (d.with && d.with.steamid64) || chatWith);
+      $('chat-title').setAttribute('data-player-name', Q.nameOf(d.with));
       area.innerHTML =
         '<div class="chat-box" id="chat-log">' +
           (d.messages.length ? d.messages.map(function (m) {
@@ -179,6 +183,12 @@
       } catch (err) { Q.toast(err.message, true); }
     });
     $('friend-search').addEventListener('input', renderFriends);
+    window.addEventListener('q-relationship-change', function (e) {
+      if (e.detail && e.detail.blocked) {
+        if (chatWith && chatWith === e.detail.steamid64) chatWith = null;
+        load();
+      }
+    });
     await load();
     setInterval(function () { if (document.visibilityState === 'visible') load(); }, 12000);
   }

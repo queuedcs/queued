@@ -551,6 +551,11 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
                 "SELECT muted FROM voice_mutes WHERE muter=? ORDER BY created_at, muted", (steamid64,)
             )
         ]
+        u["blockedPlayers"] = [
+            r["blocked"] for r in conn.execute(
+                "SELECT blocked FROM player_blocks WHERE blocker=? ORDER BY created_at, blocked", (steamid64,)
+            )
+        ]
     u.pop("invite_code", None)
     u.pop("invited_by", None)
     u.pop("custom_name", None)
@@ -800,6 +805,7 @@ def voice_peers(conn, steamid64: str) -> set[str]:
     - Otherwise Play lobby: the other lobby participant (friend slot) only.
     """
     peers: set[str] = set()
+    blocked = blocked_with(conn, steamid64)
     live = conn.execute(
         """SELECT m.id, m.state, me.team FROM match_players me
            JOIN matches m ON m.id=me.match_id
@@ -817,14 +823,14 @@ def voice_peers(conn, steamid64: str) -> set[str]:
                 (live["id"], steamid64, team),
             ):
                 peers.add(r["steamid64"])
-            return peers
+            return peers - blocked
         # Pre-game lobby: every other player in the match can talk together.
         for r in conn.execute(
             "SELECT steamid64 FROM match_players WHERE match_id=? AND steamid64<>?",
             (live["id"], steamid64),
         ):
             peers.add(r["steamid64"])
-        return peers
+        return peers - blocked
     # Play lobby: the other lobby participant only.
     for r in conn.execute(
         """SELECT host, guest FROM lobbies
@@ -834,7 +840,7 @@ def voice_peers(conn, steamid64: str) -> set[str]:
         other = r["guest"] if r["host"] == steamid64 else r["host"]
         if other and other != steamid64:
             peers.add(other)
-    return peers
+    return peers - blocked
 
 
 def match_region(conn, mid: str, fallback: str = "NA") -> str:
@@ -939,8 +945,11 @@ def friends_of(conn, steamid64: str, limit: int = 8) -> list[dict]:
            WHERE (a=? OR b=?) AND status='accepted'""",
         (steamid64, steamid64, steamid64),
     ).fetchall()
+    blocked = blocked_with(conn, steamid64)
     out = []
     for r in rows:
+        if r["other"] in blocked:
+            continue
         ag = agent_of(conn, r["other"])
         if ag:
             out.append(ag)
@@ -1056,6 +1065,58 @@ def pair(a: str, b: str) -> tuple[str, str]:
     return (a, b) if a < b else (b, a)
 
 
+def blocks_of(conn, sid: str) -> set[str]:
+    """SteamID64s this player has blocked (persisted per profile)."""
+    if not sid:
+        return set()
+    return {r["blocked"] for r in conn.execute("SELECT blocked FROM player_blocks WHERE blocker=?", (sid,))}
+
+
+def blocked_with(conn, sid: str) -> set[str]:
+    """Every player with a block relationship to this player (either direction)."""
+    if not sid:
+        return set()
+    rows = conn.execute(
+        """SELECT blocked AS other FROM player_blocks WHERE blocker=?
+           UNION SELECT blocker AS other FROM player_blocks WHERE blocked=?""",
+        (sid, sid),
+    )
+    return {r["other"] for r in rows}
+
+
+def blocked_between(conn, a: str, b: str) -> bool:
+    if not a or not b or a == b:
+        return False
+    return bool(conn.execute(
+        """SELECT 1 FROM player_blocks
+           WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?) LIMIT 1""",
+        (a, b, b, a),
+    ).fetchone())
+
+
+def block_player(conn, sid: str, target: str) -> None:
+    """Persist the block and cut existing friendship, invites and Play-lobby pairing. Caller commits."""
+    st = now()
+    conn.execute(
+        "INSERT OR IGNORE INTO player_blocks (blocker, blocked, created_at) VALUES (?,?,?)",
+        (sid, target, st),
+    )
+    a, b = pair(sid, target)
+    conn.execute("DELETE FROM friends WHERE a=? AND b=?", (a, b))
+    conn.execute(
+        """UPDATE lobby_invites SET status='declined', responded_at=?
+           WHERE status='pending' AND ((from_sid=? AND to_sid=?) OR (from_sid=? AND to_sid=?))""",
+        (st, sid, target, target, sid),
+    )
+    # If they share a Play lobby, unseat the guest so they are never queued/voiced together.
+    conn.execute(
+        """UPDATE lobbies SET guest=NULL, guest_ready=0, state='waiting', mode='solo', updated_at=?
+           WHERE ((host=? AND guest=?) OR (host=? AND guest=?))
+             AND state IN ('waiting','ready','finding')""",
+        (st, sid, target, target, sid),
+    )
+
+
 def resolve_user(conn, ident: str) -> str | None:
     """Resolve SteamID64, vanity URL, or QID (Q1, Q2...). Never an access code."""
     ident = (ident or "").strip()
@@ -1168,17 +1229,29 @@ def reputation_summary(conn, target: str) -> dict:
 
 
 def pending_counts(conn, sid: str) -> dict:
-    friend_reqs = conn.execute(
-        "SELECT COUNT(*) FROM friends WHERE status='pending' AND requested_by!=?", (sid,)
-    ).fetchone()[0]
-    lobby_invites = conn.execute(
-        """SELECT COUNT(*) FROM lobby_invites li JOIN lobbies l ON l.id=li.lobby_id
-           WHERE li.to_sid=? AND li.status='pending' AND l.state IN ('waiting','ready')""",
-        (sid,),
-    ).fetchone()[0]
-    unread = conn.execute(
-        "SELECT COUNT(*) FROM messages WHERE to_sid=? AND read_at=0", (sid,)
-    ).fetchone()[0]
+    blocked = blocked_with(conn, sid)
+    friend_reqs = sum(
+        1 for r in conn.execute(
+            """SELECT CASE WHEN a=? THEN b ELSE a END AS other FROM friends
+               WHERE status='pending' AND (a=? OR b=?) AND requested_by!=?""",
+            (sid, sid, sid, sid),
+        )
+        if r["other"] not in blocked
+    )
+    lobby_invites = sum(
+        1 for r in conn.execute(
+            """SELECT li.from_sid, l.host FROM lobby_invites li JOIN lobbies l ON l.id=li.lobby_id
+               WHERE li.to_sid=? AND li.status='pending' AND l.state IN ('waiting','ready')""",
+            (sid,),
+        )
+        if r["from_sid"] not in blocked and r["host"] not in blocked
+    )
+    unread = sum(
+        1 for r in conn.execute(
+            "SELECT from_sid FROM messages WHERE to_sid=? AND read_at=0", (sid,)
+        )
+        if r["from_sid"] not in blocked
+    )
     return {"friendRequests": friend_reqs, "lobbyInvites": lobby_invites, "unreadMessages": unread}
 
 
@@ -1752,6 +1825,9 @@ class Handler(BaseHTTPRequestHandler):
                         (d["id"],),
                     ).fetchone()
                     d["pendingInvite"] = agent_of(conn, pend["to_sid"]) if pend else None
+                blocked = blocked_with(conn, sid)
+                if d and d.get("pendingInvite") and d["pendingInvite"].get("steamid64") in blocked:
+                    d["pendingInvite"] = None
                 invites = [
                     {
                         "id": r["id"], "lobbyId": r["lobby_id"], "createdAt": r["created_at"],
@@ -1766,6 +1842,7 @@ class Handler(BaseHTTPRequestHandler):
                            ORDER BY li.created_at DESC""",
                         (sid,),
                     )
+                    if r["from_sid"] not in blocked
                 ]
                 regions_open = open_regions(conn)
                 self.send_json({
@@ -1783,9 +1860,12 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT * FROM friends WHERE (a=? OR b=?) AND status != 'blocked' ORDER BY updated_at DESC",
                     (sid, sid),
                 ).fetchall()
+                blocked = blocked_with(conn, sid)
                 accepted, incoming, outgoing = [], [], []
                 for r in rows:
                     other = r["b"] if r["a"] == sid else r["a"]
+                    if other in blocked:
+                        continue
                     ag = agent_of(conn, other)
                     if not ag:
                         continue
@@ -1813,6 +1893,7 @@ class Handler(BaseHTTPRequestHandler):
                            ORDER BY li.created_at DESC""",
                         (sid,),
                     )
+                    if r["from_sid"] not in blocked
                 ]
                 self.send_json({
                     "accepted": accepted, "incoming": incoming, "outgoing": outgoing,
@@ -1837,6 +1918,9 @@ class Handler(BaseHTTPRequestHandler):
                 other = resolve_user(conn, (q.get("with") or [""])[0])
                 if not other:
                     self.send_json({"error": "friend not found"}, 404)
+                    return
+                if blocked_between(conn, sid, other):
+                    self.send_json({"error": "this player is blocked"}, 403)
                     return
                 a, b = pair(sid, other)
                 fr = conn.execute(
@@ -2089,7 +2173,23 @@ class Handler(BaseHTTPRequestHandler):
                 profile["badges"] = [b for b in all_badges if b["earned"]]
                 profile["badgeCatalog"] = all_badges
                 profile["friendsList"] = friends_of(conn, target)
-                profile["canRate"] = bool(sid and sid != target and has_shared_match(conn, sid, target))
+                profile["isOwn"] = sid == target
+                profile["blocked"] = bool(
+                    sid and sid != target and conn.execute(
+                        "SELECT 1 FROM player_blocks WHERE blocker=? AND blocked=?", (sid, target)
+                    ).fetchone()
+                )
+                profile["muted"] = bool(
+                    sid and sid != target and conn.execute(
+                        "SELECT 1 FROM voice_mutes WHERE muter=? AND muted=?", (sid, target)
+                    ).fetchone()
+                )
+                profile["canRate"] = bool(
+                    sid and sid != target and not blocked_between(conn, sid, target)
+                    and has_shared_match(conn, sid, target)
+                )
+                if profile.get("blocked"):
+                    profile["friendStatus"] = ""
                 profile["reputation"] = reputation_summary(conn, target)
                 mine = conn.execute(
                     "SELECT stars, tags FROM reputation WHERE rater=? AND target=?", (sid, target)
@@ -2097,8 +2197,38 @@ class Handler(BaseHTTPRequestHandler):
                 profile["myReputation"] = (
                     {"stars": mine["stars"], "tags": json.loads(mine["tags"] or "[]")} if mine else None
                 )
-                profile["isOwn"] = sid == target
                 self.send_json({"profile": profile})
+                return
+            if path.startswith("/api/player/"):
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                if not rate_ok(sid, "player-lookup", 120, 60):
+                    self.send_json({"error": "Too many player lookups. Try again shortly."}, 429)
+                    return
+                ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+                target = resolve_user(conn, ident)
+                if not target:
+                    self.send_json({"error": "player not found"}, 404)
+                    return
+                vrow = conn.execute("SELECT vanity FROM users WHERE steamid64=?", (target,)).fetchone()
+                ag = agent_of(conn, target)
+                ag["vanity"] = (vrow["vanity"] or "") if vrow else ""
+                is_self = target == sid
+                blocked = bool(not is_self and conn.execute(
+                    "SELECT 1 FROM player_blocks WHERE blocker=? AND blocked=?", (sid, target)
+                ).fetchone())
+                muted = bool(not is_self and conn.execute(
+                    "SELECT 1 FROM voice_mutes WHERE muter=? AND muted=?", (sid, target)
+                ).fetchone())
+                can_rate = bool(
+                    not is_self and not blocked_between(conn, sid, target)
+                    and has_shared_match(conn, sid, target)
+                )
+                self.send_json({
+                    "player": ag, "isSelf": is_self, "blocked": blocked,
+                    "muted": muted, "canRate": can_rate,
+                })
                 return
             if path == "/api/cosmetics":
                 rows = conn.execute(
@@ -2202,6 +2332,7 @@ class Handler(BaseHTTPRequestHandler):
                 for r in rows:
                     d = rowdict(r)
                     d["author"] = {
+                        "steamid64": d["steamid64"],
                         "display_name": display_of(d),
                         "qidLabel": qid_label(d.get("qid")),
                         "avatar": d.get("avatar", ""),
@@ -2228,6 +2359,7 @@ class Handler(BaseHTTPRequestHandler):
                     for r in rows:
                         d = rowdict(r)
                         d["author"] = {
+                            "steamid64": d["steamid64"],
                             "display_name": display_of(d),
                             "qidLabel": qid_label(d.get("qid")),
                             "avatar": d.get("avatar", ""),
@@ -2247,6 +2379,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 d = rowdict(row)
                 d["author"] = {
+                    "steamid64": d["steamid64"],
                     "display_name": display_of(d),
                     "qidLabel": qid_label(d.get("qid")),
                     "avatar": d.get("avatar", ""),
@@ -2516,6 +2649,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
                 self.profile_update(conn, sid, data)
+                return
+            if path == "/api/player/block":
+                if not sid:
+                    self.send_json({"error": "sign in with Steam first"}, 401)
+                    return
+                self.player_block(conn, sid, data)
                 return
             if path == "/api/friends":
                 if not sid:
@@ -2956,6 +3095,9 @@ class Handler(BaseHTTPRequestHandler):
             if not friend or friend == sid:
                 self.send_json({"error": "friend not found"}, 404)
                 return
+            if blocked_between(conn, sid, friend):
+                self.send_json({"error": "this player is blocked"}, 403)
+                return
             a, b = pair(sid, friend)
             fr = conn.execute("SELECT status FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
             if not fr or fr["status"] != "accepted":
@@ -2984,6 +3126,11 @@ class Handler(BaseHTTPRequestHandler):
             if not inv or inv["to_sid"] != sid or inv["status"] != "pending":
                 self.send_json({"error": "invite not found or already handled"}, 404)
                 return
+            if blocked_between(conn, inv["from_sid"], sid):
+                conn.execute("UPDATE lobby_invites SET status='declined', responded_at=? WHERE id=?", (st, iid))
+                conn.commit()
+                self.send_json({"error": "this player is blocked"}, 403)
+                return
             if action == "decline-invite":
                 conn.execute("UPDATE lobby_invites SET status='declined', responded_at=? WHERE id=?", (st, iid))
                 conn.commit()
@@ -2992,6 +3139,9 @@ class Handler(BaseHTTPRequestHandler):
             lob = conn.execute("SELECT * FROM lobbies WHERE id=?", (inv["lobby_id"],)).fetchone()
             if not lob or lob["state"] not in ("waiting", "ready") or lob["guest"]:
                 self.send_json({"error": "lobby is no longer accepting friends"}, 409)
+                return
+            if blocked_between(conn, lob["host"], sid) or blocked_between(conn, inv["from_sid"], sid):
+                self.send_json({"error": "this player is blocked"}, 403)
                 return
             if not has_queue_access(conn, sid):
                 self.send_json({
@@ -3189,6 +3339,9 @@ class Handler(BaseHTTPRequestHandler):
             if target == sid:
                 self.send_json({"error": "that is your own account"}, 400)
                 return
+            if blocked_between(conn, sid, target):
+                self.send_json({"error": "this player is blocked"}, 403)
+                return
             a, b = pair(sid, target)
             row = conn.execute("SELECT status, requested_by FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
             if row and row["status"] == "blocked":
@@ -3218,18 +3371,33 @@ class Handler(BaseHTTPRequestHandler):
         if not target:
             self.send_json({"error": "friend not found"}, 404)
             return
+        if target == sid:
+            self.send_json({"error": "that is your own account"}, 400)
+            return
+        if action == "block":
+            block_player(conn, sid, target)
+            conn.execute(
+                "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                (sid, "block-player", target, now()),
+            )
+            conn.commit()
+            self.send_json({"ok": True, "status": "blocked", "blockedPlayers": sorted(blocks_of(conn, sid))})
+            return
         a, b = pair(sid, target)
         row = conn.execute("SELECT * FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
         if not row:
             self.send_json({"error": "no friend record"}, 404)
             return
         if action == "accept":
+            if blocked_between(conn, sid, target):
+                self.send_json({"error": "this player is blocked"}, 403)
+                return
             if row["status"] != "pending" or row["requested_by"] == sid:
                 self.send_json({"error": "no incoming request from this agent"}, 409)
                 return
             conn.execute("UPDATE friends SET status='accepted', updated_at=? WHERE a=? AND b=?", (st, a, b))
-        elif action in ("decline", "remove", "block"):
-            status = {"decline": "declined", "remove": "removed", "block": "blocked"}[action]
+        elif action in ("decline", "remove"):
+            status = {"decline": "declined", "remove": "removed"}[action]
             conn.execute("UPDATE friends SET status=?, updated_at=? WHERE a=? AND b=?", (status, st, a, b))
         else:
             self.send_json({"error": "unknown action"}, 400)
@@ -3241,6 +3409,9 @@ class Handler(BaseHTTPRequestHandler):
         other = resolve_user(conn, str(data.get("with", "")))
         if not other:
             self.send_json({"error": "friend not found"}, 404)
+            return
+        if blocked_between(conn, sid, other):
+            self.send_json({"ok": True})
             return
         conn.execute(
             "UPDATE messages SET read_at=? WHERE from_sid=? AND to_sid=? AND read_at=0",
@@ -3257,6 +3428,12 @@ class Handler(BaseHTTPRequestHandler):
         body = str(data.get("body", "")).strip()[:2000]
         if not target or not body:
             self.send_json({"error": "friend and message required"}, 400)
+            return
+        if target == sid:
+            self.send_json({"error": "you cannot message yourself"}, 400)
+            return
+        if blocked_between(conn, sid, target):
+            self.send_json({"error": "this player is blocked"}, 403)
             return
         a, b = pair(sid, target)
         fr = conn.execute("SELECT status FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
@@ -3378,6 +3555,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if target == sid:
             self.send_json({"error": "you cannot rate yourself"}, 400)
+            return
+        if blocked_between(conn, sid, target):
+            self.send_json({"error": "Unblock this player before rating them"}, 403)
             return
         if not has_shared_match(conn, sid, target):
             self.send_json({"error": "You can rate players after finishing a match with them"}, 403)
@@ -3611,14 +3791,19 @@ class Handler(BaseHTTPRequestHandler):
         if not rate_ok(sid, "voice-mute", 60, 60):
             self.send_json({"error": "Too many mute changes. Try again shortly."}, 429)
             return
-        target = str(data.get("steamid64", "")).strip()
+        target = str(data.get("steamid64", data.get("ident", ""))).strip()
         muted = bool(data.get("muted", True))
         if not target or target == sid:
             self.send_json({"error": "invalid player"}, 400)
             return
         if not conn.execute("SELECT 1 FROM users WHERE steamid64=?", (target,)).fetchone():
-            self.send_json({"error": "player not found"}, 404)
-            return
+            target = resolve_user(conn, target) or target
+            if target == sid:
+                self.send_json({"error": "invalid player"}, 400)
+                return
+            if not conn.execute("SELECT 1 FROM users WHERE steamid64=?", (target,)).fetchone():
+                self.send_json({"error": "player not found"}, 404)
+                return
         if muted:
             conn.execute(
                 "INSERT OR IGNORE INTO voice_mutes (muter, muted, created_at) VALUES (?,?,?)",
@@ -3632,7 +3817,43 @@ class Handler(BaseHTTPRequestHandler):
                 "SELECT muted FROM voice_mutes WHERE muter=? ORDER BY created_at, muted", (sid,)
             )
         ]
-        self.send_json({"ok": True, "muted": muted, "voiceMutes": mutes})
+        self.send_json({"ok": True, "muted": muted, "steamid64": target, "voiceMutes": mutes})
+
+    def player_block(self, conn, sid, data):
+        if not rate_ok(sid, "player-block", 30, 60):
+            self.send_json({"error": "Too many block changes. Try again shortly."}, 429)
+            return
+        raw = str(data.get("steamid64", data.get("ident", ""))).strip()
+        target = resolve_user(conn, raw) if raw else None
+        if not target:
+            self.send_json({"error": "player not found"}, 404)
+            return
+        if target == sid:
+            self.send_json({"error": "invalid player"}, 400)
+            return
+        blocked = bool(data.get("blocked", True))
+        st = now()
+        if blocked:
+            block_player(conn, sid, target)
+            action = "block-player"
+        else:
+            conn.execute("DELETE FROM player_blocks WHERE blocker=? AND blocked=?", (sid, target))
+            action = "unblock-player"
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+            (sid, action, target, st),
+        )
+        conn.commit()
+        self.send_json({
+            "ok": True, "blocked": blocked, "steamid64": target,
+            "player": agent_of(conn, target),
+            "blockedPlayers": [
+                r["blocked"] for r in conn.execute(
+                    "SELECT blocked FROM player_blocks WHERE blocker=? ORDER BY created_at, blocked", (sid,)
+                )
+            ],
+            "pending": pending_counts(conn, sid),
+        })
 
     def voice_signal(self, conn, sid, data):
         # A 10-player pre-game lobby mesh can legitimately send >120 signals/min
