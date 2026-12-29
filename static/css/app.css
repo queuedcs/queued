@@ -102,9 +102,10 @@ td { vertical-align: middle; }
 .nav-links a {
   padding: 8px 12px; color: var(--text-2); font-family: var(--font-display);
   font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-  border-radius: 6px; transition: color .15s, background .15s;
+  border-radius: 6px; transition: color .15s, background .15s, font-size .15s;
 }
 .nav-links a:hover, .nav-links a.active { color: var(--text); background: var(--accent-soft); }
+.nav-links a[href="/lobby"].active { font-size: 16px; }
 .nav-actions { display: flex; align-items: center; gap: 10px; }
 .icon-btn {
   width: 36px; height: 36px; display: grid; place-items: center;

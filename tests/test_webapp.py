@@ -220,6 +220,7 @@ for needle in (
     ".play-top-row", ".play-top-card", ".webapp-window .site-header",
     ".webapp-window .site-footer", "grid-template-columns: 1fr 1fr",
     ".webapp-actions { display: flex; flex-direction: column; align-items: center;",
+    '.nav-links a[href="/lobby"].active { font-size: 16px; }',
 ):
     assert needle in css, "app.css missing " + needle
 
