@@ -80,6 +80,7 @@ saved_cfg = {k: config.CFG.get(k) for k in (
 try:
     config.CFG["STRIPE_SECRET_KEY"] = "rk_test"
     config.CFG["STRIPE_PRICE_PLUS"] = "price_test123"
+    config.CFG["STRIPE_WEBHOOK_SECRET"] = "whsec_test"
     config.CFG["DISCORD_CLIENT_ID"] = "123456789012345678"
     config.CFG["DISCORD_CLIENT_SECRET"] = "secret"
     config.CFG["CSST_API_KEY"] = "csst"
@@ -95,13 +96,49 @@ try:
     assert mailer.mail_configured() is True
     # public config never exposes key values
     assert "rk_test" not in json.dumps(cfg) and "secret" not in json.dumps(cfg) and "app-pass" not in json.dumps(cfg)
+    # Payment Links are hidden from shop/Plus until a webhook signing secret exists.
+    config.CFG["STRIPE_WEBHOOK_SECRET"] = ""
+    config.CFG["STRIPE_PAYMENT_LINK_PLUS"] = "https://buy.stripe.com/test_plus"
+    with db.connect() as conn:
+        cfg_off = app.public_config(conn, True)
+    assert cfg_off["plusCheckout"] is False and cfg_off["plusPaymentLink"] == "", cfg_off
+    config.CFG["STRIPE_WEBHOOK_SECRET"] = "whsec_test"
+    with db.connect() as conn:
+        cfg_on = app.public_config(conn, True)
+    assert cfg_on["plusCheckout"] is True and cfg_on["plusPaymentLink"] == "https://buy.stripe.com/test_plus", cfg_on
 finally:
     for k, v in saved_cfg.items():
         if v is None:
             config.CFG.pop(k, None)
         else:
             config.CFG[k] = v
-print("integration config flags + secret non-exposure: ok")
+    config.CFG.pop("STRIPE_PAYMENT_LINK_PLUS", None)
+print("integration config flags + secret non-exposure + payment-link webhook gating: ok")
+
+# 3b. Shop link catalog: all paid cosmetics mapped to the owner's Stripe Payment Links by price tier.
+shop_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
+assert len(shop_links) == 15, shop_links
+expected_links = {
+    "bg-pulse": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
+    "badge-founder": "https://buy.stripe.com/8x2fZi6Cy47cfM22GqeAg02",
+    "frame-lumen-steel": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
+    "frame-lumen-green": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
+    "frame-lumen-amber": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
+    "frame-void-glow": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
+    "frame-void": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
+    "frame-white": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
+    "frame-lumen-blue": "https://buy.stripe.com/14A5kE7GCgTY57o80KeAg03",
+    "frame-lumen-ice": "https://buy.stripe.com/14A5kE7GCgTY57o80KeAg03",
+    "frame-lumen-red": "https://buy.stripe.com/14A5kE7GCgTY57o80KeAg03",
+    "frame-lumen-purple": "https://buy.stripe.com/14A5kE7GCgTY57o80KeAg03",
+    "frame-lumen-gold": "https://buy.stripe.com/14AcN68KG5bg2Zg6WGeAg01",
+    "frame-mono": "https://buy.stripe.com/14AcN68KG5bg2Zg6WGeAg01",
+    "frame-aurora": "https://buy.stripe.com/14AcN68KG5bg2Zg6WGeAg01",
+}
+assert shop_links == expected_links
+for needle in ("client_reference_id", "cosmetic_", "plus_", "Q.stripeRefUrl"):
+    assert needle in text("static/js/shop.js") or needle in text("static/js/upgrade.js") or needle in text("static/js/home.js") or needle in text("static/js/api.js"), needle
+print("Stripe Payment Link mapping + client_reference_id hooks: ok")
 
 # 4. Discord endpoints present and graceful when unconfigured.
 account_js = text("static/js/account.js")

@@ -88,6 +88,18 @@ Do **not** reuse the ClearDesk `$149 every 6 months` Payment Link or product.
 6. Check status any time without printing secrets:
    `ssh agentbox "python3 ~/queued/owner/set_integrations.py --status"`
 
+**Payment Links mode (current):** the 15 paid cosmetics are mapped by price tier in
+`owner/cosmetic_links.json` and the $3.99/mo Plus Payment Link is saved as
+`STRIPE_PAYMENT_LINK_PLUS`. Shop/Upgrade links append
+`client_reference_id=cosmetic_<id>_<steamid64>` or `plus_<steamid64>` so webhooks can
+attribute the purchase; fulfilment validates the signed event's amount/currency against
+the catalog (restricted key optional). **Purchase links stay hidden and webhooks fail
+until the Stripe webhook signing secret (`whsec_...`) is saved** for endpoint
+`https://www.queuedcs.com/webhook/stripe` (events: `checkout.session.completed`,
+`payment_intent.succeeded`, `invoice.paid`, `customer.subscription.updated`,
+`customer.subscription.deleted`, `charge.refunded`). Save it with helper option 1
+(leave the optional restricted key blank; press Enter to keep the existing price ID).
+
 ### 3b. Ticket email (optional)
 Gmail needs 2-Step Verification and an App Password. Use the same helper -> option **3**:
 `ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"` (enter SMTP user

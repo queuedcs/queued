@@ -174,15 +174,17 @@ with db.connect() as conn:
 
     # Checkout endpoint: 503 without config, and correct Stripe form with config.
     with db.connect() as conn:
-        saved = (app.CFG.get("STRIPE_SECRET_KEY"), app.CFG.get("STRIPE_PRICE_PLUS"))
+        saved = (app.CFG.get("STRIPE_SECRET_KEY"), app.CFG.get("STRIPE_PRICE_PLUS"), app.CFG.get("STRIPE_WEBHOOK_SECRET"))
         app.CFG["STRIPE_SECRET_KEY"] = ""
         app.CFG["STRIPE_PRICE_PLUS"] = ""
+        app.CFG["STRIPE_WEBHOOK_SECRET"] = ""
         captured.clear()
         h.create_plus_checkout(STAFF)
         print("checkout unconfigured:", captured.get("status"), captured.get("obj"))
         assert captured.get("status") == 503
         app.CFG["STRIPE_SECRET_KEY"] = "sk_test_dummy"
         app.CFG["STRIPE_PRICE_PLUS"] = "price_test"
+        app.CFG["STRIPE_WEBHOOK_SECRET"] = "whsec_test"
 
         class FakeResp:
             def __enter__(self): return self
@@ -203,6 +205,6 @@ with db.connect() as conn:
             assert captured["obj"]["url"].startswith("https://checkout.stripe.com/")
         finally:
             app.urllib.request.urlopen = orig_open
-            app.CFG["STRIPE_SECRET_KEY"], app.CFG["STRIPE_PRICE_PLUS"] = saved
+            app.CFG["STRIPE_SECRET_KEY"], app.CFG["STRIPE_PRICE_PLUS"], app.CFG["STRIPE_WEBHOOK_SECRET"] = saved
 
 print("FOUNDER TEST: ALL PASS")

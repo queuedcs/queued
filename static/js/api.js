@@ -27,6 +27,17 @@
     return data;
   };
 
+  Q.stripeRefUrl = function (url, ref) {
+    if (!url || !ref) return url || '';
+    try {
+      const u = new URL(url, location.origin);
+      u.searchParams.set('client_reference_id', ref);
+      return u.toString();
+    } catch (_) {
+      return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'client_reference_id=' + encodeURIComponent(ref);
+    }
+  };
+
   Q.post = async function (url, body) {
     const res = await fetch(url, {
       method: 'POST',

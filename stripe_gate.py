@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import sqlite3
 import time
 import urllib.parse
@@ -17,6 +18,27 @@ import urllib.request
 
 from config import CFG, cosmetic_prices
 from db import connect, now
+
+
+def plus_price_cents() -> int:
+    """Expected recurring Plus amount in cents for Payment Link validation."""
+    raw = str(CFG.get("PLUS_PRICE_CENTS", "") or "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    m = re.search(r"\$\s*(\d+(?:\.\d{1,2})?)", str(CFG.get("PLUS_PRICE_LABEL", "") or ""))
+    return int(round(float(m.group(1)) * 100)) if m else 399
+
+
+def parse_client_reference(raw: str) -> tuple[str, str]:
+    """Parse our Payment Link client_reference_id: cosmetic_<id>_<steamid> or plus_<steamid>."""
+    text = str(raw or "").strip()
+    m = re.fullmatch(r"cosmetic_([a-z0-9-]{1,40})_(\d{17})", text)
+    if m:
+        return "cosmetic:" + m.group(1), m.group(2)
+    m = re.fullmatch(r"plus_(\d{17})", text)
+    if m:
+        return "duo", m.group(1)
+    return "", ""
 
 
 def secrets_list() -> list[str]:
@@ -244,11 +266,14 @@ def handle_event(event: dict) -> tuple[str, int]:
 
     lines_data = (data.get("lines") or {}).get("data") or []
     sub_details = data.get("subscription_details") or {}
+    parent_sub = ((data.get("parent") or {}).get("subscription_details") or {}) if isinstance(data.get("parent"), dict) else {}
     metadata = {}
     if lines_data and isinstance(lines_data[0].get("metadata"), dict):
         metadata.update(lines_data[0]["metadata"])
     if isinstance(sub_details.get("metadata"), dict):
         metadata.update(sub_details["metadata"])
+    if isinstance(parent_sub.get("metadata"), dict):
+        metadata.update(parent_sub["metadata"])
     if isinstance(data.get("metadata"), dict):
         metadata.update(data["metadata"])
     custom = metadata.get("steamid64") or ""
@@ -260,6 +285,11 @@ def handle_event(event: dict) -> tuple[str, int]:
                 if val.isdigit() and len(val) == 17:
                     custom = val
                 break
+    link_product, link_steamid = parse_client_reference(str(data.get("client_reference_id") or ""))
+    if link_product and not metadata.get("product"):
+        metadata["product"] = link_product
+    if link_steamid and not custom:
+        custom = link_steamid
     if not str(custom).isdigit() or len(str(custom)) != 17:
         custom = ""
     customer_id = str(data.get("customer", ""))
@@ -294,7 +324,15 @@ def handle_event(event: dict) -> tuple[str, int]:
         conn.execute("UPDATE stripe_events SET steamid64=? WHERE event_id=?", (steamid, event_id))
 
         if etype in ("checkout.session.completed", "invoice.paid", "payment_intent.succeeded"):
-            product = str(metadata.get("product", ""))
+            product = str(metadata.get("product", "")).strip()
+            known_sub = False
+            if not product and etype == "invoice.paid" and subscription_id:
+                # Renewal invoice for a subscription already created by our checkout/checkout link.
+                if conn.execute(
+                    "SELECT 1 FROM subscriptions WHERE stripe_subscription_id=?", (subscription_id,)
+                ).fetchone():
+                    product = "duo"
+                    known_sub = True
             currency = str(data.get("currency", "")).lower()
             if product and currency != "usd":
                 conn.execute(
@@ -320,12 +358,29 @@ def handle_event(event: dict) -> tuple[str, int]:
                 price_id = fetch_session_price(str(data.get("id", "")))
             if product and not price_id:
                 price_id = str(metadata.get("price_id", "") or "")
-            if product:
+            if product and not known_sub:
                 expected = expected_price_id(product)
-                if not expected or not price_id or price_id != expected:
+                price_ok = bool(expected) and bool(price_id) and price_id == expected
+                if not price_ok and link_product == product:
+                    # Payment Link checkout does not include our metadata/line items. The
+                    # signed event + client_reference_id selects the item; validate the
+                    # exact amount and currency against our own catalog before fulfilling.
+                    if product == "duo":
+                        if (data.get("mode") in (None, "", "subscription")
+                                and (subscription_id or data.get("subscription"))
+                                and amount == plus_price_cents()):
+                            price_ok = True
+                    elif product.startswith("cosmetic:"):
+                        cid = product.split(":", 1)[1]
+                        crow = conn.execute(
+                            "SELECT price_cents FROM cosmetics WHERE id=? AND active=1 AND tier='paid'", (cid,)
+                        ).fetchone()
+                        if crow and int(crow["price_cents"] or 0) > 0 and amount == int(crow["price_cents"]):
+                            price_ok = True
+                if not price_ok:
                     conn.execute(
                         "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                        ("stripe", "price-mismatch", steamid + " " + price_id, now()),
+                        ("stripe", "price-mismatch", steamid + " " + product + " " + price_id + " " + str(amount), now()),
                     )
                     conn.commit()
                     return "price mismatch", 200

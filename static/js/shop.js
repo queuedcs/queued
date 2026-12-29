@@ -30,7 +30,9 @@
     } else if (c.tier === 'paid' && priceId && checkoutEnabled) {
       action = '<button class="btn btn-sm" data-buy="' + Q.esc(c.id) + '">Buy' + (price ? ' · ' + price : '') + '</button>';
     } else if (c.tier === 'paid' && link) {
-      action = '<a class="btn btn-sm" href="' + Q.esc(link) + '" rel="noopener noreferrer">Unlock' + (price ? ' · ' + price : '') + '</a>';
+      const ref = user && user.steamid64 ? ('cosmetic_' + c.id + '_' + user.steamid64) : '';
+      const href = Q.stripeRefUrl ? Q.stripeRefUrl(link, ref) : link;
+      action = '<a class="btn btn-sm" href="' + Q.esc(href) + '" rel="noopener noreferrer">Unlock' + (price ? ' · ' + price : '') + '</a>';
     } else if (c.tier === 'paid') {
       action = '<span class="pill pill-muted">' + (price ? price + ' · ' : '') + 'not on sale yet</span>';
     } else {

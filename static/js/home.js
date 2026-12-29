@@ -43,9 +43,15 @@
       plus.innerHTML = '<span class="pill">Active member</span>';
     } else if (cfg.plusCheckout) {
       plus.innerHTML = '<a class="btn btn-primary" href="/upgrade">Get Queued Plus</a>';
-    } else if (cfg.duoPaymentLink) {
-      plus.innerHTML = '<a class="btn btn-primary" href="' + Q.esc(cfg.duoPaymentLink) +
-        '" rel="noopener noreferrer">Get Queued Plus via Stripe</a>';
+    } else if (cfg.plusPaymentLink || cfg.duoPaymentLink) {
+      const plusLink = cfg.plusPaymentLink || cfg.duoPaymentLink;
+      if (s.user && s.user.steamid64) {
+        const href = Q.stripeRefUrl ? Q.stripeRefUrl(plusLink, 'plus_' + s.user.steamid64) : plusLink;
+        plus.innerHTML = '<a class="btn btn-primary" href="' + Q.esc(href) +
+          '" rel="noopener noreferrer">Get Queued Plus via Stripe</a>';
+      } else {
+        plus.innerHTML = '<a class="btn btn-primary" href="/upgrade">Get Queued Plus</a>';
+      }
     } else {
       plus.innerHTML = '<span class="pill pill-muted">Not on sale yet</span>';
     }

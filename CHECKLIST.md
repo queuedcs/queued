@@ -800,6 +800,15 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Integration setup | Added `owner/set_integrations.py` hidden-prompt menu (`--status`, `--secrets`, `--no-restart`): merges Stripe secret/webhook/price, Discord client/redirect, Gmail SMTP app password + support email, CSST and optional Steam Web API keys into `owner/secrets.json` chmod 600; verifies Stripe price read + SMTP login; restarts service. Docs updated in SETUP 3/3b/3c/3d | `test_integrations.py`: merge/chmod/masking, App config flags (`plusCheckout`, `discordConfigured`, `csstApiConfigured`), SMTP configured; live helper `--status` reports current missing keys honestly |
 | Search status audit | Confirmed live DNS TXT `google-site-verification` present, Googlebot UA gets 200 on `/`, `/how-it-works`, `/robots.txt`, `/sitemap.xml` (www canonical); Bing verification meta present; no server-side indexing blocker (GSC indexing can stay Pending for a new domain) | Live grep/curl checks; owner should check GSC page status |
 
+## Round 66: Stripe Payment Links mapped to shop/Plus
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Cosmetic links | Mapped all 15 paid cosmetics in `owner/cosmetic_links.json` to the owner's active Stripe Payment Links by price tier: background $0.99 (`bg-pulse`), badge $1.99 (`badge-founder`), frames $0.99 / $1.99 / $2.99 (all matching `cosmetic_prices.json` tiers). All 6 links (incl. $3.99/mo Plus) return HTTP 200 | `test_integrations.py` catalog equality; live `cosmetic_links()` loaded 15; live link reachability all 200 |
+| Plus link | Saved `STRIPE_PAYMENT_LINK_PLUS=https://buy.stripe.com/fZudRa2mibzEfM21CmeAg00` in live `owner/queued.env` (backup kept chmod 600); Home/Upgrade/Account now use Plus link; signed-in links get `client_reference_id=plus_<steamid64>` | live config probe; `test_integrations.py`, `test_stripe.py` |
+| Fulfilment | `stripe_gate.py` parses `cosmetic_<id>_<steamid64>` / `plus_<steamid64>` from Payment Link `client_reference_id`; without Stripe line-item fetch it validates exact amount + USD against `cosmetics.price_cents` / `PLUS_PRICE_CENTS` (399) and subscription mode; test mode blocked; restart invoices infer existing `duo` subscriptions. Server-side Checkout still verifies Stripe price ID when a restricted key is present | `test_stripe.py`: link cosmetic fulfil, wrong amount blocked, link Plus fulfil, renewal invoice updates period end, existing guards; all live checks pass |
+| Safety gate | Shop/Home/Upgrade hide all purchase links, and checkout endpoints refuse, until `STRIPE_WEBHOOK_SECRET` (`whsec_...`) is saved — prevents taking payment when webhook cannot fulfill. **Live still missing webhook secret**; helper option 1 now treats restricted key as optional for Payment Links mode | `test_integrations.py` off/on gating + secret non-exposure; live status reports webhook secret missing; helper status |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

@@ -173,31 +173,34 @@ def verify_steam(key: str) -> tuple[bool, str]:
 
 
 def configure_stripe(data: dict) -> dict:
-    print("\nStripe Plus checkout — use a RESTRICTED key with Checkout Sessions write + Price read (never a full secret key in chat).")
+    print("\nStripe payments — Payment Links only need the webhook signing secret.")
+    print("The restricted secret key is optional (only needed for server-side Checkout).")
     price_cur = str(data.get("STRIPE_PRICE_PLUS") or "")
-    key = ask_secret("Stripe restricted secret key (rk_live_... / sk_live_...)", bool(data.get("STRIPE_SECRET_KEY")))
-    price = ask_text("Stripe recurring Plus price ID (price_...)", price_cur).strip()
-    webhook = ask_secret("Stripe webhook signing secret (whsec_...; optional comma-separated list)", bool(data.get("STRIPE_WEBHOOK_SECRET")))
-    updates = {"STRIPE_PRICE_PLUS": price}
+    key = ask_secret("Stripe restricted secret key (optional — leave blank to keep current)", bool(data.get("STRIPE_SECRET_KEY")))
+    price = ask_text("Stripe recurring Plus price ID (price_...; optional)", price_cur).strip()
+    webhook = ask_secret("Stripe webhook signing secret (whsec_...; required to fulfill payments)", bool(data.get("STRIPE_WEBHOOK_SECRET")))
+    updates = {}
+    if price:
+        updates["STRIPE_PRICE_PLUS"] = price
     if key:
         updates["STRIPE_SECRET_KEY"] = key
     if webhook:
-        if not all(part.strip().startswith("whsec_") for part in webhook.split(",") if part.strip()):
-            print("Webhook secret does not look like whsec_...; not saved unless you confirm.")
-            webhook = ""
-        updates["STRIPE_WEBHOOK_SECRET"] = webhook
-    candidate_key = updates.get("STRIPE_SECRET_KEY", str(data.get("STRIPE_SECRET_KEY") or ""))
-    if candidate_key and price:
-        ok, msg = verify_stripe(candidate_key, price)
+        if all(part.strip().startswith("whsec_") for part in webhook.split(",") if part.strip()):
+            updates["STRIPE_WEBHOOK_SECRET"] = webhook
+        else:
+            print("Webhook secret must start with whsec_...; not saved.")
+    candidate_price = updates.get("STRIPE_PRICE_PLUS", str(data.get("STRIPE_PRICE_PLUS") or ""))
+    if key and price:
+        ok, msg = verify_stripe(key, price)
         print("Stripe check:", msg)
-        if not ok and not confirm("Stripe check failed — save anyway?"):
+        if not ok and not confirm("Stripe check failed — save key/price anyway?"):
             updates.pop("STRIPE_SECRET_KEY", None)
             updates.pop("STRIPE_PRICE_PLUS", None)
-    elif (key or price) and not confirm("Stripe key and price are both needed for server-side checkout — save partial values anyway?"):
-        updates.pop("STRIPE_SECRET_KEY", None)
-        updates.pop("STRIPE_PRICE_PLUS", None)
-    if webhook:
-        updates["STRIPE_WEBHOOK_SECRET"] = webhook
+    elif key and not candidate_price:
+        print("Saved Stripe secret key; add a price ID later if using server-side Checkout.")
+    has_webhook = bool(updates.get("STRIPE_WEBHOOK_SECRET") or str(data.get("STRIPE_WEBHOOK_SECRET") or "").strip())
+    if not has_webhook:
+        print("Reminder: purchase links stay hidden and webhooks fail until the whsec_... signing secret is saved.")
     return updates
 
 

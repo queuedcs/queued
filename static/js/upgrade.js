@@ -32,7 +32,9 @@
       cta = '<button class="btn btn-primary btn-lg" id="plus-buy">Get Queued Plus</button>' +
         '<p class="tiny muted" style="margin-top:10px">Secure Stripe checkout. Queued never sees or stores your card details.</p>';
     } else if (link) {
-      cta = '<a class="btn btn-primary btn-lg" href="' + Q.esc(link) + '" rel="noopener noreferrer">Get Queued Plus via Stripe</a>' +
+      const plusRef = u && u.steamid64 ? ('plus_' + u.steamid64) : '';
+      const href = Q.stripeRefUrl ? Q.stripeRefUrl(link, plusRef) : link;
+      cta = '<a class="btn btn-primary btn-lg" href="' + Q.esc(href) + '" rel="noopener noreferrer">Get Queued Plus via Stripe</a>' +
         '<p class="tiny muted" style="margin-top:10px">Secure Stripe checkout. Queued never sees or stores your card details.</p>';
     } else {
       cta = '<span class="pill pill-muted">Not on sale yet</span><p class="tiny muted" style="margin-top:10px">Nothing on this page can charge you.</p>';

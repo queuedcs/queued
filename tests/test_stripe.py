@@ -221,6 +221,68 @@ with db.connect() as conn:
 print("fetched price beats metadata:", msg, bool(got_order))
 assert msg == "price mismatch" and not got_order
 
+# Payment Link checkout: client_reference_id selects product + SteamID; amount must match catalog.
+with db.connect() as conn:
+    conn.execute("INSERT INTO cosmetics (id,name,kind,tier,price_cents,active,sort_order) VALUES ('frame-link','Link Frame','frame','paid',99,1,3)")
+    conn.execute("INSERT INTO cosmetics (id,name,kind,tier,price_cents,active,sort_order) VALUES ('frame-link-bad','Link Frame Bad','frame','paid',199,1,4)")
+    conn.commit()
+link_event = {
+    "id": "evt_15", "type": "checkout.session.completed", "livemode": True,
+    "data": {"object": {
+        "id": "cs_15", "amount_total": 99, "currency": "usd", "mode": "payment",
+        "client_reference_id": "cosmetic_frame-link_" + SID,
+    }},
+}
+msg, _ = stripe_gate.handle_event(link_event)
+with db.connect() as conn:
+    got_link = conn.execute("SELECT 1 FROM user_cosmetics WHERE steamid64=? AND cosmetic_id='frame-link'", (SID,)).fetchone()
+    lev = conn.execute("SELECT product, steamid64 FROM stripe_events WHERE event_id='evt_15'").fetchone()
+print("payment link cosmetic fulfilment:", msg, bool(got_link), tuple(lev))
+assert msg == "ok" and got_link and lev["product"] == "cosmetic:frame-link" and lev["steamid64"] == SID
+bad_link = {
+    "id": "evt_16", "type": "checkout.session.completed", "livemode": True,
+    "data": {"object": {
+        "id": "cs_16", "amount_total": 99, "currency": "usd", "mode": "payment",
+        "client_reference_id": "cosmetic_frame-link-bad_" + SID,
+    }},
+}
+msg, _ = stripe_gate.handle_event(bad_link)
+with db.connect() as conn:
+    got_bad_link = conn.execute("SELECT 1 FROM user_cosmetics WHERE steamid64=? AND cosmetic_id='frame-link-bad'", (SID,)).fetchone()
+print("payment link wrong amount blocked:", msg, bool(got_bad_link))
+assert msg == "price mismatch" and not got_bad_link
+plus_link = {
+    "id": "evt_17", "type": "checkout.session.completed", "livemode": True,
+    "data": {"object": {
+        "id": "cs_17", "amount_total": 399, "currency": "usd", "mode": "subscription",
+        "customer": "cus_link", "subscription": "sub_link", "client_reference_id": "plus_" + SID,
+    }},
+}
+msg, _ = stripe_gate.handle_event(plus_link)
+with db.connect() as conn:
+    mrow = conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()
+    subrow = conn.execute("SELECT status FROM subscriptions WHERE stripe_subscription_id='sub_link'").fetchone()
+print("payment link plus fulfilment:", msg, dict(mrow), dict(subrow) if subrow else None)
+assert msg == "ok" and mrow["membership"] == "duo" and subrow and subrow["status"] == "active"
+renewal = {
+    "id": "evt_18", "type": "invoice.paid", "livemode": True,
+    "data": {"object": {
+        "id": "in_18", "amount_paid": 399, "currency": "usd", "customer": "cus_link", "subscription": "sub_link",
+        "lines": {"data": [{"period": {"end": now + 30 * 86400}, "price": {"id": "price_plus"}}]},
+    }},
+}
+msg, _ = stripe_gate.handle_event(renewal)
+with db.connect() as conn:
+    subrow = conn.execute("SELECT status, current_period_end, steamid64 FROM subscriptions WHERE stripe_subscription_id='sub_link'").fetchone()
+print("payment link subscription renewal:", msg, dict(subrow))
+assert msg == "ok" and subrow["status"] == "active" and subrow["steamid64"] == SID and subrow["current_period_end"] > now
+# Reset Plus so the later guards start from free.
+with db.connect() as conn:
+    conn.execute("UPDATE subscriptions SET status='inactive' WHERE stripe_subscription_id='sub_link'")
+    conn.execute("UPDATE users SET membership='free', membership_expires_at=0 WHERE steamid64=?", (SID,))
+    stripe_gate.sync_membership(conn, SID)
+    conn.commit()
+
 # Edge cases: missing/non-USD currency and mismatched/unconfigured price must not grant.
 bad_currency = {"id": "evt_8", "type": "checkout.session.completed", "livemode": True,
                 "data": {"object": {"id": "cs_8", "amount_total": 500, "currency": "eur", "customer": "cus_8",

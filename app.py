@@ -364,8 +364,15 @@ def locations_payload() -> dict:
     }
 
 
+def stripe_webhooks_ready() -> bool:
+    """Stripe purchases are only exposed once a webhook signing secret can fulfill them."""
+    raw = str(CFG.get("STRIPE_WEBHOOK_SECRET", "") or "")
+    return any(part.strip().startswith("whsec_") for part in raw.split(","))
+
+
 def public_config(conn, private: bool = False) -> dict:
     s = get_settings(conn)
+    stripe_ready = stripe_webhooks_ready()
     # The public countdown is month-level (January 2027); exact boundary timestamps stay server-side.
     season = {k: v for k, v in season_info().items() if k not in ("startsAt", "endsAt")}
     total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -397,11 +404,11 @@ def public_config(conn, private: bool = False) -> dict:
         },
         "backdrops": backdrops(),
         "season": season,
-        "duoPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_DUO", "") if private else "",
-        "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if private else "",
-        "plusCheckout": bool(CFG.get("STRIPE_SECRET_KEY") and CFG.get("STRIPE_PRICE_PLUS")),
+        "duoPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_DUO", "") if (private and stripe_ready) else "",
+        "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if (private and stripe_ready) else "",
+        "plusCheckout": bool(CFG.get("STRIPE_SECRET_KEY") and CFG.get("STRIPE_PRICE_PLUS") and stripe_ready),
         "discordConfigured": bool(CFG.get("DISCORD_CLIENT_ID") and CFG.get("DISCORD_CLIENT_SECRET")),
-        "cosmeticsPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if private else "",
+        "cosmeticsPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if (private and stripe_ready) else "",
         "csstRipBase": "https://csst.at/profile/",
         "csstApiConfigured": bool(CFG.get("CSST_API_KEY", "")),
         "steamApiConfigured": bool(CFG.get("STEAM_API_KEY", "")),
@@ -2023,11 +2030,12 @@ class Handler(BaseHTTPRequestHandler):
                     "cosmetics": [rowdict(r) for r in rows],
                     "owned": owned,
                     "signedIn": bool(sid),
-                    # Never hand purchase links to signed-out visitors.
-                    "paymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if sid else "",
-                    "links": cosmetic_links() if sid else {},
+                    # Never hand purchase links to signed-out visitors, and hide them until a
+                    # Stripe webhook signing secret is present so nobody can pay without fulfillment.
+                    "paymentLink": CFG.get("STRIPE_PAYMENT_LINK_COSMETICS", "") if (sid and stripe_webhooks_ready()) else "",
+                    "links": cosmetic_links() if (sid and stripe_webhooks_ready()) else {},
                     "prices": cosmetic_prices() if sid else {},
-                    "checkoutEnabled": bool(CFG.get("STRIPE_SECRET_KEY")),
+                    "checkoutEnabled": bool(CFG.get("STRIPE_SECRET_KEY") and stripe_webhooks_ready()),
                 })
                 return
             if path.startswith("/api/rip/"):
@@ -3578,6 +3586,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})
 
     def create_cosmetic_checkout(self, conn, sid, data):
+        if not stripe_webhooks_ready():
+            self.send_json({"error": "Payments are not fully configured yet"}, 503)
+            return
         cid = str(data.get("id", ""))
         cos = conn.execute("SELECT id FROM cosmetics WHERE id=? AND active=1", (cid,)).fetchone()
         if not cos:
@@ -3627,6 +3638,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def create_plus_checkout(self, sid):
         """Stripe-hosted Checkout with the SteamID attached. No card data touches us."""
+        if not stripe_webhooks_ready():
+            self.send_json({"error": "Plus checkout is not configured yet"}, 503)
+            return
         key = CFG.get("STRIPE_SECRET_KEY", "")
         price = CFG.get("STRIPE_PRICE_PLUS", "")
         if not key or not price:
