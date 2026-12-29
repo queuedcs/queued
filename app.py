@@ -3545,10 +3545,10 @@ class Handler(BaseHTTPRequestHandler):
         if key and not re.fullmatch(r"[A-Za-z0-9_\-]{1,40}", key):
             self.send_json({"error": "bad key"}, 400)
             return
-        if device and not re.fullmatch(r"[A-Za-z0-9_\-]{1,200}", device):
+        if device and not re.fullmatch(r"[A-Za-z0-9_\-+=/:. ]{1,200}", device):
             self.send_json({"error": "bad device"}, 400)
             return
-        if output and not re.fullmatch(r"[A-Za-z0-9_\-]{1,200}", output):
+        if output and not re.fullmatch(r"[A-Za-z0-9_\-+=/:. ]{1,200}", output):
             self.send_json({"error": "bad output device"}, 400)
             return
         row = conn.execute("SELECT mic_volume, output_volume FROM users WHERE steamid64=?", (sid,)).fetchone()

@@ -34,7 +34,7 @@ PAGES = [
     "/assets/backdrops/cache-b.jpg", "/assets/backdrops/cobblestone-yard.jpg",
     "/shop", "/upgrade", "/account", "/support", "/favicon.svg", "/assets/steam.svg",
     "/css/theme.css", "/css/app.css",
-    "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js", "/js/ping.js",
+    "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js", "/js/ping.js", "/js/voice-setup.js",
     "/js/profile.js", "/js/match.js", "/js/compare.js", "/js/charts.js", "/js/signin.js",
     "/js/leaderboard.js", "/js/shop.js", "/js/upgrade.js", "/js/account.js", "/js/support.js",
     "/js/friends.js", "/js/forum.js",

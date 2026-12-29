@@ -53,32 +53,34 @@
   Q.saveVoiceSettings = function () {
     if (voiceSaveTimer) { clearTimeout(voiceSaveTimer); voiceSaveTimer = null; }
     const u = Q.session && Q.session.user;
-    if (!u) return;
-    Q.post('/api/voice/settings', {
+    if (!u) return Promise.resolve({ skipped: true });
+    const p = Q.post('/api/voice/settings', {
       micMode: Q.micMode(), pttKey: Q.pttKey(), micDevice: Q.micDevice(), audioOutput: Q.audioOutput(),
       micVolume: Q.micVolume(), outputVolume: Q.outputVolume(),
-    }).catch(function () {});
+    });
+    p.catch(function () {});
+    return p;
   };
   function scheduleVoiceSave() {
     if (voiceSaveTimer) clearTimeout(voiceSaveTimer);
     voiceSaveTimer = setTimeout(function () { voiceSaveTimer = null; Q.saveVoiceSettings(); }, 250);
   }
-  Q.setMicMode = function (mode) {
+  Q.setMicMode = function (mode, opts) {
     try { localStorage.setItem('q-mic-mode', mode === 'push' ? 'push' : 'open'); } catch (_) {}
     Q.ptt.active = false;
     Q.applyMicMode();
-    Q.saveVoiceSettings();
+    if (!opts || opts.persist !== false) Q.saveVoiceSettings();
   };
-  Q.setPttKey = function (code) {
+  Q.setPttKey = function (code, opts) {
     try { localStorage.setItem('q-ptt-key', code); } catch (_) {}
     Q.applyMicMode();
-    Q.saveVoiceSettings();
+    if (!opts || opts.persist !== false) Q.saveVoiceSettings();
   };
-  Q.setMicDevice = function (id) {
+  Q.setMicDevice = function (id, opts) {
     try { localStorage.setItem('q-mic-device', id || ''); } catch (_) {}
     if (Q.voiceActive && Q.voiceActive()) Q.stopVoice();
     if (Q.micStream) { Q.micStream.getTracks().forEach(function (t) { t.stop(); }); Q.micStream = null; }
-    Q.saveVoiceSettings();
+    if (!opts || opts.persist !== false) Q.saveVoiceSettings();
   };
   Q.setMicVolume = function (value, opts) {
     const v = clampVolume(value);
@@ -124,10 +126,74 @@
       } catch (_) {}
     });
   };
-  Q.setAudioOutput = function (id) {
+  Q.setAudioOutput = function (id, opts) {
     try { localStorage.setItem('q-audio-output', id || ''); } catch (_) {}
-    Q.saveVoiceSettings();
+    if (!opts || opts.persist !== false) Q.saveVoiceSettings();
     Q.applyAudioOutput();
+  };
+
+  // Short two-tone check routed to the chosen headset so players can hear
+  // which output device is selected before entering Play.
+  Q.playTestTone = function () {
+    const outId = Q.audioOutput() || '';
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      try {
+        const ctx = new Ctx();
+        const canRouteCtx = outId && typeof ctx.setSinkId === 'function';
+        if (!outId || canRouteCtx) {
+          if (canRouteCtx) { try { ctx.setSinkId(outId).catch(function () {}); } catch (_) {} }
+          if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 660;
+          gain.gain.value = Math.max(0, Math.min(1, Q.outputVolume() / 100)) * 0.22;
+          osc.connect(gain); gain.connect(ctx.destination);
+          const now = ctx.currentTime;
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(880, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.42);
+          setTimeout(function () { try { ctx.close(); } catch (_) {} }, 1000);
+          return Promise.resolve(true);
+        }
+        try { ctx.close(); } catch (_) {}
+      } catch (_) {}
+    }
+    // Fallback for browsers without AudioContext.setSinkId: route an audio
+    // element through setSinkId (or system default when setSinkId is absent).
+    try {
+      const sampleRate = 8000, seconds = 0.42, n = Math.floor(sampleRate * seconds);
+      const buf = new ArrayBuffer(44 + n * 2), view = new DataView(buf);
+      const writeStr = function (off, s) { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); writeStr(8, 'WAVE');
+      writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) {
+        const t = i / sampleRate;
+        const freq = t < 0.20 ? 660 : 880;
+        const fade = Math.min(1, t * 40, (seconds - t) * 25);
+        const sample = Math.sin(2 * Math.PI * freq * t) * 0.28 * Math.max(0, fade);
+        view.setInt16(44 + i * 2, Math.round(sample * 32767), true);
+      }
+      const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      const audio = new Audio(url);
+      audio.volume = Math.max(0, Math.min(1, Q.outputVolume() / 100));
+      Q.applyAudioOutput(audio);
+      const done = function () { try { URL.revokeObjectURL(url); } catch (_) {} };
+      audio.addEventListener('ended', done, { once: true });
+      const p = audio.play();
+      if (p && p.then) {
+        return Promise.race([
+          p.then(function () { return true; }).catch(function () { done(); return false; }),
+          new Promise(function (resolve) { setTimeout(function () { resolve(true); }, 700); }),
+        ]);
+      }
+      return Promise.resolve(true);
+    } catch (_) { return Promise.resolve(false); }
   };
 
   function fillAudioSelect(sel, devices, current, fallback) {

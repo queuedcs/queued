@@ -733,8 +733,14 @@
     });
     $('voice-btn').addEventListener('click', async function () {
       if (Q.voiceActive()) { Q.stopVoice(); this.textContent = 'Join voice'; return; }
-      if (!state.lobby || !state.lobby.guestAgent) return;
-      const ok = await Q.startVoice(state.lobby.guestAgent.steamid64);
+      const l = state.lobby;
+      if (!l || !l.guest) return;
+      // Host calls the guest; the guest calls the host (never themselves).
+      const peer = l.host === hostId()
+        ? (l.guestAgent && l.guestAgent.steamid64)
+        : (l.guest === hostId() && l.hostAgent && l.hostAgent.steamid64);
+      if (!peer) return;
+      const ok = await Q.startVoice(peer);
       this.textContent = ok ? 'Leave voice' : 'Join voice';
       if (ok) $('voice-status').textContent = 'Voice: connecting';
     });
@@ -756,6 +762,12 @@
     state.user = Q.session.user;
     state.config = Q.session.config || {};
     state.region = (state.user && state.user.region) || 'NA';
+    // Play stays hidden until the real browser voice setup (mic + headset + check) finishes.
+    if (Q.openVoiceSetup) {
+      try { await Q.openVoiceSetup(); } catch (_) {}
+    }
+    const playShell = $('play-shell');
+    if (playShell) playShell.hidden = false;
     renderRegion();
     renderMatchStatus();
     renderWebAppCard();

@@ -210,4 +210,24 @@ for needle in (".voice-avatar", ".voice-mic", ".voice-avatar.speaking", ".voice-
     assert needle in css, "app.css missing " + needle
 assert "/js/voice.js" in text("static/match.html")
 assert "/js/voice.js" in text("static/profile.html")
+# Play voice setup gate: microphone + headset + connection popup before Play.
+setup_js = text("static/js/voice-setup.js")
+for needle in (
+    "Q.openVoiceSetup", "vs-connect", "vs-mic", "vs-output", "vs-mode", "vs-ptt",
+    "vs-test-output", "vs-continue", "vs-meter", "Q.ensureMic", "Q.playTestTone",
+    "Q.saveVoiceSettings", "Q.setMicMode", "Q.setAudioOutput", "Q.setPttKey",
+    "play-shell", "voice-setup", "Could not save voice settings",
+):
+    assert needle in setup_js, "voice-setup.js missing " + needle
+assert "/js/voice-setup.js" in lobby_html and 'id="voice-setup"' in lobby_html
+assert 'id="play-shell" hidden' in lobby_html
+for needle in ("vs-connect", "vs-mic", "vs-output", "vs-mode", "vs-ptt", "vs-test-output", "vs-continue"):
+    assert 'id="' + needle + '"' in lobby_html, "lobby.html missing " + needle
+assert "Q.openVoiceSetup" in lobby_js and "play-shell" in lobby_js
+assert "const peer = l.host === hostId()" in lobby_js and "l.guest === hostId()" in lobby_js
+assert "Q.playTestTone" in voice_js
+for needle in (".voice-setup", ".voice-meter", ".voice-setup-panel", ".voice-setup[hidden]"):
+    assert needle in css, "app.css missing " + needle
+print("Play voice setup gate (mic + headset + check before Play): ok")
+
 print("VOICE TEST: ALL PASS")
