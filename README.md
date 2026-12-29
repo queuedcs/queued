@@ -8,7 +8,7 @@ strictly separated solo and per-partner duo ladders.
 simulated queues. Zero means zero and says so.
 
 ## Features
-- Steam OpenID sign-in for anyone; queueing and readying up need an access code from the creator, staff, or a player who has already queued and readied up (code is on eligible profiles; readying up activates your own code)
+- Steam OpenID sign-in for anyone; queueing needs an access code from the creator, staff, or a player who has already queued up (code is on eligible profiles; queueing up once activates your own code); queueing itself is gated by the owner's matchmaking trigger and a live server in your region
 - Solo queue and one-friend duo lobby, NA/EU regions, 5v5 match room with map veto
 - Solo ELO plus separate duo-pair ELO, records and leaderboards
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
@@ -35,6 +35,10 @@ simulated queues. Zero means zero and says so.
 python3 tools/check.py
 python3 tools/smoke.py
 ```
+
+## Launch controls
+- The site is publicly readable (no site-wide access key). Queueing is invite-only through Steam sign-in + access-code vouch chain.
+- **Owner queue trigger:** queueing only opens when `matchmaking_open=1` AND a live server is ready for the player's region. Use `python3 owner/set_server.py --open` / `--close` (or `dathost_setup.py` / `set_server.py` after server config). The season banner is month-level (January 2027 / March 2027); season dates never block queueing.
 
 ## Docs
 - `SEO.md` - social previews, SEO keywords, apex DNS/Cloudflare, Search Console and launch plan

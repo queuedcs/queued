@@ -46,6 +46,11 @@ page; the link sets a 30-day cookie. Delete the `PRIVATE_ACCESS_KEY` line from
 public SEO and Discord/X link previews** — queueing stays invite-only through Steam
 sign-in + access code. The live site-wide gate has been disabled for launch.
 
+**Queue trigger (owner only):** nothing can queue until you open it with a live server:
+`python3 owner/set_server.py --open` (or `dathost_setup.py`, then `set_server.py --open`)
+and close with `--close`. The season banner shows month labels (January 2027 – March 2027)
+and never blocks queueing; only your trigger + an online server for the player's region do.
+
 ### 2. Stable public URL (owner login, then I can configure)
 `https://www.queuedcs.com` serves the app. **`https://queuedcs.com` still serves the
 Squarespace "Coming Soon" parking page** (Cloudflare root DNS record) until the owner

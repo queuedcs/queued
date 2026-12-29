@@ -763,6 +763,16 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Content + keywords | Added original `/how-it-works` guide (CS2 solo queue, access-code vouch chain, map veto, stats/ELO, voice, FAQ microdata); expanded home with CS2 matchmaking section + visible FAQ schema microdata; updated leaderboard/forum titles, descriptions and copy; footer link to guide; keyword strategy and 30-day plan in `SEO.md` | `check.py` + `test_seo.py`; `home` brand check still passes |
 | Root causes found live | Apex `https://queuedcs.com` was still a Squarespace parking page (`noindex`), `www` was behind `PRIVATE_ACCESS_KEY` (403 to crawlers/Discord), so no unfurl could work; link shared in Discord had no metadata | Documented owner steps in `SEO.md` (Cloudflare apex DNS/redirect + Always Use HTTPS; Search Console/Bing sitemap submission; Semrush optional; backlinks) |
 
+## Round 62: public access, single Queue up button, January 2027 season label, owner queue trigger
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Public access | Removed the live site-wide `PRIVATE_ACCESS_KEY` gate (owner env backup kept; code path optional for private testing). `www.queuedcs.com` public pages, `/signin`, `/lobby` and previews return 200 without a key. Invite-only queueing remains enforced by Steam sign-in + access-code vouch chain | live HTTP checks, `test_access.py`, `test_seo.py` optional-gate test; `tools/smoke.py` |
+| Owner trigger | Queueing is allowed only when owner setting `matchmaking_open=1` AND a live server is ready in the lobby's region. `/api/config` + `/api/lobby` expose `matchmakingOpen` and `openRegions`; Queue up is disabled outside open regions; server rejects with 409 `queueClosed` / `serverReady:false`. Season dates no longer block queueing | `test_queue_ux.py`, `test_separation.py`, `test_audit_fixes.py` (M5), live config check (`matchmakingOpen:false`, `openRegions:[]`) |
+| Season countdown | Banner shows month-level `January 2027` / `March 2027` labels (no ticking days/hours clock, no exact date exposed in public API); exact boundaries stay server-side in `config.py` | `test_queue_ux.py`, `test_seo.py` |
+| Single Queue up button | Removed the old `queue-btn` -> Ready up two-step. The Play lobby creates/mounts the single main button as **Queue up** (disabled until owner trigger + live server region); clicking it sends Queue up and the button flips to a branded **QUEUED** wordmark (Q tile + spaced display caps, glow, reduced-motion safe). Leaving queue returns to Queue up. Copy updated from Ready up to Queue up across site | `test_queue_ux.py`, `test_webapp.py`, `test_voice.py`; check.py |
+| Docs/tests | Added `tests/test_queue_ux.py` to README + GitHub workflow; updated access/SEO/service copy and env docs | full 16-suite run + `check.py` on staging; live smoke after deploy |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.

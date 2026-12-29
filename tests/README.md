@@ -15,8 +15,9 @@ python3 tests/test_servers.py      # server inventory: rcon_addr migration, capa
 python3 tests/test_dathost.py      # DatHost pay-as-you-go Match API: setup, duplicate, webhooks, teardown, orphan sweep
 python3 tests/test_audit_fixes.py  # audit fixes: presence, lobby lifecycle, timeouts, privacy, voice sessions, DatHost grace/gating
 python3 tests/test_seo.py          # SEO/social previews: OG/Twitter tags, OG image, robots, sitemap, dynamic profiles, canonical redirects
+python3 tests/test_queue_ux.py     # single Queue up -> QUEUED button, month season labels, owner-trigger + live-server queue gate
 python3 tests/test_voice.py        # headset/output routing, friend-only lobby voice, teammate-only match voice
-python3 tests/test_access.py       # access-code vouch gate, profile codes, ready-up activation, chain redemption
+python3 tests/test_access.py       # access-code vouch gate, profile codes, queue-up activation, chain redemption
 python3 tests/test_webapp.py       # Play status/web-app cards, popup launcher, backend queue-gate + headers audit
 ```
 

@@ -27,6 +27,7 @@ jobs:
       - run: python3 tests/test_dathost.py
       - run: python3 tests/test_audit_fixes.py
       - run: python3 tests/test_seo.py
+      - run: python3 tests/test_queue_ux.py
       - run: python3 tests/test_voice.py
       - run: python3 tests/test_access.py
       - run: python3 tests/test_webapp.py

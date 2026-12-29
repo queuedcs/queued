@@ -22,6 +22,7 @@
     user: null, config: {}, lobby: null, invites: [], friends: [], region: 'NA',
     audioCtx: null, alertTimer: null, alertStopTimer: null, alertAudio: null, acceptFor: null, acceptTimer: null,
   };
+  let ensuringLobby = null;
 
   function initAudio() {
     try {
@@ -187,7 +188,7 @@
       $(figId).innerHTML = Q.voiceAvatar(av, agent.steamid64, agent.avatar ? '' : 'figure');
       $(nameId).textContent = agent.display_name;
       $(statusId).innerHTML = '<span class="ready-dot' + (ready ? ' on' : '') + '"></span>' +
-        (ready ? 'Queued up · ' : 'Waiting · ') + Q.esc(agent.rank || 'Unranked');
+        (ready ? 'QUEUED · ' : 'Waiting · ') + Q.esc(agent.rank || 'Unranked');
     }
   }
 
@@ -269,17 +270,23 @@
     });
   }
 
-  async function ensureLobby() {
-    if (state.lobby) return true;
-    try {
-      await Q.post('/api/lobby', { region: state.region, mode: 'solo', mapPrefs: [] });
-      await loadLobby(true);
-      return !!state.lobby;
-    } catch (e) {
-      showAccessBoxIfNeeded(e);
-      notice(e.message, true);
-      return false;
-    }
+  function ensureLobby() {
+    if (state.lobby) return Promise.resolve(true);
+    if (ensuringLobby) return ensuringLobby;
+    ensuringLobby = (async function () {
+      try {
+        await Q.post('/api/lobby', { region: state.region, mode: 'solo', mapPrefs: [] });
+        await loadLobby(true);
+        return !!state.lobby;
+      } catch (e) {
+        showAccessBoxIfNeeded(e);
+        notice(e.message, true);
+        return false;
+      } finally {
+        ensuringLobby = null;
+      }
+    })();
+    return ensuringLobby;
   }
 
   function showAccessBoxIfNeeded(e) {
@@ -287,8 +294,8 @@
     state.locked = true;
     const rb = $('referral-box');
     if (rb) rb.hidden = false;
-    const qb = $('queue-btn');
-    if (qb) qb.disabled = true;
+    const qb = $('ready-btn');
+    if (qb) { qb.disabled = true; qb.hidden = true; }
     loadVouchers();
   }
 
@@ -342,16 +349,29 @@
     }
   }
 
+  function queueOpen(code) {
+    const cfg = state.config || {};
+    if (Array.isArray(cfg.openRegions)) return cfg.openRegions.indexOf(code) >= 0;
+    return !!cfg.matchmakingOpen;
+  }
+
   function renderMatchStatus() {
     const text = $('server-status-text');
-    if (!text) return;
     const cfg = state.config || {};
+    const openRegions = Array.isArray(cfg.openRegions) ? cfg.openRegions : [];
     if (cfg.matchmakingOpen) {
-      text.textContent = 'Matchmaking is live. The Queued game server is up — queue up when ready.';
-    } else if (cfg.serverAddr) {
-      text.textContent = 'Game server configured · queue paused until matchmaking opens.';
+      const where = openRegions.length ? ' for ' + openRegions.join(', ') : '';
+      if (text) text.textContent = 'Queueing is open' + where + '. Click Queue up to enter the ladder.';
+    } else if (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed') {
+      if (text) text.textContent = 'Queueing is closed. The owner opens it when servers are live.';
     } else {
-      text.textContent = 'Matchmaking opens when the Queued game server is live.';
+      if (text) text.textContent = 'Matchmaking opens when the Queued game server is live.';
+    }
+    const mm = $('mm-open');
+    if (mm) {
+      mm.textContent = cfg.matchmakingOpen
+        ? ('Open' + (openRegions.length ? ' · ' + openRegions.join(', ') : ''))
+        : (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed' ? 'Closed by owner' : 'Closed. Waiting for a live server');
     }
   }
 
@@ -379,12 +399,48 @@
     });
   }
 
+  function renderQueueButton(l) {
+    const qbtn = $('ready-btn');
+    if (!qbtn) return;
+    const isHost = l && l.host === hostId();
+    const ready = l ? (isHost ? l.host_ready : l.guest_ready) : false;
+    const guestInLobby = !!(l && l.guest);
+    const inMatch = !!(l && l.state === 'found' && l.match_id);
+    const region = (l && l.region) || state.region || 'NA';
+    const openForRegion = queueOpen(region);
+    const queued = !!l && (l.state === 'finding' || (!!ready && openForRegion));
+    const branded = queued && !inMatch && !guestInLobby;
+    qbtn.hidden = !l && (!!state.locked || !state.user);
+    let qlabel, qdisabled;
+    if (inMatch) { qlabel = 'In match'; qdisabled = true; }
+    else if (guestInLobby) { qlabel = 'Duo queue paused'; qdisabled = true; }
+    else if (queued) { qlabel = 'QUEUED'; qdisabled = true; }
+    else {
+      qlabel = 'Queue up';
+      const member = !l || isHost || !!l.guest;
+      qdisabled = !member || !openForRegion;
+    }
+    if (branded) {
+      qbtn.innerHTML = '<span class="q-brand-mark" aria-hidden="true">Q</span><span class="q-brand-word">UEUED</span>';
+      qbtn.setAttribute('aria-label', 'Queued');
+    } else {
+      qbtn.textContent = qlabel;
+      qbtn.removeAttribute('aria-label');
+    }
+    qbtn.classList.toggle('queue-brand', branded);
+    qbtn.disabled = qdisabled;
+    qbtn.title = (!queued && !inMatch && !guestInLobby && !openForRegion)
+      ? 'Queueing is closed until the owner opens servers.' : '';
+  }
+
   function renderLobby() {
     const l = state.lobby;
     const isHost = l && l.host === hostId();
     renderRegion();
-    $('queue-btn').hidden = !!l;
-    ['ready-btn', 'invite-btn', 'leave-btn'].forEach(function (id) { $(id).hidden = !l; });
+    renderMatchStatus();
+    renderQueueButton(l);
+    $('invite-btn').hidden = !l;
+    $('leave-btn').hidden = !l;
 
     if (!l) {
       renderAgent('slot-host', 'figure-host', 'name-host', 'status-host', state.user, false);
@@ -410,12 +466,7 @@
       renderGuestEmpty();
     }
 
-    const ready = isHost ? l.host_ready : l.guest_ready;
-    const guestInLobby = !!l.guest;
     const inMatch = l.state === 'found' && !!l.match_id;
-    $('ready-btn').textContent = inMatch ? 'In match' : (l.state === 'finding' ? 'Queued up'
-      : (guestInLobby ? 'Duo queue paused' : (ready ? 'Not ready' : 'Ready up')));
-    $('ready-btn').disabled = inMatch || l.state === 'finding' || (!isHost && !l.guest) || guestInLobby;
     $('invite-btn').disabled = inMatch || !isHost || !!l.guest || !!l.pendingInvite || ['waiting', 'ready'].indexOf(l.state) < 0;
     $('leave-btn').disabled = inMatch;
     if (l.state === 'finding' && l.search_started_at) {
@@ -453,6 +504,8 @@
       const d = await Q.get('/api/lobby');
       state.lobby = d.lobby || null;
       state.invites = d.invites || [];
+      if (typeof d.matchmakingOpen === 'boolean') state.config.matchmakingOpen = d.matchmakingOpen;
+      if (Array.isArray(d.openRegions)) state.config.openRegions = d.openRegions;
       renderLobby();
     } catch (e) {
       if (!silent) notice(e.message, true);
@@ -475,11 +528,19 @@
       if (d.lobby) state.lobby = d.lobby;
       if (action === 'leave' || action === 'cancel') state.lobby = null;
       notice('');
-      renderLobby();
-      loadLobby(true);
+      if (action === 'leave' || action === 'cancel') {
+        renderLobby();
+        // Leaving the queue returns you to a fresh waiting lobby with the Queue up button.
+        if (state.user && !state.locked) await ensureLobby();
+        else loadLobby(true);
+      } else {
+        renderLobby();
+        loadLobby(true);
+      }
     } catch (e) {
       showAccessBoxIfNeeded(e);
       notice(e.message, true);
+      renderMatchStatus();
     }
   }
 
@@ -503,7 +564,6 @@
         if (state.lobby) await loadLobby(true);
       });
     });
-    $('queue-btn').addEventListener('click', function () { initAudio(); ensureLobby(); });
     $('referral-save').addEventListener('click', async function () {
       const code = $('referral-code').value.trim();
       const msg = $('referral-msg');
@@ -514,9 +574,10 @@
         Q.session.user = d.user;
         state.locked = false;
         $('referral-box').hidden = true;
-        $('queue-btn').disabled = false;
         msg.textContent = '';
-        Q.toast('Queueing unlocked — ready up once to activate your own access code');
+        Q.toast('Queueing unlocked — queue up once to activate your own access code');
+        await ensureLobby();
+        renderLobby();
       } catch (e) {
         msg.textContent = e.message;
         Q.toast(e.message, true);
@@ -545,24 +606,21 @@
       rd.readAsDataURL(f);
       e.target.value = '';
     });
-    $('ready-btn').addEventListener('click', function () {
+    $('ready-btn').addEventListener('click', async function () {
       initAudio();
-      if (!state.lobby) return;
-      const s = state.config.season || {};
-      const t = Date.now();
-      const beforeSeason = s.startsAt && t < new Date(s.startsAt).getTime();
-      if (beforeSeason) {
-        const btn = this;
-        btn.classList.remove('shake');
-        void btn.offsetWidth;
-        btn.classList.add('shake');
-        setTimeout(function () { btn.classList.remove('shake'); }, 700);
-        notice('Can\'t ready up right now. ' + (s.name || 'The season') + ' hasn\'t started.');
+      if (!state.lobby) {
+        const ok = await ensureLobby();
+        if (!ok || !state.lobby) return;
+      }
+      if (state.lobby.state === 'finding') return;
+      if (!queueOpen(state.lobby.region)) {
+        notice('Queueing is closed until the owner opens servers.');
+        renderMatchStatus();
+        renderLobby();
         return;
       }
       const doReady = function () {
-        const isHost = state.lobby.host === hostId();
-        act('ready', { ready: !(isHost ? state.lobby.host_ready : state.lobby.guest_ready) });
+        if (state.lobby && state.lobby.state !== 'finding') act('ready', { ready: true });
       };
       if (!Q.micStream) { Q.micPrompt(doReady); return; }
       doReady();
@@ -620,9 +678,6 @@
     $('server-addr').textContent = state.config.serverAddr
       ? state.config.serverAddr
       : (cloudMode ? 'DatHost cloud (NA/EU/ASIA)' : 'Not configured');
-    $('mm-open').textContent = state.config.matchmakingOpen
-      ? 'Open'
-      : (cloudMode ? 'Closed' : 'Closed. Waiting for a live server');
     renderScenes();
     if (!state.user) {
       $('stage').hidden = true;
@@ -639,11 +694,13 @@
     const locked = !state.user.canMatchmake;
     state.locked = locked;
     $('referral-box').hidden = !locked;
-    $('queue-btn').disabled = locked;
     if (locked) loadVouchers();
     initControls();
-    await Promise.all([loadFriends(), loadLobby(true)]);
-    setInterval(function () { if (document.visibilityState === 'visible') loadLobby(true); }, 5000);
+    await loadFriends();
+    await loadLobby(true);
+    // One button flow: the lobby exists up front, and the main button is Queue up -> QUEUED.
+    if (!locked && !state.lobby) await ensureLobby();
+    setInterval(function () { if (document.visibilityState === 'visible') loadLobby(true); }, 4000);
   }
   init();
 })();

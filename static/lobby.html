@@ -29,7 +29,7 @@
     <div id="season-play"></div>
     <div class="panel" id="referral-box" hidden style="margin-bottom:20px">
       <div class="panel-head"><h3>Queue access locked</h3><span class="pill pill-muted">Access code needed</span></div>
-      <p class="tiny muted">Signing in with Steam creates your account, but queueing and readying up unlock only after an access code from a verified player — the creator, staff, or someone who has already queued and readied up. Open an eligible profile to copy its code.</p>
+      <p class="tiny muted">Signing in with Steam creates your account, but queueing unlocks only after an access code from a verified player — the creator, staff, or someone who has already queued up. Open an eligible profile to copy its code.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <input id="referral-code" maxlength="40" placeholder="Access code" style="max-width:280px">
         <button class="btn btn-primary" id="referral-save">Unlock queueing</button>
@@ -77,8 +77,7 @@
         </div>
       </div>
       <div class="lobby-bar">
-        <button class="btn btn-sm btn-primary" id="queue-btn">Queue up</button>
-        <button class="btn btn-sm" id="ready-btn" hidden>Ready up</button>
+        <button class="btn btn-sm btn-primary" id="ready-btn" hidden>Queue up</button>
         <button class="btn btn-sm" id="invite-btn" hidden>Invite friend</button>
         <button class="btn btn-sm" id="leave-btn" hidden>Leave queue</button>
         <button class="btn btn-sm" id="voice-btn" hidden>Join voice</button>

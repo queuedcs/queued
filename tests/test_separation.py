@@ -118,7 +118,8 @@ with db.connect() as conn:
     print("elo history by mode:", [dict(r) for r in hist])
     assert {r["mode"]: r["c"] for r in hist} == {"duo": 2, "solo": 2}
 
-    # Ready gating: season must be active, and all-ready auto-starts search when the server is live.
+    # Queueing trigger: only the owner's matchmaking_open setting + a live server for the
+    # lobby's region allow Queue up. Season dates are display-only and never block queueing.
     conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (D, A))
     conn.execute("INSERT INTO settings (key,value) VALUES ('matchmaking_open','0'), ('server_addr','')")
     conn.execute("INSERT INTO lobbies (id,code,region,mode,host,state,created_at,updated_at) VALUES ('L1','C1','NA','solo',?,'waiting',?,?)",
@@ -131,55 +132,65 @@ with db.connect() as conn:
     app.season_info = lambda: {"state": "upcoming", "name": "Season One"}
     cap2.clear()
     h2.lobby_action(conn, A, "L1", {"action": "ready", "ready": True})
-    print("ready before season:", cap2["status"], cap2["obj"].get("error"))
-    assert cap2["status"] == 409
-    app.season_info = lambda: {"state": "active", "name": "Season One"}
+    row = conn.execute("SELECT host_ready, state FROM lobbies WHERE id='L1'").fetchone()
+    print("queue while owner trigger closed:", cap2["status"], cap2["obj"].get("error"), dict(row))
+    assert cap2["status"] == 409 and cap2["obj"].get("queueClosed") is True
+    assert cap2["obj"].get("serverReady") is False and row["host_ready"] == 0 and row["state"] == "waiting"
+    assert app.public_config(conn, False)["matchmakingOpen"] is False
+    assert app.public_config(conn, False)["openRegions"] == []
+    # Owner turns the trigger on, but no server is registered for the region yet.
+    conn.execute("UPDATE settings SET value='1' WHERE key='matchmaking_open'")
+    conn.execute("UPDATE settings SET value='1.2.3.4:27015' WHERE key='server_addr'")
+    conn.commit()
     cap2.clear()
     h2.lobby_action(conn, A, "L1", {"action": "ready", "ready": True})
     row = conn.execute("SELECT host_ready, state FROM lobbies WHERE id='L1'").fetchone()
-    print("ready with no server:", dict(row))
-    assert row["host_ready"] == 1 and row["state"] != "finding"
-    conn.execute("UPDATE settings SET value='1' WHERE key='matchmaking_open'")
-    conn.execute("UPDATE settings SET value='1.2.3.4:27015' WHERE key='server_addr'")
+    print("queue with trigger on but no server:", cap2["status"], cap2["obj"].get("error"), dict(row))
+    assert cap2["status"] == 409 and cap2["obj"].get("serverReady") is False
+    assert "No game server" in cap2["obj"]["error"] and row["host_ready"] == 0 and row["state"] == "waiting"
+    # Live server + owner trigger: Queue up works even though the season date is in the future.
     conn.execute(
         "INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
         "VALUES ('srv-sep','Sep NA','NA','manual','','1.2.3.4:27015','127.0.0.1:27015','steam://connect/1.2.3.4:27015','online',1,?,?)",
         (now, now),
     )
-    conn.execute("UPDATE lobbies SET host_ready=0 WHERE id='L1'")
     conn.commit()
     cap2.clear()
     h2.lobby_action(conn, A, "L1", {"action": "ready", "ready": True})
     row = conn.execute("SELECT host_ready, state, search_started_at FROM lobbies WHERE id='L1'").fetchone()
-    print("ready with live server:", dict(row))
-    assert row["host_ready"] == 1 and row["state"] == "finding" and row["search_started_at"]
-    assert app.public_config(conn, False)["matchmakingOpen"] is True
+    print("queued with owner trigger + live server:", dict(row))
+    assert cap2["status"] == 200 and row["host_ready"] == 1 and row["state"] == "finding" and row["search_started_at"]
+    cfg_open = app.public_config(conn, False)
+    assert cfg_open["matchmakingOpen"] is True and cfg_open["openRegions"] == ["NA"]
+    # Server goes offline: queue closes immediately in config and the next Queue up is rejected.
     conn.execute("UPDATE servers SET status='offline' WHERE id='srv-sep'")
+    conn.execute("UPDATE lobbies SET host_ready=0, state='waiting', search_started_at=NULL WHERE id='L1'")
+    conn.commit()
     assert app.public_config(conn, False)["matchmakingOpen"] is False
-    conn.execute("UPDATE servers SET status='online' WHERE id='srv-sep'")
+    assert app.public_config(conn, False)["openRegions"] == []
+    # Region gate: server online in EU only; an NA lobby cannot queue or start.
+    conn.execute("UPDATE servers SET status='online', region='EU' WHERE id='srv-sep'")
     conn.commit()
-    # Region gate: once the NA server is offline, EU/NA lobbies cannot enter search.
-    conn.execute("UPDATE lobbies SET host_ready=0, state='waiting' WHERE id='L1'")
-    conn.execute("UPDATE servers SET region='EU' WHERE id='srv-sep'")
-    conn.commit()
+    assert app.public_config(conn, False)["openRegions"] == ["EU"]
     cap2.clear()
     h2.lobby_action(conn, A, "L1", {"action": "ready", "ready": True})
     row = conn.execute("SELECT host_ready, state FROM lobbies WHERE id='L1'").fetchone()
-    print("ready with no NA server:", dict(row))
-    assert row["host_ready"] == 1 and row["state"] == "waiting"
+    print("queue with no NA server:", cap2["status"], cap2["obj"].get("error"), dict(row))
+    assert cap2["status"] == 409 and cap2["obj"].get("serverReady") is False
+    assert row["host_ready"] == 0 and row["state"] == "waiting"
     cap2.clear()
     h2.lobby_action(conn, A, "L1", {"action": "start"})
     print("start with no NA server:", cap2["status"], cap2["obj"].get("error"))
     assert cap2["status"] == 409 and cap2["obj"].get("serverReady") is False
+    # The owner trigger still works when no season metadata is configured.
     conn.execute("UPDATE servers SET region='NA' WHERE id='srv-sep'")
     conn.commit()
     app.season_info = lambda: {}
-    conn.execute("UPDATE lobbies SET host_ready=0, state='waiting' WHERE id='L1'")
-    conn.commit()
+    cap2.clear()
     h2.lobby_action(conn, A, "L1", {"action": "ready", "ready": True})
-    row = conn.execute("SELECT host_ready FROM lobbies WHERE id='L1'").fetchone()
-    print("ready with no season configured:", dict(row))
-    assert row["host_ready"] == 1
+    row = conn.execute("SELECT host_ready, state FROM lobbies WHERE id='L1'").fetchone()
+    print("queued with no season configured:", dict(row))
+    assert cap2["status"] == 200 and row["host_ready"] == 1 and row["state"] == "finding"
     app.season_info = real_season
 
     # Player reports are stats claims only. They never write team results or move ELO.

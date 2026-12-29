@@ -128,7 +128,11 @@ def season_info() -> dict:
         start = datetime.fromisoformat(s["start"])
         end = datetime.fromisoformat(s["end"])
         state = "upcoming" if nowd < start else ("ended" if nowd > end else "active")
-        info = {**s, "state": state, "startsAt": s["start"], "endsAt": s["end"]}
+        info = {
+            **s, "state": state, "startsAt": s["start"], "endsAt": s["end"],
+            "startsLabel": start.strftime("%B %Y"),
+            "endsLabel": end.strftime("%B %Y"),
+        }
         if state == "active":
             return info
         if state == "upcoming" and (chosen is None or chosen["state"] != "upcoming"):

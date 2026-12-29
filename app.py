@@ -355,6 +355,8 @@ def get_settings(conn) -> dict:
 
 def public_config(conn, private: bool = False) -> dict:
     s = get_settings(conn)
+    # The public countdown is month-level (January 2027); exact boundary timestamps stay server-side.
+    season = {k: v for k, v in season_info().items() if k not in ("startsAt", "endsAt")}
     total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     finished = conn.execute("SELECT COUNT(*) FROM matches WHERE state='finished'").fetchone()[0]
     active_lobbies = conn.execute(
@@ -373,6 +375,7 @@ def public_config(conn, private: bool = False) -> dict:
         "plusPriceLabel": CFG.get("PLUS_PRICE_LABEL", "$3.99/mo") or "$3.99/mo",
         "serverAddr": s.get("server_addr", "") if private else "",
         "matchmakingOpen": matchmaking_ready(conn),
+        "openRegions": open_regions(conn),
         "rewards": rank_rewards(),
         "rewardSlots": 10,
         "counts": {
@@ -382,7 +385,7 @@ def public_config(conn, private: bool = False) -> dict:
             "online": online,
         },
         "backdrops": backdrops(),
-        "season": season_info(),
+        "season": season,
         "duoPaymentLink": CFG.get("STRIPE_PAYMENT_LINK_DUO", "") if private else "",
         "plusPaymentLink": (CFG.get("STRIPE_PAYMENT_LINK_PLUS", "") or CFG.get("STRIPE_PAYMENT_LINK_DUO", "")) if private else "",
         "plusCheckout": bool(CFG.get("STRIPE_SECRET_KEY") and CFG.get("STRIPE_PRICE_PLUS")),
@@ -841,10 +844,15 @@ def region_server_ready(conn, region: str) -> bool:
     return bool(get_settings(conn).get("server_addr"))
 
 
-def matchmaking_ready(conn) -> bool:
+def open_regions(conn) -> list[str]:
+    """Regions where the owner trigger is ON and a ready server exists (owner opens/closes queueing)."""
     if get_settings(conn).get("matchmaking_open", "0") != "1":
-        return False
-    return any(region_server_ready(conn, r) for r in PLAY_REGIONS)
+        return []
+    return [r for r in PLAY_REGIONS if region_server_ready(conn, r)]
+
+
+def matchmaking_ready(conn) -> bool:
+    return bool(open_regions(conn))
 
 
 def has_shared_match(conn, a: str, b: str) -> bool:
@@ -1644,7 +1652,11 @@ class Handler(BaseHTTPRequestHandler):
                         (sid,),
                     )
                 ]
-                self.send_json({"lobby": d, "invites": invites})
+                regions_open = open_regions(conn)
+                self.send_json({
+                    "lobby": d, "invites": invites,
+                    "openRegions": regions_open, "matchmakingOpen": bool(regions_open),
+                })
                 return
             if path == "/api/friends":
                 if not sid:
@@ -2867,24 +2879,31 @@ class Handler(BaseHTTPRequestHandler):
                     "accessRequired": True,
                 }, 403)
                 return
-            season = season_info()
-            if season and season.get("state") == "upcoming":
-                self.send_json(
-                    {"error": (season.get("name") or "The season") + " has not started yet", "season": True},
-                    409,
-                )
-                return
         if action == "ready":
             if lob["state"] == "finding":
                 self.send_json({"error": "search already started"}, 409)
                 return
             col = "host_ready" if is_host else "guest_ready"
             val = 1 if data.get("ready", True) else 0
+            cfg_now = get_settings(conn)
+            if val:
+                # Queueing is gated only by the owner trigger + live server for the region.
+                if cfg_now.get("matchmaking_open", "0") != "1":
+                    self.send_json({
+                        "error": "Queueing is closed until the owner opens servers.",
+                        "serverReady": False, "queueClosed": True,
+                    }, 409)
+                    return
+                if not region_server_ready(conn, lob["region"]):
+                    self.send_json({
+                        "error": "No game server is online for " + str(lob["region"] or "this region") + " yet.",
+                        "serverReady": False,
+                    }, 409)
+                    return
             conn.execute(f"UPDATE lobbies SET {col}=?, updated_at=? WHERE id=?", (val, st, lob["id"]))
             if val:
                 mark_readied(conn, sid)
             host_ready = val if is_host else lob["host_ready"]
-            cfg_now = get_settings(conn)
             if (
                 host_ready
                 and cfg_now.get("matchmaking_open") == "1"

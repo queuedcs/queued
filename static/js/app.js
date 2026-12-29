@@ -68,8 +68,8 @@
     if (u.canMatchmake) {
       return '<div class="invite-box access-box">' +
         '<span class="tiny muted">ACCESS CODE LOCKED</span>' +
-        '<span class="pill pill-muted">Ready up once</span>' +
-        '<span class="tiny muted">Your queue access is active. Ready up once on the Play page to activate your own access code.</span></div>';
+        '<span class="pill pill-muted">Queue up once</span>' +
+        '<span class="tiny muted">Your queue access is active. Queue up once on the Play page to activate your own access code.</span></div>';
     }
     return '<div class="invite-box access-box">' +
       '<span class="tiny muted">QUEUE ACCESS LOCKED</span>' +
@@ -115,37 +115,24 @@
     return '<span class="tier-chip tier-' + Q.esc(t.tone || 'silver') + '" title="Queued Plus ' + Q.esc(t.name || '') + ' · ' + Q.esc(t.months || 0) + ' cumulative paid month(s)">◆ ' + Q.esc(label) + '</span>';
   };
 
-  let seasonSeq = 0;
   Q.seasonBanner = function (el, opts) {
     if (!el) return;
     const s = ((Q.session && Q.session.config) || {}).season || {};
-    if (!s.startsAt) { el.innerHTML = ''; return; }
-    const fmt = function (iso) {
-      return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-    };
-    const target = new Date(s.state === 'upcoming' ? s.startsAt : s.endsAt).getTime();
-    const id = 'season-clock-' + (++seasonSeq);
-    const label = s.state === 'upcoming' ? 'Starts in' : s.state === 'active' ? 'Ends in' : 'Status';
+    if (!s.startsLabel && !s.startsAt) { el.innerHTML = ''; return; }
+    // Month-level season labels ("January 2027") — queueing is controlled only by the owner trigger.
+    const startLabel = s.startsLabel || 'January 2027';
+    const endLabel = s.endsLabel || 'March 2027';
+    const label = s.state === 'upcoming' ? 'Starts' : s.state === 'active' ? 'Ends' : 'Status';
+    const value = s.state === 'upcoming' ? startLabel : s.state === 'active' ? endLabel : 'Season ended';
+    const dates = s.state === 'upcoming' ? ('Season starts ' + startLabel) : (startLabel + ' – ' + endLabel);
     const hype = (opts && opts.hype) || (s.state === 'upcoming' ? 'Get ready to play'
       : s.state === 'active' ? 'The climb is live' : 'Season complete');
     el.innerHTML = '<div class="season-banner ' + Q.esc(s.state || '') + '">' +
       '<div class="season-copy"><div class="season-kicker">' + Q.esc(s.name || 'Season One') + '</div>' +
       '<div class="season-hype">' + Q.esc(hype) + '</div>' +
-      '<div class="season-dates">' + Q.esc(fmt(s.startsAt)) + ' to ' + Q.esc(fmt(s.endsAt)) + '</div></div>' +
+      '<div class="season-dates">' + Q.esc(dates) + '</div></div>' +
       '<div class="season-clock"><div class="season-clock-label">' + label + '</div>' +
-      '<div class="season-count" id="' + id + '">…</div></div></div>';
-    const out = document.getElementById(id);
-    function tick() {
-      if (document.visibilityState === 'hidden') return;
-      if (s.state === 'ended') { out.textContent = 'Season ended'; return; }
-      const diff = target - Date.now();
-      if (diff <= 0) { out.textContent = s.state === 'upcoming' ? 'Starting now' : 'Ending now'; return; }
-      const d = Math.floor(diff / 86400000), h = Math.floor(diff / 3600000) % 24,
-        m = Math.floor(diff / 60000) % 60, sec = Math.floor(diff / 1000) % 60;
-      out.textContent = d + 'd ' + h + 'h ' + m + 'm ' + sec + 's';
-    }
-    tick();
-    if (s.state !== 'ended') setInterval(tick, 1000);
+      '<div class="season-count">' + Q.esc(value) + '</div></div></div>';
   };
 
   Q.badgeIcon = function (shape) {

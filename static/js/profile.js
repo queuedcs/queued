@@ -102,9 +102,9 @@
     }
     if (p.isOwn) {
       const msg = p.canMatchmake
-        ? 'Your queue access is active. Ready up once on the Play page to activate your access code; once active, it appears on this profile.'
-        : 'Queueing is locked. Enter an access code from a verified player\'s profile on the Play page. After you ready up once, your own code appears here.';
-      const pill = p.canMatchmake ? 'Ready up once' : 'Access code needed';
+        ? 'Your queue access is active. Queue up once on the Play page to activate your access code; once active, it appears on this profile.'
+        : 'Queueing is locked. Enter an access code from a verified player\'s profile on the Play page. After you queue up once, your own code appears here.';
+      const pill = p.canMatchmake ? 'Queue up once' : 'Access code needed';
       return '<div class="panel" style="margin-top:20px">' +
         '<div class="panel-head"><h3>Vouch for a player</h3><span class="pill pill-muted">' + pill + '</span></div>' +
         '<p class="tiny muted" style="margin:0">' + msg + '</p></div>';
@@ -327,7 +327,7 @@
                   : p.isStaff ? 'Staff access' + (p.staffTitle ? ' · ' + Q.esc(p.staffTitle) : '')
                     : p.hasPlus ? 'Plus (friend of founder)' : 'Free') + '</span></div>' +
             '<div class="kv"><span>Vouch status</span><span>' +
-              (p.canVouch ? 'Eligible · code on profile' : p.canMatchmake ? 'Ready up once to activate code' : 'Locked · needs access code') +
+              (p.canVouch ? 'Eligible · code on profile' : p.canMatchmake ? 'Queue up once to activate code' : 'Locked · needs access code') +
             '</span></div>' +
             '<div class="kv"><span>Badges earned</span><span>' + Q.esc((p.badges || []).length) + ' / ' + Q.esc((p.badgeCatalog || []).length) + '</span></div>' +
           '</div>' +

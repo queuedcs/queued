@@ -171,7 +171,14 @@ with db.connect() as conn:
     assert st == 409
     print("access code redemption rules: ok")
 
-    # --- accepted player can queue; first ready-up activates their own code ---
+    # --- accepted player can queue once the owner trigger + live server are on; first queue-up activates their own code ---
+    conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('matchmaking_open','1'), ('server_addr','1.2.3.4:27015')")
+    conn.execute(
+        "INSERT INTO servers (id,label,region,provider,provider_ref,addr,rcon_addr,connect_url,status,max_matches,last_seen_at,created_at) "
+        "VALUES ('srv-access','Access NA','NA','manual','','1.2.3.4:27015','','steam://connect/1.2.3.4:27015','online',1,?,?)",
+        (now, now),
+    )
+    conn.commit()
     st, cap, _ = call("lobby_create", conn, GATED, {"region": "NA", "mode": "solo"})
     assert st == 200 and cap.get("ok") is True
     lid = cap["id"]
@@ -184,16 +191,13 @@ with db.connect() as conn:
     assert gated_priv["canVouch"] is True and gated_priv["accessCode"] == GATED_CODE
     st, data = api_get("/api/profile/" + GATED)
     assert st == 200 and data["profile"]["canVouch"] is True and data["profile"]["vouchCode"] == GATED_CODE
-    # Unreadying keeps credit for having readied up before.
-    st, cap, _ = call("lobby_action", conn, GATED, lid, {"action": "ready", "ready": False})
-    assert st == 200 and cap["lobby"]["host_ready"] == 0
     assert conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (GATED,)).fetchone()["readied_at"] == first_ready
     assert app.can_vouch(conn, GATED) is True
     st, data = api_get("/api/access/vouchers")
     vids = [v["steamid64"] for v in data["vouchers"]]
     assert set(vids) == {CREATOR, STAFF, GATED, READY_VOUCHER}, vids
     assert vids[0] == CREATOR and vids[1] == STAFF
-    print("ready-up activates own code: ok")
+    print("queue-up activates own code: ok")
 
     # --- chain: their code now unlocks another new player ---
     add_user(conn, NEW_CHAIN, 7, "NEWCH001", "Chained New Player")
@@ -201,11 +205,17 @@ with db.connect() as conn:
     st, cap, _ = call("redeem_referral", conn, NEW_CHAIN, {"code": GATED_CODE})
     assert st == 200
     assert conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (NEW_CHAIN,)).fetchone()["invited_by"] == GATED
-    # Creating a lobby with ready=1 also records a real ready-up.
+    # Creating a lobby with ready=1 also records a real queue-up; unreadying keeps the credit.
     st, cap, _ = call("lobby_create", conn, VOUCHED_NOT_READY, {"region": "EU", "mode": "solo", "ready": True})
     assert st == 200
+    v_lid = cap["id"]
+    v_readied = conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (VOUCHED_NOT_READY,)).fetchone()["readied_at"]
+    assert v_readied > 0 and app.can_vouch(conn, VOUCHED_NOT_READY) is True
+    st, cap, _ = call("lobby_action", conn, VOUCHED_NOT_READY, v_lid, {"action": "ready", "ready": False})
+    assert st == 200 and cap["lobby"]["host_ready"] == 0
+    assert conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (VOUCHED_NOT_READY,)).fetchone()["readied_at"] == v_readied
     assert app.can_vouch(conn, VOUCHED_NOT_READY) is True
-    print("vouch chain + ready-flag creation: ok")
+    print("vouch chain + ready-flag creation + unready credit: ok")
 
     # --- accepting a friend lobby invite is gated too ---
     st, cap, _ = call("lobby_create", conn, CREATOR, {"region": "NA", "mode": "solo"})

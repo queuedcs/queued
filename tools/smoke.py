@@ -30,6 +30,7 @@ ACCESS = _access_cookie()
 
 PAGES = [
     "/", "/signin", "/lobby", "/lobby?webapp=1", "/leaderboard", "/compare", "/friends", "/forum",
+    "/how-it-works", "/robots.txt", "/sitemap.xml", "/assets/og-card.jpg",
     "/shop", "/upgrade", "/account", "/support", "/favicon.svg", "/assets/steam.svg",
     "/css/theme.css", "/css/app.css",
     "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js",
