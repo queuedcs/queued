@@ -9,7 +9,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import html as html_lib
-import hmac
 import ipaddress
 import json
 import mimetypes
@@ -65,47 +64,7 @@ IMAGE_TYPES = {
 }
 ONLINE_WINDOW = 300
 FORUM_CATEGORIES = ("general", "site-feedback", "strategy", "bug-reports")
-CLIENT_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-CLIENT_COOKIE = "q_client"
-CLIENT_CODE_EXPIRY = 300
-_LOCAL_CLIENT_SECRET = secrets.token_bytes(32)
 _RATE_INIT: set[str] = set()
-
-
-def client_signing_secret() -> bytes:
-    """Server-side HMAC key for client markers and approval nonces (never public)."""
-    explicit = CFG.get("CLIENT_SIGNING_SECRET", "").strip()
-    if explicit:
-        return explicit.encode("utf-8")
-    key = CFG.get("PRIVATE_ACCESS_KEY", "").strip()
-    if key:
-        return hmac.new(b"queued-client-marker-v1", key.encode("utf-8"), hashlib.sha256).digest()
-    return _LOCAL_CLIENT_SECRET
-
-
-def client_signature(payload: str) -> str:
-    return hmac.new(client_signing_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
-
-
-def client_marker(token: str, expires: int) -> str:
-    """Signed marker bound to this exact session token hash and expiry."""
-    payload = hash_token(token) + "." + str(int(expires))
-    return payload + "." + client_signature("client:" + payload)
-
-
-def verify_client_marker(value: str, token: str | None = None) -> bool:
-    parts = value.split(".")
-    if len(parts) != 3 or not parts[1].isdigit():
-        return False
-    sh, exp, sig = parts
-    if int(exp) < now():
-        return False
-    expected = client_signature("client:" + sh + "." + exp)
-    if not secrets.compare_digest(sig, expected):
-        return False
-    if token is not None and sh != hash_token(token):
-        return False
-    return True
 
 
 def rate_ok(sid: str, action: str, limit: int, window: int) -> bool:
@@ -168,8 +127,6 @@ PUBLIC_PAGES = {
     "/support": "support.html",
     "/profile": "profile.html",
     "/match": "match.html",
-    "/client": "client.html",
-    "/client-login": "client-login.html",
 }
 
 
@@ -336,21 +293,16 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     )
     u["referredBy"] = None
     invited = u.get("invited_by") or ""
-    inviter_client = False
     if invited:
         r = conn.execute(
-            "SELECT steamid64, display_name, vanity, client_member FROM users WHERE steamid64=?", (invited,)
+            "SELECT steamid64, display_name, vanity FROM users WHERE steamid64=?", (invited,)
         ).fetchone()
-        if r:
-            inviter_client = bool(r["client_member"])
-            if not is_creator(steamid64):
-                u["referredBy"] = {
-                    "display_name": display_of(rowdict(r)),
-                    "vanity": r["vanity"] or "",
-                    "steamid64": r["steamid64"],
-                }
-    u["clientInviteOk"] = (not invited) or has_full_access(steamid64) or \
-        is_friend_of_creator(conn, steamid64) or inviter_client
+        if r and not is_creator(steamid64):
+            u["referredBy"] = {
+                "display_name": display_of(rowdict(r)),
+                "vanity": r["vanity"] or "",
+                "steamid64": r["steamid64"],
+            }
     confirmed = conn.execute(
         """SELECT COUNT(*) FROM match_players mp JOIN matches m ON m.id=mp.match_id
            WHERE mp.steamid64=? AND mp.confirmed=1 AND m.mode='solo' AND m.state='finished'""",
@@ -381,7 +333,6 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
         u["pttKey"] = u.get("ptt_key") or "KeyV"
         u["micDevice"] = u.get("mic_device") or ""
         u["audioOutput"] = u.get("audio_output") or ""
-        u["clientMember"] = bool(u.get("client_member"))
     u.pop("invite_code", None)
     u.pop("invited_by", None)
     u.pop("custom_name", None)
@@ -921,11 +872,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "not found"}, 404)
             return
         ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
-        if str(path).endswith(".webmanifest"):
-            ctype = "application/manifest+json"
         if ctype.startswith("text/") or "javascript" in ctype:
             ctype += "; charset=utf-8"
-        cache = "no-store" if str(path).endswith((".js", ".css", ".webmanifest")) else "public, max-age=3600"
+        cache = "no-store" if str(path).endswith((".js", ".css")) else "public, max-age=3600"
         self.send_bytes(path.read_bytes(), 200, ctype, {"Cache-Control": cache})
 
     def serve_shared(self, q: dict):
@@ -1012,19 +961,6 @@ class Handler(BaseHTTPRequestHandler):
         m = re.search(r"(?:^|;\s*)" + ACCESS_COOKIE + r"=([a-f0-9]{64})", self.headers.get("Cookie", ""))
         return bool(m and secrets.compare_digest(m.group(1), hash_token(key)))
 
-    def client_bound_ok(self, conn, steamid64: str | None, token: str | None) -> bool:
-        """True only for a session created by the approved Windows client handshake."""
-        if not steamid64 or not token:
-            return False
-        values = re.findall(r"(?:^|;\s*)" + CLIENT_COOKIE + r"=([^;\s]*)", self.headers.get("Cookie", ""))
-        if len(values) != 1 or not verify_client_marker(values[0], token):
-            return False
-        row = conn.execute(
-            "SELECT 1 FROM sessions WHERE token_hash=? AND steamid64=? AND client_bound=1 AND expires_at>=?",
-            (hash_token(token), steamid64, now()),
-        ).fetchone()
-        return bool(row)
-
     def send_gate(self, status: int = 403, wrong: bool = False, next_path: str = "/"):
         html = (
             '<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">'
@@ -1065,24 +1001,6 @@ class Handler(BaseHTTPRequestHandler):
             '</div></main></div></body></html>'
         )
         self.send_bytes(html.encode("utf-8"), 200, "text/html; charset=utf-8")
-
-    def client_auth(self, q: dict):
-        token = (q.get("token") or [""])[0]
-        # Only the approved desktop client (holding the signed marker) may hand off.
-        if not token:
-            self.send_gate(403)
-            return
-        with connect() as conn:
-            row = conn.execute(
-                "SELECT steamid64, expires_at FROM sessions WHERE token_hash=?",
-                (hash_token(token),),
-            ).fetchone()
-            if not row or row["expires_at"] < now() or not self.client_bound_ok(conn, row["steamid64"], token):
-                self.send_gate(403)
-                return
-            self.send_redirect("/", {
-                "Set-Cookie": cookie_header(token, row["expires_at"] - now(), SECURE_COOKIE)
-            })
 
     def healthz(self):
         """Local health check: 200 when the database schema answers."""
@@ -1168,12 +1086,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/server/match":
             self.server_match_info(q)
             return
-        if not self.access_ok() and not (path in ("/favicon.svg", "/manifest.webmanifest", "/sw.js")
-                                         or path.startswith(("/assets/", "/css/", "/js/"))):
+        if not self.access_ok() and not (path == "/favicon.svg" or path.startswith(("/assets/", "/css/", "/js/"))):
             self.send_gate(403, False, self.path)
-            return
-        if path == "/client-auth":
-            self.client_auth(q)
             return
         if path == "/api/auth/steam/callback":
             self.steam_callback(q)
@@ -1182,8 +1096,7 @@ class Handler(BaseHTTPRequestHandler):
             self.api_get(path, q)
             return
         if (path.startswith("/assets/") or path.startswith("/css/") or path.startswith("/js/")
-                or path == "/sw.js"
-                or path.endswith((".svg", ".ico", ".png", ".woff2", ".webmanifest"))):
+                or path.endswith((".svg", ".ico", ".png", ".woff2"))):
             self.serve_static(path)
             return
         if path in PUBLIC_PAGES:
@@ -1205,7 +1118,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "user": user_public(conn, sid, private=True) if sid else None,
                     "config": cfg,
-                    "isClient": self.client_bound_ok(conn, sid, token),
                     "pending": pending_counts(conn, sid) if sid else {"friendRequests": 0, "lobbyInvites": 0},
                 })
                 return
@@ -1609,9 +1521,6 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/steamimg/"):
                 self.steam_item_image(path.rsplit("/", 1)[-1])
                 return
-            if path == "/api/client/approval":
-                self.client_approval_nonce(conn, sid, token, q)
-                return
             if path.startswith("/api/inventory/"):
                 ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
                 target = resolve_user(conn, ident)
@@ -1962,7 +1871,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True}, 200, {"Set-Cookie": cookie_header("", 0, SECURE_COOKIE)})
                 return
             data = self.read_json(limit)
-            if not data and path != "/api/client/device":
+            if not data:
                 self.send_json({"error": "invalid or oversized request"}, 400)
                 return
 
@@ -2070,18 +1979,6 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "sign in with Steam first"}, 401)
                     return
                 self.redeem_referral(conn, sid, data)
-                return
-            if path == "/api/client/device":
-                self.client_device(conn)
-                return
-            if path == "/api/client/token":
-                self.client_token(conn, data)
-                return
-            if path == "/api/client/approve":
-                if not sid:
-                    self.send_json({"error": "sign in with Steam first"}, 401)
-                    return
-                self.client_approve(conn, sid, token, data)
                 return
             if path == "/api/checkout/plus":
                 if not sid:
@@ -2923,126 +2820,6 @@ class Handler(BaseHTTPRequestHandler):
         conn.commit()
         self.send_json({"ok": True, "id": cur.lastrowid})
 
-    @staticmethod
-    def _normalize_user_code(raw: str) -> str:
-        clean = re.sub(r"[^A-Z0-9]", "", str(raw or "").upper())
-        return clean[:4] + "-" + clean[4:] if len(clean) == 8 else clean
-
-    def client_device(self, conn):
-        if not rate_ok("ip:" + self.client_ip(), "client-device", 10, 3600):
-            self.send_json({"error": "Too many client sign-ins. Try later."}, 429)
-            return
-        t = now()
-        conn.execute("DELETE FROM client_logins WHERE expires_at < ?", (t - 3600,))
-        device = secrets.token_urlsafe(32)
-        client_secret = secrets.token_urlsafe(32)
-        raw = "".join(secrets.choice(CLIENT_CODE_ALPHABET) for _ in range(8))
-        code = raw[:4] + "-" + raw[4:]
-        conn.execute(
-            """INSERT INTO client_logins
-               (device_code, user_code, client_secret_hash, status, created_at, expires_at)
-               VALUES (?,?,?,'pending',?,?)""",
-            (device, code, hash_token(client_secret), t, t + CLIENT_CODE_EXPIRY),
-        )
-        conn.commit()
-        self.send_json({
-            "deviceCode": device,
-            "clientSecret": client_secret,
-            "userCode": code,
-            "verifyUrl": BASE + "/client-login?code=" + urllib.parse.quote(code),
-            "expiresIn": CLIENT_CODE_EXPIRY,
-            "interval": 2,
-        })
-
-    def client_approval_nonce(self, conn, sid, token, q):
-        """Issue a short-lived signed nonce bound to this browser session + code."""
-        if not sid or not token:
-            self.send_json({"error": "sign in with Steam first"}, 401)
-            return
-        code = self._normalize_user_code((q.get("code") or [""])[0])
-        row = conn.execute("SELECT * FROM client_logins WHERE user_code=?", (code,)).fetchone()
-        if not row or row["status"] != "pending" or row["expires_at"] < now():
-            self.send_json({"error": "That code is expired or not found"}, 404)
-            return
-        exp = min(int(row["expires_at"]), now() + 120)
-        payload = "|".join([sid, code, hash_token(token), str(exp)])
-        self.send_json({"nonce": payload + "|" + client_signature("approval:" + payload), "expiresAt": exp})
-
-    def client_approve(self, conn, sid, token, data):
-        if not rate_ok(sid, "client-approve", 20, 600):
-            self.send_json({"error": "Too many attempts"}, 429)
-            return
-        code = self._normalize_user_code(data.get("userCode", ""))
-        nonce = str(data.get("approvalNonce", ""))
-        parts = nonce.split("|")
-        if not sid or not token or len(parts) != 5 or not parts[3].isdigit():
-            self.send_json({"error": "Open the approval link from your own signed-in browser"}, 400)
-            return
-        nsid, ncode, nhash, nexp, nsig = parts
-        signed = "|".join(parts[:4])
-        if (int(nexp) < now() or not secrets.compare_digest(nsig, client_signature("approval:" + signed))
-                or nsid != sid or nhash != hash_token(token) or ncode != code):
-            self.send_json({"error": "Approval expired. Reload this page in your own browser."}, 400)
-            return
-        row = conn.execute("SELECT * FROM client_logins WHERE user_code=?", (code,)).fetchone()
-        if not row or row["status"] != "pending" or row["expires_at"] < now():
-            self.send_json({"error": "That code is expired or not found"}, 404)
-            return
-        conn.execute(
-            """UPDATE client_logins
-               SET status='approved', steamid64=?, approval_session_hash=?, approved_at=?
-               WHERE device_code=?""",
-            (sid, hash_token(token), now(), row["device_code"]),
-        )
-        conn.commit()
-        self.send_json({"ok": True})
-
-    def client_token(self, conn, data):
-        if not rate_ok("ip:" + self.client_ip(), "client-token", 240, 60):
-            self.send_json({"error": "Too many polls"}, 429)
-            return
-        device = str(data.get("deviceCode", ""))
-        client_secret = str(data.get("clientSecret", ""))
-        row = conn.execute("SELECT * FROM client_logins WHERE device_code=?", (device,)).fetchone()
-        if not row:
-            self.send_json({"status": "invalid"})
-            return
-        if row["consumed_at"]:
-            self.send_json({"status": "used"})
-            return
-        if row["expires_at"] < now():
-            self.send_json({"status": "expired"})
-            return
-        if (not row["client_secret_hash"]
-                or not secrets.compare_digest(hash_token(client_secret), row["client_secret_hash"])):
-            self.send_json({"status": "invalid"})
-            return
-        if row["status"] != "approved" or not row["steamid64"] or not row["approval_session_hash"]:
-            self.send_json({"status": "pending"})
-            return
-        token = new_session()
-        expires = now() + int(CFG.get("SESSION_DAYS", "90")) * 86400
-        marker = client_marker(token, expires)
-        age = max(0, expires - now())
-        conn.execute(
-            "INSERT INTO sessions (token_hash, steamid64, client_bound, created_at, expires_at) VALUES (?,?,1,?,?)",
-            (hash_token(token), row["steamid64"], now(), expires),
-        )
-        conn.execute(
-            "UPDATE client_logins SET status='consumed', consumed_at=? WHERE device_code=?",
-            (now(), device),
-        )
-        conn.execute("UPDATE users SET client_member=1 WHERE steamid64=?", (row["steamid64"],))
-        conn.commit()
-        self.send_json({
-            "status": "approved", "token": token,
-            "steamid64": row["steamid64"], "expiresAt": expires,
-            "clientMarker": marker,
-        }, 200, {"Set-Cookie": [
-            cookie_header(token, age, SECURE_COOKIE),
-            named_cookie(CLIENT_COOKIE, marker, age, SECURE_COOKIE),
-        ]})
-
     def redeem_referral(self, conn, sid, data):
         if (not rate_ok(sid, "referral", 10, 600)
                 or not rate_ok("ip:" + self.client_ip(), "referral", 60, 600)):
@@ -3560,7 +3337,6 @@ def housekeeping():
                 conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
                 conn.execute("DELETE FROM voice_signals WHERE created_at < ?", (now() - 120,))
                 conn.execute("DELETE FROM openid_nonces WHERE created_at < ?", (now() - 900,))
-                conn.execute("DELETE FROM client_logins WHERE expires_at < ?", (now() - 3600,))
                 conn.commit()
         except Exception:
             pass

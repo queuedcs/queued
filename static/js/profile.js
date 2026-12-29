@@ -462,7 +462,7 @@
         '<div class="frame-pick" id="frame-pick">' + framePicker + '</div>' +
         '<input type="hidden" name="frame" value="' + Q.esc(p.frame) + '"></div>' +
       '</div>' +
-      '<div class="panel-head" style="margin-top:4px"><h3 style="font-size:16px">Voice</h3><span class="tiny muted">Web &amp; client</span></div>' +
+      '<div class="panel-head" style="margin-top:4px"><h3 style="font-size:16px">Voice</h3><span class="tiny muted">Browser</span></div>' +
       '<div class="form-row">' +
         '<div class="field"><label for="voice-mode">Mic mode</label><select id="voice-mode">' +
           '<option value="open">Open mic</option><option value="push">Push to talk</option></select></div>' +

@@ -117,7 +117,7 @@ with db.connect() as conn:
 voice_js = (ROOT / "static/js/voice.js").read_text(encoding="utf-8")
 for needle in ("setSinkId", "q-audio-output", "audioOutput", "data-output-select", "Q.startVoice", "Q.applyAudioOutput"):
     assert needle in voice_js, "voice.js missing " + needle
-for rel in ("static/client.html", "static/lobby.html", "static/js/client.js", "static/js/profile.js", "static/js/match.js"):
+for rel in ("static/lobby.html", "static/js/profile.js", "static/js/match.js"):
     body = (ROOT / rel).read_text(encoding="utf-8")
     assert "audio-output" in body or "output-select" in body or "match-output" in body or "lobby-output" in body, rel + " missing output choice"
 assert "/js/voice.js" in (ROOT / "static/match.html").read_text(encoding="utf-8")

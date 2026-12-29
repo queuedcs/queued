@@ -30,7 +30,7 @@ ACCESS = _access_cookie()
 
 PAGES = [
     "/", "/signin", "/lobby", "/leaderboard", "/compare", "/friends", "/forum",
-    "/shop", "/upgrade", "/account", "/support", "/client", "/favicon.svg", "/assets/steam.svg",
+    "/shop", "/upgrade", "/account", "/support", "/favicon.svg", "/assets/steam.svg",
     "/css/theme.css", "/css/app.css",
     "/js/api.js", "/js/app.js", "/js/home.js", "/js/lobby.js",
     "/js/profile.js", "/js/match.js", "/js/compare.js", "/js/charts.js", "/js/signin.js",
@@ -81,11 +81,17 @@ except Exception:
 if status != 200 or health.get("ok") is not True:
     failures.append(f"/healthz: HTTP {status}, body {health}")
 
-# Removed exe client endpoints must be gone.
-for gone in ("/api/client/download", "/api/client/info"):
+# Browser-only: every client page, install asset, launcher, and endpoint is gone.
+for gone in (
+    "/client", "/client-login", "/client-auth", "/manifest.webmanifest", "/sw.js",
+    "/assets/launchers/Queued-App-Window.bat", "/assets/launchers/Queued-App-Window.command",
+    "/assets/launchers/Queued-App-Window.sh", "/api/client/download", "/api/client/info",
+    "/api/client/device", "/api/client/token", "/api/client/approve",
+    "/api/client/approval", "/api/client/approval-nonce",
+):
     status, _ = req(gone)
     if status != 404:
-        failures.append(f"{gone}: expected 404 after exe removal, got {status}")
+        failures.append(f"{gone}: expected 404 after client removal, got {status}")
 
 # Unauthenticated protected actions must be rejected
 for path, payload in (

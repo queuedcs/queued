@@ -139,22 +139,25 @@ assert ".staff-chip" in css and ".cofounder-chip" not in css
 assert "p.isStaff" in profile_js and "Creator and staff only" in profile_js
 assert "u.isStaff" in upgrade_js and "Staff access includes every tier." in upgrade_js
 
-# The exe client build path and every exe artifact must stay removed.
-assert not (ROOT / "desktop").exists(), "desktop client folder should be removed"
-assert not (ROOT / ".github" / "workflows" / "build-client.yml").exists(), "exe build workflow should be removed"
-assert not (ROOT / "static" / "assets" / "Queued-Client.bat").exists(), "exe launcher script should be removed"
+# Browser only: no EXE, app-window, PWA-install or device-code client artifacts/routes.
+for gone in ("desktop", ".github/workflows/build-client.yml", "static/client.html",
+             "static/client-login.html", "static/js/client.js", "static/js/client-login.js",
+             "static/manifest.webmanifest", "static/sw.js", "static/assets/Queued-Client.bat",
+             "static/assets/launchers", "owner/grant_client.py"):
+    assert not (ROOT / gone).exists(), f"client artifact should be removed: {gone}"
 exe_files = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix.lower() == ".exe" and ".git" not in p.parts]
 assert not exe_files, "exe files found: " + ", ".join(str(p.relative_to(ROOT)) for p in exe_files[:5])
-for rel in ("app.py", "static/js/app.js", "static/js/client.js", "static/client.html"):
+for rel in ("app.py", "static/js/app.js", "static/js/signin.js", "static/js/lobby.js"):
     body = text(rel)
-    for needle in ("Queued-Client-win.exe", "/api/client/download", "/api/client/info", "client-hash"):
-        assert needle not in body, f"{rel}: stale exe reference {needle}"
+    for needle in ("/api/client/", "/client-auth", "q_client", "Q.isClient", "Q.inElectron",
+                   "Q.openAppWindow", "manifest.webmanifest", "/sw.js"):
+        assert needle not in body, f"{rel}: stale client reference {needle}"
 for p in (ROOT / "static" / "js").glob("*.js"):
     assert "browserLogin" not in p.read_text(encoding="utf-8"), f"{p.name}: still calls removed IPC"
 # --- Low audit fixes ---
-# Owner helper saves Plus link and signing secret; secrets.json maps legacy staff key.
+# Owner helper saves the Plus link; secrets.json maps legacy staff key.
 helper = text("owner/write_queued_config.py")
-assert "STRIPE_PAYMENT_LINK_PLUS" in helper and "CLIENT_SIGNING_SECRET" in helper
+assert "STRIPE_PAYMENT_LINK_PLUS" in helper
 saved_env, saved_secrets = config.ENV_FILE, config.SECRETS_FILE
 saved_port = os.environ.get("PORT")
 try:
@@ -164,7 +167,6 @@ try:
     config.SECRETS_FILE.write_text(json.dumps({
         "COFOUNDER_STEAMID64": STAFF,
         "STRIPE_PAYMENT_LINK_PLUS": "https://buy.example/plus",
-        "CLIENT_SIGNING_SECRET": "low-secret",
     }), encoding="utf-8")
     os.environ["PORT"] = "0"
     cfg = config.load_env()
@@ -172,7 +174,6 @@ try:
     assert cfg["PORT"] == "9001" and cfg["STAFF_STEAMID64"] == STAFF
     assert "COFOUNDER_STEAMID64" not in cfg
     assert cfg["STRIPE_PAYMENT_LINK_PLUS"] == "https://buy.example/plus"
-    assert cfg["CLIENT_SIGNING_SECRET"] == "low-secret"
     os.environ["PORT"] = "9123"
     assert config.load_env()["PORT"] == "9123"
 finally:
@@ -296,8 +297,5 @@ hh.send_json = lambda obj, status=200, headers=None: cap_h.update(obj=obj, statu
 hh.healthz()
 assert cap_h["status"] == 200 and cap_h["obj"] == {"ok": True}
 print("healthz: ok")
-
-# The old client-only flag line is gone from CHECKLIST.md.
-assert "CLIENT_REQUIRED_FOR_PLAY" not in text("CHECKLIST.md")
 
 print("WAVE 3 TEST: ALL PASS")

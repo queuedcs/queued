@@ -683,8 +683,17 @@ The reviewed zip was extracted to a separate folder and every changed/new file w
 | Merge fixes on top of zip | Kept `/shared` streaming link route + `tests/test_shared.py`; fixed friend-add UI copy after invite-code lookup removal; updated plugin/docs defaults to `www.queuedcs.com`; fixed cloudflared unit path; added `test_cs2_plugin.py` + `test_shared.py` to CI; removed dead `client-download` code | `check.py`, `test_shared.py`, live smoke |
 | Live deployment | `queued.service` active; `/healthz` 200; client endpoints 404; staff/creator profiles intact; shared zip link serves reviewed zip (`31cd1049…`); DB backups kept; orphaned server/PC EXE artifacts removed | live `check.py` + `smoke.py` |
 
+## Round 54: browser-only reset (no client at all)
+
+| Item | Change | Verified |
+|------|--------|----------|
+| Client pages/assets removed | Deleted `/client`, `/client-login`, `/client-auth`, `client.html`, `client-login.html`, `client.js`, `client-login.js`, `static/assets/launchers/`, `manifest.webmanifest`, `sw.js`, and `owner/grant_client.py` | `check.py` and `smoke.py` expect 404 for every removed page, asset and endpoint |
+| Install/app-window UI removed | Removed the header app-window button, Play page app-window button, PWA manifest/service-worker registration, install prompt flow, app-window CSS, and launcher downloads | `test_wave3.py` static audit |
+| Client auth and flags removed | Removed device-code handshake/approval endpoints, signed `q_client` marker cookie, `/api/me` `isClient`, `clientRequiredForPlay`, client invite gating, client-only sign-in branch, `client_logins` table/index (dropped by migration), and `CLIENT_SIGNING_SECRET` config; legacy `client_member`/`client_bound` columns stay inert and hidden | `test_wave2.py` verifies browser sessions, absent client tables/routes/flags, legacy DB cleanup |
+| Docs and CI | README, tests README, ROADMAP updated; CI no longer runs the removed app-window test | `tools/check.py`, `tools/smoke.py`, all suites |
+
 ## Notes
 - The public preview tab is signed out, so it shows "Upgrade". A Plus/creator account shows "◆ Upgraded" (confirmed in the signed-in test copy).
 - `cache-b.jpg` is no longer shown anywhere; the file is still on disk. It can be deleted on request.
 - Real data only: 2 real Steam users, 0 matches, verified revenue $0.00.
-- The Windows Electron client has been removed from the setup. The web app runs in the browser; existing browser sessions stay valid.
+- Queued is browser-only: the Electron/EXE client is gone, and there is no installable app, app window or launcher flow. Existing browser sign-in sessions stay valid.

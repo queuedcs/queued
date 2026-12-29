@@ -39,7 +39,6 @@ DEFAULTS = {
     "SEARCH_INTERVAL_SECONDS": "4",
     "SESSION_DAYS": "90",
     "PRIVATE_ACCESS_KEY": "",
-    "CLIENT_SIGNING_SECRET": "",
     "CREATOR_STEAMID64": "",
     "STAFF_STEAMID64": "",
     "STAFF_TITLE": "Staff",
@@ -76,7 +75,6 @@ def load_env() -> dict[str, str]:
                     "STRIPE_PAYMENT_LINK_DUO",
                     "STRIPE_PAYMENT_LINK_PLUS",
                     "STRIPE_PAYMENT_LINK_COSMETICS",
-                    "CLIENT_SIGNING_SECRET",
                     "COFOUNDER_STEAMID64",
                 ):
                     if data.get(key):

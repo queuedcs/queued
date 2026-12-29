@@ -85,12 +85,16 @@ if db.exists():
 
 exe_files = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix.lower() == ".exe" and ".git" not in p.parts]
 check(not exe_files, "exe files present: " + ", ".join(str(p.relative_to(ROOT)) for p in exe_files[:5]))
-check(not (ROOT / "desktop").exists(), "desktop exe client folder should be removed")
-check(not (ROOT / ".github" / "workflows" / "build-client.yml").exists(), "exe build workflow should be removed")
-for _rel in ("app.py", "static/js/app.js", "static/js/client.js", "static/client.html"):
+for _gone in ("desktop", ".github/workflows/build-client.yml", "static/client.html",
+              "static/client-login.html", "static/js/client.js", "static/js/client-login.js",
+              "static/manifest.webmanifest", "static/sw.js", "static/assets/Queued-Client.bat",
+              "static/assets/launchers", "owner/grant_client.py"):
+    check(not (ROOT / _gone).exists(), f"client artifact should be removed: {_gone}")
+for _rel in ("app.py", "static/js/app.js", "static/js/signin.js", "static/js/lobby.js"):
     _body = (ROOT / _rel).read_text(encoding="utf-8")
-    for _needle in ("Queued-Client-win.exe", "/api/client/download", "/api/client/info", "client-hash"):
-        check(_needle not in _body, f"{_rel}: stale exe reference {_needle}")
+    for _needle in ("/api/client/", "/client-auth", "q_client", "Q.isClient", "Q.inElectron",
+                    "Q.openAppWindow", "manifest.webmanifest", "/sw.js"):
+        check(_needle not in _body, f"{_rel}: stale client reference {_needle}")
 
 if failures:
     print("RESULT: FAIL")

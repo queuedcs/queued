@@ -429,9 +429,6 @@
     $('alert-test').addEventListener('click', function () {
       initAudio(); playAlert(); setTimeout(stopAlert, 1200);
     });
-    $('open-client-window').addEventListener('click', function () {
-      Q.openAppWindow();
-    });
     const mute = $('alert-mute');
     if (mute) {
       try { mute.checked = localStorage.getItem('q-alert-muted') === '1'; } catch (_) {}

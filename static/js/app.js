@@ -15,14 +15,6 @@
   }
   Q.applyTheme = applyTheme;
 
-  Q.inElectron = function () { return !!window.queuedClient; };
-
-  // Client-only UI requires both a server-signed client session marker and the
-  // Electron preload marker (window.queuedClient). Query strings, cookies and UA are not trusted.
-  Q.isClient = function () {
-    return !!(Q.session && Q.session.isClient) && Q.inElectron();
-  };
-
   Q.steamButton = function (label, next, large, direct) {
     const target = next || '/lobby';
     // By default go through /signin so an access code is required first.
@@ -126,30 +118,7 @@
     return Q.session;
   };
 
-  Q.openAppWindow = function () {
-    if (document.body.classList.contains('app-window')) {
-      try { window.focus(); } catch (_) {}
-      return window;
-    }
-    const w = 1280;
-    const h = 860;
-    const left = Math.max(0, Math.round(((window.screen && screen.availWidth) || w) / 2 - w / 2));
-    const top = Math.max(0, Math.round(((window.screen && screen.availHeight) || h) / 2 - h / 2));
-    const features = 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top +
-      ',resizable=yes,scrollbars=yes';
-    let win = null;
-    try { win = window.open('/client?app=1', 'queued-client', features); } catch (_) {}
-    if (win) {
-      try { win.focus(); } catch (_) {}
-      return win;
-    }
-    Q.toast('Popup blocked — opening the app window in this tab', true);
-    location.href = '/client?app=1';
-    return null;
-  };
-
   async function initShell() {
-    if (new URLSearchParams(location.search).get('app') === '1') document.body.classList.add('app-window');
     if (!document.querySelector('link[rel="icon"]')) {
       [['32x32', '/assets/icon-32.png'], ['16x16', '/assets/icon-16.png']].forEach(function (pair) {
         const icon = document.createElement('link');
@@ -167,20 +136,11 @@
       apple.href = '/assets/icon-180.png';
       document.head.appendChild(apple);
     }
-    if (!document.querySelector('link[rel="manifest"]')) {
-      const man = document.createElement('link');
-      man.rel = 'manifest';
-      man.href = '/manifest.webmanifest';
-      document.head.appendChild(man);
-    }
     if (!document.querySelector('meta[name="theme-color"]')) {
       const tc = document.createElement('meta');
       tc.name = 'theme-color';
       tc.content = '#101722';
       document.head.appendChild(tc);
-    }
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('/sw.js').catch(function () {});
     }
     const saved = (function () { try { return localStorage.getItem('q-theme'); } catch (_) { return null; } })();
     applyTheme(saved || 'dark');
@@ -209,9 +169,7 @@
     const upgrade = user && user.hasPlus
       ? '<span class="pill" title="Queued Plus is active on this account">◆ Upgraded</span>'
       : '<a class="btn btn-sm btn-upgrade" href="/upgrade">Upgrade</a>';
-    const inClient = Q.isClient();
-    const appBtn = '<button class="icon-btn" id="q-app-btn" title="Open app window" aria-label="Open app window">⤢</button>';
-    const navExtra = appBtn + upgrade;
+    const navExtra = upgrade;
     const account = user
       ? '<div class="account-menu">' +
           '<button class="pill account-chip' + (user.isCreator ? ' creator-pfp' : '') + '" id="q-account-btn" aria-label="Account menu">' +
@@ -248,13 +206,9 @@
     footer.className = 'site-footer';
     footer.innerHTML = '<div class="wrap footer-row">' +
       '<div><strong style="color:var(--text);letter-spacing:.1em">QUEUED</strong> · Invite-only solo queue ranking platform. Verified Steam identities, real matches, real stats.</div>' +
-      '<div class="footer-links"><a href="/">Home</a><a href="/lobby">Play</a><a href="/leaderboard">Rankings</a><a href="/compare">Compare</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a><a href="/client">Client</a></div>' +
+      '<div class="footer-links"><a href="/">Home</a><a href="/lobby">Play</a><a href="/leaderboard">Rankings</a><a href="/compare">Compare</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a></div>' +
       '</div>';
     document.body.appendChild(footer);
-    if (inClient) {
-      const clientLink = footer.querySelector('a[href="/client"]');
-      if (clientLink) clientLink.remove();
-    }
 
     const toastWrap = document.createElement('div');
     toastWrap.className = 'toast-wrap';
@@ -265,8 +219,6 @@
       const cur = document.documentElement.getAttribute('data-theme');
       applyTheme(cur === 'dark' ? 'light' : cur === 'light' ? 'black' : 'dark', true);
     });
-    const appWindowBtn = document.getElementById('q-app-btn');
-    if (appWindowBtn) appWindowBtn.addEventListener('click', function () { Q.openAppWindow(); });
     const nt = document.getElementById('q-nav-toggle');
     const navLinks = document.getElementById('q-nav-links');
     const closeNav = function () { if (navLinks) navLinks.classList.remove('open'); };

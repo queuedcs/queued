@@ -1,7 +1,7 @@
 # Queued
 
 Invite-only Counter-Strike 2 solo queue ranking platform. Muted tactical blue
-identity with a cream light theme, a black client theme, Steam OpenID sign-in, and
+identity with a cream light theme, a dark tactical theme, Steam OpenID sign-in, and
 strictly separated solo and per-partner duo ladders.
 
 **Real data only.** No seeded players, fake matches, sample stats, mock revenue or
@@ -14,7 +14,7 @@ simulated queues. Zero means zero and says so.
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
 - Friends, direct messages, forum, support tickets with screenshots
 - Cosmetics, paid-tenure tiers and Stripe-hosted Plus checkout
-- Installable web client with microphone check, open mic or push-to-talk, and 1:1 lobby voice
+- Browser-only app with microphone check, open mic or push-to-talk, headset/output selection, 1:1 lobby voice and team voice in matches
 
 ## Structure
 - `app.py` - Python stdlib HTTP server, routes, API, Steam callback, Stripe webhook

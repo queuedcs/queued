@@ -45,7 +45,6 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
-    client_bound INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
 );
@@ -116,19 +115,6 @@ CREATE TABLE IF NOT EXISTS duo_pairs (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (a, b),
     CHECK (a < b)
-);
-
-CREATE TABLE IF NOT EXISTS client_logins (
-    device_code TEXT PRIMARY KEY,
-    user_code TEXT NOT NULL UNIQUE,
-    client_secret_hash TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'pending',
-    steamid64 TEXT,
-    approval_session_hash TEXT NOT NULL DEFAULT '',
-    created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL,
-    approved_at INTEGER,
-    consumed_at INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS voice_signals (
@@ -417,21 +403,10 @@ def migrate(conn) -> None:
         "ptt_key": "TEXT NOT NULL DEFAULT 'KeyV'",
         "mic_device": "TEXT NOT NULL DEFAULT ''",
         "audio_output": "TEXT NOT NULL DEFAULT ''",
-        "client_member": "INTEGER NOT NULL DEFAULT 0",
     }
     for col, decl in additions.items():
         if col not in existing:
             conn.execute(f"ALTER TABLE users ADD COLUMN {col} {decl}")
-    sess_cols = {r["name"] for r in conn.execute("PRAGMA table_info(sessions)")}
-    if "client_bound" not in sess_cols:
-        conn.execute("ALTER TABLE sessions ADD COLUMN client_bound INTEGER NOT NULL DEFAULT 0")
-    cl_cols = {r["name"] for r in conn.execute("PRAGMA table_info(client_logins)")}
-    for col, decl in {
-        "client_secret_hash": "TEXT NOT NULL DEFAULT ''",
-        "approval_session_hash": "TEXT NOT NULL DEFAULT ''",
-    }.items():
-        if col not in cl_cols:
-            conn.execute(f"ALTER TABLE client_logins ADD COLUMN {col} {decl}")
     sub_info = conn.execute("PRAGMA table_info(subscriptions)").fetchall()
     sub_pk = {r["name"] for r in sub_info if r["pk"]}
     sub_cols = {r["name"] for r in sub_info}
@@ -521,7 +496,8 @@ def migrate(conn) -> None:
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_match_veto_unique ON match_veto(match_id, map)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_voice_signals_to ON voice_signals(to_sid, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_servers_region ON servers(region, status)")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_client_logins_code ON client_logins(user_code, status)")
+    # The removed client sign-in handshake left this table behind on older DBs.
+    conn.execute("DROP TABLE IF EXISTS client_logins")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_elo_history_mode ON elo_history(steamid64, mode, recorded_at)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_qid ON users(qid) WHERE qid IS NOT NULL")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL AND invite_code != ''")

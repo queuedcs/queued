@@ -24,7 +24,6 @@ jobs:
       - run: python3 tests/test_shared.py
       - run: python3 tests/test_cs2_plugin.py
       - run: python3 tests/test_voice.py
-      - run: python3 tests/test_app_window.py
 
   smoke:
     runs-on: ubuntu-latest

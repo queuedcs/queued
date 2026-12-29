@@ -7,10 +7,9 @@
 - Profile: inline .rip headline stats (public page, no key needed), 1–5 star community reputation with tags, badge shelf, accent presets, Plus tenure tier.
 - Plus: $3.99/mo, cumulative paid-month tiers preserved across lapses, creator always upgraded, header shows "Upgraded" instead of an Upgrade button for Plus accounts.
 
-## Launcher decision (later, optional)
-Ship a tiny optional desktop launcher only after the web flow is proven with real players.
-- Prefer a lightweight shell (e.g. Tauri/WebView2) that opens the site, shows queue/match notifications, and deep-links `steam://connect/...`. No heavy Electron bundle, no background bloat, signed installer, auto-update off the critical path.
-- The website must always work standalone — launcher is a convenience, never a requirement. Target: opens in seconds, <150 MB installed, near-zero idle CPU/RAM, fully removable.
+## Client / launcher decision (deferred — none right now)
+No desktop client, installable app, PWA install flow, app window, or launcher downloads. Queued is browser-only until the web flow is proven with real players and a future client is explicitly scoped.
+- If a client is ever revisited, it must be optional and lightweight, with the website always working standalone. Target: opens in seconds, <150 MB installed, near-zero idle CPU/RAM, fully removable.
 
 ## Match flow (FACEIT-like, original)
 1. Queue up (solo, or duo with 1 accepted friend on Plus).

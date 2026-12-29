@@ -1,4 +1,4 @@
-"""Wave 2 audit fixes: duo disable, signed client gating, subscription keying, device handoff."""
+"""Wave 2 audit fixes: duo disable, browser-only sessions, subscription keying, rate limiter."""
 import shutil
 import sqlite3
 import sys
@@ -17,7 +17,6 @@ TMP.mkdir(parents=True)
 db.DB_FILE = TMP / "queued.db"
 app.BG_DIR = TMP / "backgrounds"
 app.BG_DIR.mkdir(parents=True, exist_ok=True)
-app.CFG["CLIENT_SIGNING_SECRET"] = "wave2-test-signing-secret"
 app.CFG["PRIVATE_ACCESS_KEY"] = "wave2-test-access-key"
 
 SID = "76561198000000050"
@@ -54,11 +53,11 @@ def handler(cookie="", headers=None):
     return h, cap
 
 
-def session_token(conn, sid, client_bound=0):
-    token = "tok_" + str(sid) + "_" + str(client_bound) + "_" + str(now)
+def session_token(conn, sid):
+    token = "tok_" + str(sid) + "_" + str(now)
     conn.execute(
-        "INSERT INTO sessions (token_hash, steamid64, client_bound, created_at, expires_at) VALUES (?,?,?,?,?)",
-        (app.hash_token(token), sid, client_bound, now, now + 90 * 86400),
+        "INSERT INTO sessions (token_hash, steamid64, created_at, expires_at) VALUES (?,?,?,?)",
+        (app.hash_token(token), sid, now, now + 90 * 86400),
     )
     conn.commit()
     return token
@@ -72,7 +71,7 @@ print("subscription keying: tenure + membership ok")
 
 # --- #1 + #10: duo queue disabled; browser sessions can play solo (no dead client gate) ---
 with db.connect() as conn:
-    plain = session_token(conn, SID, 0)
+    plain = session_token(conn, SID)
     h, cap = handler("q_session=" + plain)
     h.api_get("/api/me", {})
     assert "clientRequiredForPlay" not in cap["obj"]["config"]
@@ -86,108 +85,23 @@ with db.connect() as conn:
     print("solo with browser session:", cap.get("status"), cap.get("obj"))
     assert cap.get("status") == 200 and cap["obj"].get("ok") is True
 
-# --- #4 + #9: device-code handshake, signed marker, possession secret, nonce ---
+# --- #4 + #9: browser-only auth; no device-code handoff or client session marker ---
+assert "client_logins" not in db.SCHEMA and "client_bound" not in db.SCHEMA and "client_member" not in db.SCHEMA
+for name in ("client_device", "client_token", "client_approve", "client_approval_nonce", "client_auth"):
+    assert not hasattr(app.Handler, name), "removed client route handler still exists: " + name
 with db.connect() as conn:
-    h, cap = handler()
-    h.client_device(conn)
-    dev = cap["obj"]
-    print("device code expiresIn:", dev["expiresIn"], "secret present:", bool(dev.get("clientSecret")))
-    assert dev["expiresIn"] <= 300 and dev.get("clientSecret")
-    assert "q_client" not in (dev.get("verifyUrl") or "") and dev["clientSecret"] not in dev["verifyUrl"]
-    code = dev["userCode"]
-
-    # Polling without the possession secret (or with wrong secret) is invalid.
-    h, cap = handler()
-    h.client_token(conn, {"deviceCode": dev["deviceCode"]})
-    assert cap["obj"]["status"] == "invalid"
-    h, cap = handler()
-    h.client_token(conn, {"deviceCode": dev["deviceCode"], "clientSecret": "wrong"})
-    assert cap["obj"]["status"] == "invalid"
-    h, cap = handler()
-    h.client_token(conn, {"deviceCode": dev["deviceCode"], "clientSecret": dev["clientSecret"]})
-    assert cap["obj"]["status"] == "pending"
-
-    # Approval requires a signed nonce bound to the approving browser's session and code.
+    assert not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='client_logins'").fetchone()
+    assert "client_bound" not in {r["name"] for r in conn.execute("PRAGMA table_info(sessions)")}
+    assert "client_member" not in {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
     h, cap = handler("q_session=" + plain)
-    h.client_approve(conn, SID, plain, {"userCode": code})
-    print("approve without nonce:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 400
-    h, cap = handler("q_session=" + plain)
-    h.client_approval_nonce(conn, SID, plain, {"code": [code]})
-    nonce = cap["obj"]["nonce"]
-    h, cap = handler("q_session=" + plain)
-    h.client_approve(conn, SID, plain, {"userCode": "AAAA-BBBB", "approvalNonce": nonce})
-    assert cap.get("status") == 400
-    h, cap = handler("q_session=" + plain)
-    h.client_approve(conn, OTHER, plain, {"userCode": code, "approvalNonce": nonce})
-    print("approve with another account's nonce:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 400
-
-    h, cap = handler("q_session=" + plain)
-    h.client_approve(conn, SID, plain, {"userCode": code.lower(), "approvalNonce": nonce})
-    print("approve valid:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 200 and cap.get("obj", {}).get("ok") is True
-
-    h, cap = handler()
-    h.client_token(conn, {"deviceCode": dev["deviceCode"], "clientSecret": dev["clientSecret"]})
-    t = cap["obj"]
-    print("token:", t["status"], "marker:", bool(t.get("clientMarker")))
-    assert t["status"] == "approved" and t.get("token") and t.get("clientMarker")
-    set_cookies = cap["headers"]["Set-Cookie"]
-    assert any(c.startswith("q_client=" + t["clientMarker"] + ";") and "HttpOnly" in c for c in set_cookies)
-    client_cookie = "q_session=" + t["token"] + "; q_client=" + t["clientMarker"]
-    assert conn.execute("SELECT client_bound FROM sessions WHERE token_hash=?", (app.hash_token(t["token"]),)).fetchone()[0] == 1
-
-    # /api/me reports isClient only for the signed, session-bound marker.
-    h, cap = handler(client_cookie)
     h.api_get("/api/me", {})
-    print("api/me isClient:", cap["obj"]["isClient"])
-    assert cap["obj"]["isClient"] is True
-    for forged in ("q_client=1", "q_client=" + t["clientMarker"][:-1] + "x", ""):
-        h, cap = handler("q_session=" + t["token"] + "; " + forged)
-        h.api_get("/api/me", {})
-        assert cap["obj"]["isClient"] is False
-    h, cap = handler(client_cookie + "; q_client=1")
-    h.api_get("/api/me", {})
-    assert cap["obj"]["isClient"] is False
-
-    # /client-auth rejects a token that does not match the signed marker.
-    h, cap = handler("q_client=" + t["clientMarker"])
-    h.client_auth({"token": [plain]})
-    print("client-auth with mismatched token:", cap.get("status"))
-    assert cap.get("status") == 403
-    h, cap = handler("q_client=" + t["clientMarker"])
-    h.client_auth({"token": [t["token"]]})
-    assert cap.get("status") == 302 and cap["headers"]["Set-Cookie"].startswith("q_session=")
-
-    # Solo lobby now passes with the signed client session and marker.
-    h, cap = handler(client_cookie)
-    h.lobby_create(conn, SID, {"mode": "solo", "region": "NA"}, t["token"])
-    print("client solo lobby:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 200 and cap["obj"].get("ok") is True
-
-    # Consumed device code cannot be replayed.
-    h, cap = handler()
-    h.client_token(conn, {"deviceCode": dev["deviceCode"], "clientSecret": dev["clientSecret"]})
-    assert cap["obj"]["status"] == "used"
-
-    # Expired codes are rejected on approval and token exchange.
-    h, cap = handler()
-    h.client_device(conn)
-    exp_dev = cap["obj"]
-    conn.execute("UPDATE client_logins SET expires_at=? WHERE device_code=?", (now - 1, exp_dev["deviceCode"]))
-    conn.commit()
-    h, cap = handler("q_session=" + plain)
-    h.client_approval_nonce(conn, SID, plain, {"code": [exp_dev["userCode"]]})
-    assert cap.get("status") == 404
-    h, cap = handler()
-    h.client_token(conn, {"deviceCode": exp_dev["deviceCode"], "clientSecret": exp_dev["clientSecret"]})
-    assert cap["obj"]["status"] == "expired"
-
-# Approval page explicitly warns users about the client handoff.
-approval_js = (ROOT / "static" / "js" / "client-login.js").read_text(encoding="utf-8")
-assert "Queued Windows client" in approval_js and "not a website sign-in" in approval_js
-print("approval warning present")
+    assert "isClient" not in cap["obj"]
+    assert "clientMember" not in cap["obj"]["user"]
+    assert "clientInviteOk" not in cap["obj"]["user"]
+for gone in ("static/client.html", "static/client-login.html", "static/js/client.js",
+             "static/js/client-login.js", "static/manifest.webmanifest", "static/sw.js"):
+    assert not (ROOT / gone).exists(), "client artifact returned: " + gone
+print("browser-only auth: removed client tables, flags, routes and assets ok")
 
 # --- #4/#9: rate limiting persists in SQLite across in-memory resets ---
 app._RATE_INIT.clear()
@@ -205,6 +119,11 @@ if LEGACY.exists():
 with sqlite3.connect(str(LEGACY)) as c:
     c.row_factory = sqlite3.Row
     c.executescript(db.SCHEMA)
+    # Simulate an older live DB left over from the removed client.
+    c.execute("ALTER TABLE sessions ADD COLUMN client_bound INTEGER NOT NULL DEFAULT 0")
+    c.execute("ALTER TABLE users ADD COLUMN client_member INTEGER NOT NULL DEFAULT 0")
+    c.execute("CREATE TABLE client_logins (device_code TEXT PRIMARY KEY, user_code TEXT, status TEXT, expires_at INTEGER)")
+    c.execute("CREATE INDEX idx_client_logins_code ON client_logins(user_code, status)")
     c.execute("DROP TABLE subscriptions")
     c.execute(
         """CREATE TABLE subscriptions (
@@ -237,6 +156,11 @@ with sqlite3.connect(str(LEGACY)) as c:
     assert row["steamid64"] == SID and row["paid_seconds"] == 86400 * 62
     assert row["stripe_subscription_id"] == "sub_legacy" and len(hist) == 1
     assert c.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_subscriptions_user'").fetchone()
+    assert not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='client_logins'").fetchone()
+    assert not c.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_client_logins_code'").fetchone()
+    pub = app.user_public(c, SID)
+    assert "client_member" not in pub and "clientMember" not in pub
+    print("legacy client_logins cleanup + hidden legacy columns: ok")
 
 # --- Medium: redirect targets reject control characters; invite codes are not profile IDs ---
 assert app.safe_local_path("/match/abc?x=1") == "/match/abc?x=1"
