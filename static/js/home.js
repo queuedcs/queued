@@ -41,6 +41,7 @@
       plus.classList.add('home-cta-centered');
     } else if (cfg.plusCheckout) {
       plus.innerHTML = '<a class="btn btn-primary" href="/upgrade">Get Queued Plus</a>';
+      plus.classList.add('home-cta-centered');
     } else if (cfg.plusPaymentLink || cfg.duoPaymentLink) {
       const plusLink = cfg.plusPaymentLink || cfg.duoPaymentLink;
       if (s.user && s.user.steamid64) {
@@ -50,6 +51,7 @@
       } else {
         plus.innerHTML = '<a class="btn btn-primary" href="/upgrade">Get Queued Plus</a>';
       }
+      plus.classList.add('home-cta-centered');
     } else {
       plus.innerHTML = '<span class="pill pill-muted">Not on sale yet</span>';
     }

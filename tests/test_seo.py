@@ -422,8 +422,10 @@ assert '.sf-steam {' in home_css and '.sf-chain {' in home_css and '.df-radar {'
 # Signed-in Membership cards: status pills centered; "Signed in as ..." also nudged down.
 assert "free.classList.add('home-cta-centered', 'home-cta-lowered')" in home_js
 assert "plus.classList.add('home-cta-centered')" in home_js
+assert home_js.count("plus.classList.add('home-cta-centered')") == 3
+assert '<div id="free-cta" class="home-cta-centered home-cta-lowered"><a class="btn btn-ghost" href="/signin?next=/lobby">Sign in with Steam</a></div>' in home
 assert ".home-cta-centered { display: flex; justify-content: center; text-align: center; }" in home_css
-assert ".home-cta-lowered { margin-top: 10px; }" in home_css
+assert ".home-cta-lowered { padding-top: 10px; }" in home_css
 print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).
