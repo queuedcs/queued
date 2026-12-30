@@ -306,10 +306,11 @@ for needle in ("Queue access locked", "Access code needed", "access-gate", "Unlo
     assert needle in lobby_html, needle
 for gone in ("voucher-list", "Verified players who can vouch", "Open an eligible profile"):
     assert gone not in lobby_html, "Play should not show a voucher directory: " + gone
-gate_copy = "Signing in with Steam creates your account. Queueing unlocks after you enter an access code from a player who has already queued a match or a staff member."
+gate_copy = "Steam sign in creates your account. Queueing unlocks after you enter an access code from a verified player who has already queued a match."
 assert gate_copy in lobby_html, "Play access gate copy mismatch"
 assert "-" not in gate_copy and "—" not in gate_copy, "Play access gate copy must not use hyphens or dashes"
-assert "from a verified player, either a staff member" not in lobby_html
+assert ">Access gate<" not in lobby_html
+assert "Access code needed</label>" in lobby_html
 assert '<label class="access-gate-label" for="referral-code">Access code needed</label>' in lobby_html
 assert "access-gate-pill" not in lobby_html
 lobby_js = text("static/js/lobby.js")
@@ -320,7 +321,7 @@ for gone in ("/api/access/vouchers", "loadVouchers", "voucher-list", "Verified p
 guest_fn = lobby_js[lobby_js.index("function renderGuestEmpty"):lobby_js.index("function renderPlayFriends")]
 assert "queue-avatar-empty" in guest_fn and "agentSvg" not in guest_fn, "empty queue slot should use the shared circle placeholder"
 lobby_css = text("static/css/app.css")
-for needle in (".access-gate { position: relative; overflow: hidden; margin-bottom: 20px; padding: 24px 28px 12px;",
+for needle in (".access-gate { position: relative; overflow: hidden; margin-bottom: 20px; padding: 16px 28px 12px;",
                ".access-gate-copy { margin: 0 auto; max-width: none;", ".access-gate-label {",
                ".access-code-field input {", ".queue-avatar-empty {",
                ".access-gate-row { display: flex; align-items: stretch; justify-content: center; gap: 10px; flex-wrap: wrap; }",
