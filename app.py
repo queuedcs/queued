@@ -2400,7 +2400,16 @@ class Handler(BaseHTTPRequestHandler):
                     rskin = next((x["skin"] for x in rewards if x["place"] == d["place"]), "")
                     d["reward"] = rskin if (region == "ALL" and d["matches"] > 0 and rskin) else ""
                     out.append(d)
-                self.send_json({"region": region, "mode": "all", "players": out, "rewards": rewards})
+                # Current rank distribution over every real account (index = tier 0..8).
+                # Includes signed-in players with no finished matches yet: every account
+                # holds an ELO, so the leaderboard's ELO Ranks panel shows live counts.
+                rank_counts = [0] * len(rank_ladder())
+                for u in conn.execute("SELECT elo FROM users"):
+                    tier_i = rank_index(u["elo"])
+                    if 0 <= tier_i < len(rank_counts):
+                        rank_counts[tier_i] += 1
+                self.send_json({"region": region, "mode": "all", "players": out, "rewards": rewards,
+                                "rankCounts": rank_counts})
                 return
             if path == "/api/players":
                 if not sid:

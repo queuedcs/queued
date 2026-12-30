@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const Q = window.Q;
-  let region = 'NA', rows = [], rewards = [];
+  let region = 'NA', rows = [], rewards = [], rankCounts = null;
 
   function empty(title, body) {
     return '<div class="empty"><strong>' + Q.esc(title) + '</strong>' + Q.esc(body) + '</div>';
@@ -64,8 +64,13 @@
       '. Queued matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 1000) +
       ' ELO of each other.</p>' +
       '<div class="rank-ladder">' + ranks.map(function (r) {
+        const n = Array.isArray(rankCounts) && rankCounts[r.tier] != null ? Math.max(0, Number(rankCounts[r.tier]) || 0) : null;
+        const countHtml = n === null ? '' :
+          '<span class="rank-count' + (n ? '' : ' zero') + '" title="' + Q.esc(n + (n === 1 ? ' player' : ' players') + ' currently in ' + r.name) + '">' +
+          Q.fmt(n) + ' ' + (n === 1 ? 'player' : 'players') + '</span>';
         return '<div class="rank-ladder-item">' + Q.rankBadge({ rank: r.name, rankColor: r.color, rankTier: r.tier, elo: r.threshold }) +
-          '<span class="tiny muted">' + (r.tier ? Q.fmt(r.threshold) + ' ELO' : 'Below 1,000 ELO') + '</span></div>';
+          countHtml +
+          '<span class="tiny muted rank-range">' + (r.tier ? Q.fmt(r.threshold) + ' ELO' : 'Below 1,000 ELO') + '</span></div>';
       }).join('') + '</div></div>';
   }
 
@@ -73,8 +78,10 @@
     const d = await Q.get('/api/leaderboard?region=' + region);
     rows = d.players || [];
     rewards = d.rewards || [];
+    if (Array.isArray(d.rankCounts)) rankCounts = d.rankCounts;
     renderRewards();
     render();
+    renderRankLadder();
   }
 
   document.querySelectorAll('#region-seg button').forEach(function (b) {

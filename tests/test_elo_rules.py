@@ -470,6 +470,11 @@ for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({
                "Queued matches players within ", "1,000 → 8,000 · every 1,000 ELO", "Number(rules.range) : 1000"):
     assert needle in lb_js, "leaderboard.js missing " + needle
 assert "15,000" not in lb_js and "Number(rules.range) : 3000" not in lb_js, "leaderboard.js still has old 15-tier / 3,000 range values"
+# ELO Ranks player-count pills between rank name and ELO number, fed by /api/leaderboard rankCounts.
+for needle in ("rankCounts", "rank-count", "rank-range", "' ' + (n === 1 ? 'player' : 'players')", "renderRankLadder();"):
+    assert needle in lb_js, "leaderboard.js missing rank-count wiring " + needle
+assert "rankCounts" in app_py, "app.py /api/leaderboard should return rankCounts"
+assert ".rank-count {" in text("static/css/app.css") and ".rank-ladder-item .rank-range { margin-left: auto; }" in text("static/css/app.css"), "app.css missing rank-count pill styles"
 app_js_elo = text("static/js/app.js")
 assert "Math.min(8, Math.floor(elo / 1000))" in app_js_elo and "Math.min(8, Math.round(tier))" in app_js_elo
 assert "Tier ' + tier + '/8" in app_js_elo and "Math.min(15" not in app_js_elo and "/15" not in app_js_elo

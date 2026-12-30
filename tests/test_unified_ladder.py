@@ -98,6 +98,10 @@ with db.connect() as conn:
     # ---------- Unified leaderboard (ranking, match counts, rewards holders) ----------
     st, obj = api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["solo"]})
     assert st == 200 and obj["mode"] == "all" and "pairs" not in obj
+    # ELO Ranks panel counts: every real account (ranked or not) bucketed by current ELO tier 0..8.
+    # U6, U7, U9 (930) and U10 (965) are below 1,000 -> Unranked; the other 8 sit at 1,000-1,090 -> Recruit.
+    assert obj["rankCounts"] == [4, 8, 0, 0, 0, 0, 0, 0, 0], obj["rankCounts"]
+    assert sum(obj["rankCounts"]) == conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     order = [U4, U1, U2, U3, U5, U8, U10, U6, U7, U9]
     got = [p["steamid64"] for p in obj["players"]]
     print("ladder order:", [(p["place"], p["display_name"], p["elo"], p["matches"], p["wins"], p["winrate"]) for p in obj["players"]])
@@ -126,6 +130,7 @@ with db.connect() as conn:
     na_order = [p["steamid64"] for p in na["players"]]
     assert na_order == [U1, U3, U5, U7, U9], [names[U.index(x)] for x in na_order]
     assert all(p["region"] == "NA" for p in na["players"])
+    assert na["rankCounts"] == obj["rankCounts"], "rank counts stay global regardless of the region table view"
     assert [r["holder"]["steamid64"] for r in na["rewards"]] == order, "NA view rewards still show overall top 10"
     print("3. single ladder: no solo/duo split; regional table + global reward holders: ok")
 
