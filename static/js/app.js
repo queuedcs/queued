@@ -161,7 +161,7 @@
             Q.copyCodeButton(sc.id) +
           '</div>' +
           '<div class="access-preview home-access-note">' +
-            '<span class="tiny muted">Share with players you trust. They enter it to unlock queueing &amp; play.</span>' +
+            '<span class="tiny muted">Share with players you trust. They enter it to unlock matchmaking.</span>' +
             '<strong class="access-voucher-note">You are recorded as their voucher.</strong>' +
           '</div>' +
         '</div>';

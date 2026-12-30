@@ -77,10 +77,16 @@ assert home_html.count("rank-level-k\">LVL</span>") >= 8, "home FAQ should show 
 assert "elo-ladder-bar" not in home_html and "elo-ladder-nums" not in home_html
 for needle in (".rank-level-md {", ".rank-level-sm {", ".rank-level-xs {", ".name-with-level {", ".compare-card-name {",
                ".rank-ladder-name {", ".figure-with-level {", ".figure-with-level > .rank-level {",
-               "position: absolute; left: calc(50% + 50px); top: 50%; transform: translateY(-50%);",
-               ".friend-name-line {", ".elo-ladder-levels {", ".elo-lvl {"):
+               "position: absolute; left: calc(50% + 64px); top: calc(50% + 8px); transform: translateY(-50%);",
+               ".rank-level-md { width: 56px; height: 58px;",
+               ".friend-name-line {", ".elo-ladder-levels {", ".elo-lvl {",
+               ".elo-chart-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }"):
     assert needle in css, "app.css missing level cube placement style: " + needle
 assert ".elo-lvl-name" not in css
+# Level 8 subtle ambient glow everywhere cubes appear.
+t8 = css[css.index(".rank-level.rank-t8 {"):css.index(".rank-level-md {")]
+assert "drop-shadow(0 0 7px" in t8 and "drop-shadow(0 0 18px" in t8
+assert ".rank-level.rank-t8 .rank-level-cube {" in t8 and "background: linear-gradient" in t8
 
 print("rank level cube + ELO platters + Player info SteamID + shared placements: ok")
 print("PROFILE RANK LEVEL TEST: ALL PASS")
