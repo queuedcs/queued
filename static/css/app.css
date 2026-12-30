@@ -941,6 +941,12 @@ tbody tr:hover { background: var(--accent-soft); }
 .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
 .reward-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
 .reward-place { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--gold); min-width: 42px; }
+.reward-holder { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 220px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; text-decoration: none; flex: none; }
+.reward-holder:hover { border-color: var(--accent); color: var(--text); }
+.reward-holder img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; display: block; flex: none; border: 1px solid var(--line-bright); }
+.reward-holder-initial { width: 26px; height: 26px; border-radius: 4px; display: grid; place-items: center; background: var(--panel-3); border: 1px solid var(--line-bright); color: var(--accent); font-family: var(--font-display); font-weight: 700; font-size: 13px; flex: none; }
+.reward-holder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reward-holder.empty { padding: 4px 10px; color: var(--muted); font-weight: 500; border-style: dashed; background: transparent; }
 
 
 /* ---------- Friends & messages ---------- */

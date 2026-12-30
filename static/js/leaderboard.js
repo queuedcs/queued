@@ -64,9 +64,10 @@
         return '<div class="reward-row"><span class="reward-place">#' + r.place + '</span>' +
           (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="">' : '') +
           '<strong>' + Q.esc(r.skin) + '</strong>' +
-          (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') + '</div>';
+          (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') +
+          Q.rewardHolder(r) + '</div>';
       }).join('') +
-      '<p class="tiny muted" style="margin:10px 0 0">Solo ladder rewards. Duo pairs have their own ladder and are not mixed in.</p></div>';
+      '<p class="tiny muted" style="margin:10px 0 0">Top 10 overall on the All-regions solo ladder hold these rewards. Duo pairs have their own ladder and are not mixed in.</p></div>';
   }
 
   function renderRankLadder() {

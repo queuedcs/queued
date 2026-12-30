@@ -60,21 +60,26 @@
 
     const rewards = document.getElementById('home-rewards');
     const list = cfg.rewards || [];
-    rewards.innerHTML = list.map(function (r) {
-      return '<div class="reward-row"><span class="reward-place">#' + r.place + '</span>' +
-        (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="">' : '') +
-        '<strong>' + Q.esc(r.skin) + '</strong>' +
-        (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') +
-        '<span class="tiny muted">Top ' + r.place + ' solo ladder</span></div>';
-    }).join('') +
-      (list.length >= (cfg.rewardSlots || 10) ? '' :
-      '<div class="reward-row"><span class="reward-place">#4 to #' + (cfg.rewardSlots || 10) + '</span>' +
-      '<span class="tiny muted">Additional season reward slots assigned by the owner</span></div>');
+    function renderRewards(entries) {
+      rewards.innerHTML = entries.map(function (r) {
+        return '<div class="reward-row"><span class="reward-place">#' + r.place + '</span>' +
+          (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="">' : '') +
+          '<strong>' + Q.esc(r.skin) + '</strong>' +
+          (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') +
+          '<span class="tiny muted">Top ' + r.place + ' solo ladder</span>' +
+          Q.rewardHolder(r) + '</div>';
+      }).join('') +
+        (entries.length >= (cfg.rewardSlots || 10) ? '' :
+        '<div class="reward-row"><span class="reward-place">#4 to #' + (cfg.rewardSlots || 10) + '</span>' +
+        '<span class="tiny muted">Additional season reward slots assigned by the owner</span></div>');
+    }
+    renderRewards(list);
 
     const box = document.getElementById('home-ladder');
     try {
       const data = await Q.get('/api/leaderboard?region=ALL');
       const players = data.players || [];
+      renderRewards((data.rewards && data.rewards.length) ? data.rewards : list);
       const topCard = document.getElementById('top-stat');
       const topName = document.getElementById('top-player');
       const topSub = document.getElementById('top-sub');

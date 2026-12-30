@@ -130,6 +130,19 @@
       ' style="width:' + s + 'px;height:' + s + 'px;border-radius:4px;object-fit:cover">';
   };
 
+  // Season reward row: current top-10 overall player (PFP + name, linked to profile) or Unclaimed.
+  Q.rewardHolder = function (r) {
+    const h = r && r.holder;
+    if (!h) return '<span class="reward-holder empty" title="No ranked player holds this slot yet">Unclaimed</span>';
+    const url = '/u/' + encodeURIComponent(h.vanity || h.steamid64 || '');
+    const name = Q.nameOf(h);
+    const av = Q.avatarOf(h, 26) || '<span class="reward-holder-initial">' + Q.esc(String(name).slice(0, 1).toUpperCase() || '?') + '</span>';
+    const title = 'Solo #' + (h.place || '') + ' · ' + Q.fmt(h.elo) + ' ELO';
+    return '<a class="reward-holder" href="' + Q.esc(url) + '" title="' + Q.esc(title) + '"' +
+      (h.steamid64 ? ' data-player-id="' + Q.esc(h.steamid64) + '" data-player-name="' + Q.esc(name) + '"' : '') + '>' +
+      av + '<span class="reward-holder-name">' + Q.esc(name) + '</span></a>';
+  };
+
   Q.voiceMicIcon = function () {
     return '<span class="voice-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="8.5" y="2" width="7" height="12" rx="3.5"/><path d="M5.5 11.5a1 1 0 0 1 2 0 4.5 4.5 0 0 0 9 0 1 1 0 0 1 2 0 6.5 6.5 0 0 1-5.5 6.4V20h2.8a1 1 0 1 1 0 2H8.2a1 1 0 1 1 0-2H11v-2.1a6.5 6.5 0 0 1-5.5-6.4Z"/></svg></span>';
   };

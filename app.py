@@ -451,6 +451,39 @@ def steam_verified_accounts(conn) -> int:
     ).fetchone()[0]
 
 
+def top_solo_holders(conn, limit: int) -> list[dict]:
+    """Top players overall on the All-regions solo ladder (confirmed finished solo match required).
+
+    Ordering matches the All-regions solo leaderboard exactly, so reward place #N
+    in the catalog belongs to the player shown at #N in the ladder table.
+    """
+    rows = conn.execute(
+        """SELECT u.steamid64, u.qid, u.display_name, u.avatar, u.vanity, u.elo, u.peak_elo, u.region, u.membership,
+                  COUNT(m.id) AS matches,
+                  SUM(CASE WHEN m.id IS NOT NULL AND mp.result='W' THEN 1 ELSE 0 END) AS wins
+           FROM users u
+           LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
+           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode='solo' AND m.state='finished'
+           GROUP BY u.steamid64
+           HAVING COUNT(m.id) > 0
+           ORDER BY u.elo DESC, matches DESC, u.created_at ASC
+           LIMIT ?""",
+        (max(0, int(limit)),),
+    ).fetchall()
+    out = []
+    for i, r in enumerate(rows):
+        d = rowdict(r)
+        d["matches"] = d["matches"] or 0
+        d["wins"] = d["wins"] or 0
+        d["qidLabel"] = qid_label(d.get("qid"))
+        d["display_name"] = display_of(d)
+        d["rank"], d["rankColor"] = rank_for(d["elo"])
+        d["rankTier"] = rank_index(d["elo"])
+        d["place"] = i + 1
+        out.append(d)
+    return out
+
+
 def public_config(conn, private: bool = False) -> dict:
     s = get_settings(conn)
     stripe_ready = stripe_webhooks_ready()
@@ -2315,6 +2348,10 @@ class Handler(BaseHTTPRequestHandler):
                         (region,),
                     ).fetchall()
                 rewards = rank_rewards()
+                # Top 10 overall (All solo ladder) hold the reward slots; empty slots stay null.
+                holders = top_solo_holders(conn, len(rewards))
+                for i, rw in enumerate(rewards):
+                    rw["holder"] = holders[i] if i < len(holders) else None
                 out = []
                 for i, r in enumerate(rows):
                     d = rowdict(r)
