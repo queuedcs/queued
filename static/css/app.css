@@ -965,6 +965,8 @@ tbody tr:hover { background: var(--accent-soft); }
   letter-spacing: .09em; text-transform: uppercase; white-space: nowrap;
 }
 .social-sub { font-size: 10.5px; color: var(--muted); max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.social-handle { font-family: var(--font-display); font-size: 12.5px; font-weight: 700; letter-spacing: .07em; color: var(--text); }
+.social-chip-icon { width: 40px; padding: 4px; justify-content: center; }
 .social-twitch { --brand: #9146ff; --brand-2: #5f24bd; }
 .social-youtube { --brand: #ff3b3b; --brand-2: #b71c1c; }
 .social-discord { --brand: #5865f2; --brand-2: #3b44a8; }
@@ -986,6 +988,7 @@ tbody tr:hover { background: var(--accent-soft); }
 @media (prefers-reduced-motion: reduce) { .social-chip { transition: none; } .social-chip:hover { transform: none; } }
 @media (max-width: 560px) {
   .social-chip { height: 38px; padding: 4px 11px 4px 4px; }
+  .social-chip-icon { width: 38px; padding: 4px; }
   .social-ic { width: 28px; height: 28px; }
   .social-name { font-size: 12px; }
   .social-sub { max-width: 120px; }

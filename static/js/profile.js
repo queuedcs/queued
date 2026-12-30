@@ -199,15 +199,18 @@
   function socialChip(kind, label, opts) {
     opts = opts || {};
     const icon = '<span class="social-ic" aria-hidden="true">' + SOCIAL_ICONS[kind] + '</span>';
-    const body = '<span class="social-txt"><span class="social-name">' + Q.esc(label) + '</span>' +
-      (opts.sub ? '<span class="social-sub">' + Q.esc(opts.sub) + '</span>' : '') + '</span>';
-    const cls = 'social-chip social-' + kind;
+    // Link chips are logo-only squares; the Discord chip is not a button, so its username stays visible.
+    const body = opts.sub
+      ? '<span class="social-txt"><span class="social-sub social-handle">' + Q.esc(opts.sub) + '</span></span>'
+      : '';
+    const cls = 'social-chip social-' + kind + (body ? '' : ' social-chip-icon');
     const title = opts.title ? ' title="' + Q.esc(opts.title) + '"' : '';
+    const aria = ' aria-label="' + Q.esc(opts.title || label) + '"';
     if (opts.href) {
-      return '<a class="' + cls + '" href="' + Q.esc(opts.href) + '"' + title +
+      return '<a class="' + cls + '" href="' + Q.esc(opts.href) + '"' + title + aria +
         (opts.internal ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + icon + body + '</a>';
     }
-    return '<span class="' + cls + '"' + title + '>' + icon + body + '</span>';
+    return '<span class="' + cls + '"' + title + aria + '>' + icon + body + '</span>';
   }
 
   function socialHtml(p, opts) {

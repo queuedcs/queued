@@ -12,8 +12,15 @@ for needle in (
     "socialChip('steam'", "socialChip('rip', '.rip stats'", "socialChip('site', 'queuedcs.com'",
     "socialChip('compare', 'Compare stats'",
     "socialHtml(p, { site: true })", "socialHtml(p, {",
+    "social-chip-icon", "social-handle", "opts.sub", "aria-label", "const body = opts.sub",
 ):
     assert needle in profile_js, "profile.js missing social chip wiring: " + needle
+chip_fn = profile_js[profile_js.index("function socialChip"):profile_js.index("function socialHtml")]
+assert "social-name" not in chip_fn, "link chips should be logo-only with no visible label text"
+assert "social-handle" in chip_fn and "opts.href" in chip_fn
+assert "s.twitch) out.push(socialChip('twitch', 'Twitch', { href: s.twitch, title: 'Twitch channel' }))" in profile_js
+assert "s.youtube) out.push(socialChip('youtube', 'YouTube', { href: s.youtube, title: 'YouTube channel' }))" in profile_js
+assert "s.discord) out.push(socialChip('discord', 'Discord', { sub: s.discord, title: 'Discord: ' + s.discord }))" in profile_js
 assert "socialHtml(p.socials)" not in profile_js
 assert "socialHtml(socials)" not in profile_js
 assert profile_js.index("function socialChip") < profile_js.index("function socialHtml")
@@ -23,7 +30,7 @@ assert "Discord: ' + s.discord" in profile_js
 css = text("static/css/app.css")
 for needle in (
     ".social-chip {", ".social-chip:hover", ".social-ic {", ".social-txt {", ".social-name {",
-    ".social-sub {", ".social-twitch {", ".social-youtube {", ".social-discord {",
+    ".social-sub {", ".social-handle {", ".social-chip-icon {", ".social-twitch {", ".social-youtube {", ".social-discord {",
     ".social-discord .social-ic {", ".social-steam {", ".social-steam .social-ic {",
     ".social-rip {", ".social-rip .social-ic {", ".social-site {", ".social-compare {",
     '[data-theme="light"] .social-chip {', "@media (max-width: 560px)",
