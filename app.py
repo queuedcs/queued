@@ -2433,10 +2433,14 @@ class Handler(BaseHTTPRequestHandler):
                 ]
                 if sid:
                     a, b = pair(sid, target)
-                    fr = conn.execute("SELECT status FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
+                    fr = conn.execute("SELECT status, requested_by FROM friends WHERE a=? AND b=?", (a, b)).fetchone()
                     profile["friendStatus"] = fr["status"] if fr else ""
+                    profile["friendRequestedByMe"] = bool(
+                        fr and fr["status"] == "pending" and fr["requested_by"] == sid
+                    )
                 else:
                     profile["friendStatus"] = ""
+                    profile["friendRequestedByMe"] = False
                 all_badges = compute_badges(conn, target, profile)
                 profile["badges"] = [b for b in all_badges if b["earned"]]
                 profile["badgeCatalog"] = all_badges
@@ -2458,6 +2462,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 if profile.get("blocked"):
                     profile["friendStatus"] = ""
+                    profile["friendRequestedByMe"] = False
                 profile["reputation"] = reputation_summary(conn, target)
                 mine = conn.execute(
                     "SELECT stars, tags FROM reputation WHERE rater=? AND target=?", (sid, target)
@@ -2493,9 +2498,22 @@ class Handler(BaseHTTPRequestHandler):
                     not is_self and not blocked_between(conn, sid, target)
                     and has_shared_match(conn, sid, target)
                 )
+                friend_status, friend_requested_by_me = "", False
+                if not is_self:
+                    a, b = pair(sid, target)
+                    fr = conn.execute(
+                        "SELECT status, requested_by FROM friends WHERE a=? AND b=?", (a, b)
+                    ).fetchone()
+                    if fr and fr["status"] in ("accepted", "pending"):
+                        friend_status = fr["status"]
+                        friend_requested_by_me = bool(
+                            fr["status"] == "pending" and fr["requested_by"] == sid
+                        )
                 self.send_json({
                     "player": ag, "isSelf": is_self, "blocked": blocked,
                     "muted": muted, "canRate": can_rate,
+                    "friendStatus": friend_status,
+                    "friendRequestedByMe": friend_requested_by_me,
                 })
                 return
             if path == "/api/cosmetics":

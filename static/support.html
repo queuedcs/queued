@@ -22,14 +22,14 @@
       <div class="panel">
         <div class="panel-head"><h3>Open a ticket</h3></div>
         <form id="ticket-form">
-          <div class="field"><label>Subject</label><input name="subject" maxlength="120" required placeholder="What happened?"></div>
-          <div class="field"><label>Message</label><textarea name="body" maxlength="4000" required placeholder="Match ID, SteamID64, or steps to reproduce…"></textarea></div>
+          <div class="field"><label for="ticket-subject">Subject</label><textarea id="ticket-subject" name="subject" rows="2" maxlength="120" required placeholder="What happened?"></textarea></div>
+          <div class="field"><label for="ticket-message">Message</label><textarea id="ticket-message" name="body" maxlength="4000" required placeholder="Match ID, SteamID64, or steps to reproduce…"></textarea></div>
           <div class="field"><label>Photos / screenshots (optional, up to 3 images)</label>
             <input id="ticket-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
             <div class="tiny muted">PNG, JPEG, WebP or GIF · max 3 MB each</div>
             <div class="attach-previews" id="attach-previews"></div>
           </div>
-          <button class="btn btn-primary" type="submit">Submit ticket</button>
+          <div class="ticket-submit-row"><button class="btn btn-primary" type="submit">Submit ticket</button></div>
         </form>
       </div>
       <div class="panel">

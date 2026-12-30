@@ -48,6 +48,26 @@
     return !!blocked;
   };
 
+  // Friend requests shared by the profile Add friend button and right-click player menu.
+  Q.addFriend = async function (ident) {
+    if (!ident) return { ok: false, status: '' };
+    const d = await Q.post('/api/friends', { action: 'add', ident: String(ident) });
+    const sid = (d && d.friend && d.friend.steamid64) || '';
+    window.dispatchEvent(new CustomEvent('q-relationship-change', {
+      detail: { steamid64: sid, blocked: false, muted: false, friend: true, friendStatus: d && d.status },
+    }));
+    return d;
+  };
+
+  Q.removeFriend = async function (sid) {
+    if (!sid) return { ok: false };
+    const d = await Q.post('/api/friends', { action: 'remove', steamid64: String(sid) });
+    window.dispatchEvent(new CustomEvent('q-relationship-change', {
+      detail: { steamid64: sid, blocked: false, muted: false, friend: true, friendStatus: 'removed' },
+    }));
+    return d;
+  };
+
   function applyTheme(t, persist) {
     const v = t === 'light' ? 'light' : t === 'black' ? 'black' : 'dark';
     document.documentElement.setAttribute('data-theme', v);
@@ -339,6 +359,8 @@
   const PM_ICONS = {
     profile: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.6-4 3.7-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/></svg>',
     rate: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.6l-5.3 2.8 1.1-5.9L3.5 9.4l5.9-.8Z"/></svg>',
+    friendAdd: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20c.5-3.4 3-5.4 6.2-5.4 1.1 0 2.1.2 3 .7"/><path d="M18 8v6M15 11h6"/></svg>',
+    friendCheck: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20c.5-3.4 3-5.4 6.2-5.4 1.1 0 2.1.2 3 .7"/><path d="M15 11.5l2 2 4-4.2"/></svg>',
     mute: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
     block: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M6 6l12 12"/></svg>',
   };
@@ -402,10 +424,11 @@
     menu.innerHTML =
       '<div class="q-player-menu-head"><span class="q-player-menu-avatar" aria-hidden="true"></span>' +
         '<div class="q-player-menu-who"><strong class="q-player-menu-name">' + Q.esc(target.name || 'Player') + '</strong>' +
-        '<span class="q-player-menu-sub">' + (signedIn ? 'Loading player…' : 'Sign in to mute or block') + '</span></div></div>' +
+        '<span class="q-player-menu-sub">' + (signedIn ? 'Loading player…' : 'Sign in to add friends, mute or block') + '</span></div></div>' +
       '<div class="q-player-menu-sep"></div>' +
       '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="profile">' + PM_ICONS.profile + '<span>Profile</span></button>' +
       '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="rate">' + PM_ICONS.rate + '<span>Rate player</span></button>' +
+      '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="friend"' + (signedIn ? '' : ' disabled') + '>' + PM_ICONS.friendAdd + '<span>' + (signedIn ? 'Add friend' : 'Sign in to add friends') + '</span></button>' +
       '<div class="q-player-menu-sep"></div>' +
       '<button type="button" class="q-player-menu-item" role="menuitem" data-pmenu="mute"' + (signedIn ? '' : ' disabled') + '>' + PM_ICONS.mute + '<span>' + (signedIn ? 'Mute voice' : 'Sign in to mute') + '</span></button>' +
       '<button type="button" class="q-player-menu-item danger" role="menuitem" data-pmenu="block"' + (signedIn ? '' : ' disabled') + '>' + PM_ICONS.block + '<span>' + (signedIn ? 'Block player' : 'Sign in to block') + '</span></button>';
@@ -414,6 +437,7 @@
     const state = {
       sid: target.sid || '', ident: target.ident || ''.toLowerCase(), name: target.name || 'Player',
       player: null, loaded: !signedIn, blocked: false, muted: false, canRate: false, busy: false,
+      friendStatus: '', friendRequestedByMe: false,
       profileUrl: '/u/' + encodeURIComponent(target.ident || target.sid || ''),
     };
     const place = function () {
@@ -444,7 +468,7 @@
           if (pl.elo != null) bits.push(Q.fmt(pl.elo) + ' ELO');
           subEl.textContent = bits.join(' · ') || 'Player';
         } else if (signedIn) subEl.textContent = state.loaded ? 'Player' : 'Loading player…';
-        else subEl.textContent = 'Sign in to mute or block';
+        else subEl.textContent = 'Sign in to add friends, mute or block';
       }
       const avEl = menu.querySelector('.q-player-menu-avatar');
       if (avEl) {
@@ -478,6 +502,41 @@
           ? 'You can rate players after finishing a match with them'
           : 'Open the rating section on this profile';
       }
+      const friendBtn = menu.querySelector('[data-pmenu="friend"]');
+      if (friendBtn) {
+        const status = state.friendStatus;
+        const accepted = status === 'accepted';
+        const outgoing = status === 'pending' && state.friendRequestedByMe;
+        const incoming = status === 'pending' && !state.friendRequestedByMe;
+        let label = 'Add friend';
+        let icon = PM_ICONS.friendAdd;
+        let disabled = !signedIn || !state.loaded || state.busy;
+        let tip = 'Send a friend request';
+        if (!signedIn) {
+          label = 'Sign in to add friends';
+          tip = 'Sign in with Steam to add friends';
+        } else if (accepted) {
+          label = 'Friends';
+          icon = PM_ICONS.friendCheck;
+          disabled = true;
+          tip = 'You are already friends';
+        } else if (outgoing) {
+          label = 'Request sent';
+          disabled = true;
+          tip = 'Friend request sent';
+        } else if (incoming) {
+          label = 'Accept request';
+          tip = 'Accept this friend request';
+          if (state.blocked) { disabled = true; tip = 'Unblock this player first'; }
+        } else if (state.blocked) {
+          disabled = true;
+          tip = 'Unblock this player first';
+        }
+        friendBtn.disabled = disabled;
+        friendBtn.classList.toggle('on', accepted || outgoing);
+        friendBtn.innerHTML = icon + '<span>' + Q.esc(label) + '</span>';
+        friendBtn.title = tip;
+      }
       place();
     };
     sync();
@@ -505,7 +564,12 @@
       state.busy = true;
       sync();
       try {
-        if (action === 'mute') {
+        if (action === 'friend') {
+          const d = await Q.addFriend(sid);
+          state.friendStatus = d && d.status === 'accepted' ? 'accepted' : 'pending';
+          state.friendRequestedByMe = state.friendStatus === 'pending';
+          Q.toast((d && d.status === 'accepted' ? 'You are now friends with ' : 'Friend request sent to ') + (state.name || 'player'));
+        } else if (action === 'mute') {
           const next = !state.muted;
           await Q.setPlayerMuted(sid, next);
           state.muted = next;
@@ -544,6 +608,8 @@
         state.blocked = !!d.blocked;
         state.muted = !!d.muted;
         state.canRate = !!d.canRate;
+        state.friendStatus = d.friendStatus || '';
+        state.friendRequestedByMe = !!d.friendRequestedByMe;
         state.loaded = true;
         sync();
       }).catch(function () {

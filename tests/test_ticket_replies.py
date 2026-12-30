@@ -169,5 +169,12 @@ for needle in ("ticket-thread", "ticket-reply", "ticket-reply-form", "statusLabe
 css = text("static/css/app.css")
 for needle in (".ticket-thread", ".ticket-reply", ".ticket-reply.staff", ".ticket-reply-form"):
     assert needle in css, "app.css missing ticket thread style " + needle
+support_html = text("static/support.html")
+assert '<textarea id="ticket-subject" name="subject" rows="2" maxlength="120" required placeholder="What happened?"></textarea>' in support_html
+assert '<input name="subject"' not in support_html
+assert '<div class="ticket-submit-row"><button class="btn btn-primary" type="submit">Submit ticket</button></div>' in support_html
+for needle in (".ticket-submit-row { display: flex; justify-content: center; }",
+               ".ticket-reply-form { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }"):
+    assert needle in css, "app.css missing centered support form style " + needle
 print("ticket communication portal static wiring: ok")
 print("TICKET REPLIES TEST: ALL PASS")

@@ -125,8 +125,21 @@ with db.connect() as conn:
     assert data["player"]["vanity"] == "blocked"
     assert data["isSelf"] is False and data["blocked"] is False and data["muted"] is False
     assert data["canRate"] is False
+    # Friend state is exposed for profile/menu buttons, including request direction.
+    assert data["friendStatus"] == "accepted" and data["friendRequestedByMe"] is False
+    pending_sent = get_player(C, A)
+    assert pending_sent["friendStatus"] == "pending" and pending_sent["friendRequestedByMe"] is True
+    pending_received = get_player(A, C)
+    assert pending_received["friendStatus"] == "pending" and pending_received["friendRequestedByMe"] is False
+    st, prof_c = api_get(A, "/api/profile/" + C)
+    assert st == 200 and prof_c["profile"]["friendStatus"] == "pending"
+    assert prof_c["profile"]["friendRequestedByMe"] is False
+    st, prof_a_from_c = api_get(C, "/api/profile/" + A)
+    assert st == 200 and prof_a_from_c["profile"]["friendStatus"] == "pending"
+    assert prof_a_from_c["profile"]["friendRequestedByMe"] is True
     self_data = get_player(A, A)
     assert self_data["isSelf"] is True
+    assert self_data["friendStatus"] == "" and self_data["friendRequestedByMe"] is False
     st, _ = api_get(A, "/api/player/76561198000079999")
     assert st == 404
     print("player lookup + relationship flags: ok")
@@ -181,9 +194,12 @@ with db.connect() as conn:
     assert lob["guest"] is None and lob["state"] == "waiting" and lob["mode"] == "solo"
     # Persisted across sessions/interactions.
     assert app.user_public(conn, A, private=True)["blockedPlayers"] == [B]
-    assert get_player(A, B)["blocked"] is True
+    blocked_lookup = get_player(A, B)
+    assert blocked_lookup["blocked"] is True and blocked_lookup["friendStatus"] == ""
+    assert blocked_lookup["friendRequestedByMe"] is False
     st, prof = api_get(A, "/api/profile/" + B)
     assert st == 200 and prof["profile"]["blocked"] is True and prof["profile"]["friendStatus"] == ""
+    assert prof["profile"]["friendRequestedByMe"] is False
     # Friends lists hide blocked pairs on both sides.
     for uid in (A, B):
         st, fr = api_get(uid, "/api/friends")
@@ -313,23 +329,29 @@ for needle in ("def blocked_pairs", "def pick_compatible", "blocked_pairs(conn)"
 app_js = text("static/js/app.js")
 for needle in ("q-player-menu", "initPlayerContextMenu", "contextmenu", "playerTargetFromEvent",
                "skipPlayerMenuTarget", "openPlayerMenu", "data-player-id", "data-profile-sid",
-               "data-profile-ident", "data-pmenu=\"profile\"", "data-pmenu=\"rate\"",
-               "data-pmenu=\"mute\"", "data-pmenu=\"block\"", "Rate player", "Mute voice",
-               "Unmute voice", "Block player", "Unblock player", "/api/player/", "#rate-player",
+               "data-profile-ident", "data-pmenu=\"profile\"", "data-pmenu=\"rate\"", "data-pmenu=\"friend\"",
+               "data-pmenu=\"mute\"", "data-pmenu=\"block\"", "Rate player", "Add friend", "Friends",
+               "Request sent", "Accept request", "friendStatus", "friendRequestedByMe",
+               "Q.addFriend", "Q.removeFriend", "Mute voice",
+               "Unmute voice", "Block player", "Unblock player", "/api/player/", "/api/friends", "#rate-player",
                "Q.setPlayerMuted", "Q.setPlayerBlocked", "Q.isPlayerBlocked", "q-relationship-change",
                "blockedPlayers", "voiceMutes", "'/api/voice/mute'", "'/api/player/block'"):
     assert needle in app_js, "app.js missing " + needle
+assert app_js.index('data-pmenu="rate"') < app_js.index('data-pmenu="friend"') < app_js.index('data-pmenu="mute"')
 assert app_js.count("data-player-id") >= 2
 voice_js = text("static/js/voice.js")
 for needle in ("Q.isPeerBlocked", "Q.blockedPlayers", "Q.isPeerMuted(peer) || Q.isPeerBlocked(peer)",
                "!Q.isPeerBlocked(x)", "if (Q.isPeerBlocked(from)) return;"):
     assert needle in voice_js, "voice.js missing " + needle
 profile_js = text("static/js/profile.js")
-for needle in ("profile-actions", "profile-mute-btn", "profile-block-btn", "profile-blocked-note",
+for needle in ("profile-actions", "profile-friend-wrap", "profile-friend-btn", "profile-friend-menu",
+               "profile-friend-remove", "profileFriendHtml", "Add friend", "Friends", "Remove friend",
+               "Q.addFriend", "Q.removeFriend", "profile-mute-btn", "profile-block-btn", "profile-blocked-note",
                "Mute voice", "Unmute voice", "Block player", "Unblock player", "focusRateHash",
                "rate-player", "rate-flash", "data-profile-sid", "data-profile-ident",
                "Q.setPlayerMuted", "Q.setPlayerBlocked", "duo-card", "friend-mini"):
     assert needle in profile_js, "profile.js missing " + needle
+assert profile_js.index("profileFriendHtml(p, name)") < profile_js.index("profile-mute-btn")
 for rel, needles in (
     ("static/js/leaderboard.js", ("data-player-id", "lb-agent")),
     ("static/js/home.js", ("data-player-id", "topName.setAttribute")),
@@ -344,9 +366,10 @@ for rel, needles in (
         assert needle in body, rel + " missing " + needle
 css = text("static/css/app.css")
 for needle in (".q-player-menu {", ".q-player-menu-head", ".q-player-menu-item", ".q-player-menu-item.danger",
-               ".q-player-menu-item:disabled", '[data-theme="light"] .q-player-menu',
-               ".profile-actions", ".btn.btn-block-player", ".rate-card.rate-flash", "@keyframes playerMenuIn",
-               "@keyframes rateFlash"):
+               ".q-player-menu-item:disabled", ".q-player-menu-item.on:disabled", '[data-theme="light"] .q-player-menu',
+               ".profile-actions", ".profile-friend-wrap", ".profile-friend-btn", ".profile-friend-menu",
+               ".profile-friend-ask", ".profile-friend-remove", ".btn.btn-block-player",
+               ".rate-card.rate-flash", "@keyframes playerMenuIn", "@keyframes rateFlash"):
     assert needle in css, "app.css missing " + needle
 print("player block/mute persistence + right-click menu static wiring: ok")
 print("PLAYER BLOCKS TEST: ALL PASS")

@@ -48,6 +48,44 @@
     ['toxic', 'Toxic'], ['rage-quit', 'Rages'], ['afk', 'AFK'], ['leaves-matches', 'Leaves matches'],
     ['suspected-cheat', 'Suspect'],
   ];
+  const FRIEND_ADD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20c.5-3.4 3-5.4 6.2-5.4 1.1 0 2.1.2 3 .7"/><path d="M18 8v6M15 11h6"/></svg>';
+  const FRIEND_CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>';
+
+  // Full-width relationship button in the profile header, above Mute voice / Block player.
+  function profileFriendHtml(p, name) {
+    if (p.friendStatus === 'accepted') {
+      return '<div class="profile-friend-wrap" id="profile-friend-wrap">' +
+        '<button class="btn btn-sm profile-friend-btn is-friends" id="profile-friend-btn" type="button" aria-haspopup="menu" aria-expanded="false">' +
+          '<span class="profile-friend-ic" aria-hidden="true">' + FRIEND_CHECK_ICON + '</span><span>Friends</span></button>' +
+        '<div class="profile-friend-menu" id="profile-friend-menu" role="menu" hidden>' +
+          '<div class="profile-friend-ask">Remove <strong>' + Q.esc(name) + '</strong> from your friends?</div>' +
+          '<button class="btn btn-sm profile-friend-remove" id="profile-friend-remove" type="button" role="menuitem">Remove friend</button>' +
+        '</div></div>';
+    }
+    const outgoing = p.friendStatus === 'pending' && p.friendRequestedByMe;
+    const incoming = p.friendStatus === 'pending' && !p.friendRequestedByMe;
+    let label = 'Add friend';
+    let cls = 'btn btn-sm btn-primary profile-friend-btn';
+    let icon = FRIEND_ADD_ICON;
+    let disabled = '';
+    let title = 'Send a friend request';
+    if (outgoing) {
+      label = 'Request sent';
+      cls = 'btn btn-sm btn-ghost profile-friend-btn';
+      disabled = ' disabled';
+      title = 'Friend request sent';
+    } else if (incoming) {
+      label = 'Accept request';
+      title = 'Accept this friend request';
+    } else if (p.blocked) {
+      cls = 'btn btn-sm btn-ghost profile-friend-btn';
+      disabled = ' disabled';
+      title = 'Unblock this player first';
+    }
+    return '<div class="profile-friend-wrap" id="profile-friend-wrap">' +
+      '<button class="' + cls + '" id="profile-friend-btn" type="button" title="' + Q.esc(title) + '"' + disabled + '>' +
+        '<span class="profile-friend-ic" aria-hidden="true">' + icon + '</span><span>' + Q.esc(label) + '</span></button></div>';
+  }
 
   function repSummary(rep) {
     if (!rep || !rep.count) return '<p class="tiny muted">No ratings yet.</p>';
@@ -213,6 +251,7 @@
       ? '<button class="btn btn-sm" id="customize-btn">Customize profile</button>'
       : (Q.session.user
         ? '<div class="profile-actions" id="profile-actions">' +
+            profileFriendHtml(p, name) +
             '<button class="btn btn-sm btn-ghost" id="profile-mute-btn" type="button" aria-pressed="' + (p.muted ? 'true' : 'false') + '">' +
               (p.muted ? 'Unmute voice' : 'Mute voice') + '</button>' +
             '<button class="btn btn-sm ' + (p.blocked ? 'btn-primary' : 'btn-ghost btn-block-player') + ' profile-block-btn" id="profile-block-btn" type="button" aria-pressed="' + (p.blocked ? 'true' : 'false') + '">' +
@@ -383,6 +422,43 @@
     if (p.show_rip) loadRip(p.steamid64);
     const cb = document.getElementById('customize-btn');
     if (cb) cb.addEventListener('click', function () { openCustomize(p); });
+    const profileFriend = document.getElementById('profile-friend-btn');
+    const profileFriendMenu = document.getElementById('profile-friend-menu');
+    if (profileFriend) profileFriend.addEventListener('click', async function (e) {
+      e.stopPropagation();
+      if (p.friendStatus === 'accepted') {
+        if (!profileFriendMenu) return;
+        const open = profileFriendMenu.hidden;
+        profileFriendMenu.hidden = !open;
+        profileFriend.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+      }
+      if (profileFriend.disabled) return;
+      profileFriend.disabled = true;
+      try {
+        const d = await Q.addFriend(p.steamid64);
+        Q.toast(d && d.status === 'accepted'
+          ? 'You are now friends with ' + name
+          : 'Friend request sent to ' + name);
+        await load();
+      } catch (err) {
+        Q.toast(err.message || 'Could not add friend', true);
+        profileFriend.disabled = false;
+      }
+    });
+    const profileFriendRemove = document.getElementById('profile-friend-remove');
+    if (profileFriendRemove) profileFriendRemove.addEventListener('click', async function (e) {
+      e.stopPropagation();
+      profileFriendRemove.disabled = true;
+      try {
+        await Q.removeFriend(p.steamid64);
+        Q.toast('Removed ' + name + ' from your friends');
+        await load();
+      } catch (err) {
+        Q.toast(err.message || 'Could not remove friend', true);
+        profileFriendRemove.disabled = false;
+      }
+    });
     const profileMute = document.getElementById('profile-mute-btn');
     if (profileMute) profileMute.addEventListener('click', async function () {
       const next = !p.muted;
@@ -818,6 +894,26 @@
     }
   }
   window.addEventListener('hashchange', focusRateHash);
+  document.addEventListener('click', function (e) {
+    const menu = document.getElementById('profile-friend-menu');
+    if (!menu || menu.hidden) return;
+    const wrap = document.getElementById('profile-friend-wrap');
+    if (wrap && e.target && wrap.contains(e.target)) return;
+    menu.hidden = true;
+    const btn = document.getElementById('profile-friend-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    const menu = document.getElementById('profile-friend-menu');
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    const btn = document.getElementById('profile-friend-btn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      try { btn.focus(); } catch (_) {}
+    }
+  });
   window.addEventListener('q-relationship-change', function (e) {
     if (!e.detail || !e.detail.blocked) return;
     if (e.detail.steamid64 && e.detail.steamid64 === (document.body.getAttribute('data-profile-sid') || '')) return;

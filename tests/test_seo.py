@@ -408,13 +408,14 @@ for name in ("index.html", "how-it-works.html", "leaderboard.html", "forum.html"
 assert "At season end, the top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in home
 assert "The top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in hiw
 assert "The top 10 players at season end earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in lb
-assert "Talk free CS2 skins, Counter-Strike 2 skin rewards and everything else with the community." in fo
+assert "Talk free CS2 skins, Counter-Strike 2 skin rewards and everything else with the community." not in fo
 print("free CS2 skins SEO copy + keywords across pages: ok")
 
 # Front-end content audit (final copy pass).
 assert "Frames and backgrounds change how your profile looks" not in (ROOT / "static" / "shop.html").read_text(encoding="utf-8")
 forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas." in forum_html
+assert ">Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas.</p>" in forum_html
 assert "Discuss CS2 solo queue matchmaking, ranked ladder climbs, map veto strategy" not in forum_html
 compare_html = (ROOT / "static" / "compare.html").read_text(encoding="utf-8")
 assert 'id="player-count-pill"' not in compare_html and 'id="player-count"' in compare_html, "only the All players account count pill should remain"
