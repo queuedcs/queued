@@ -61,7 +61,7 @@ print("single Queue up -> QUEUED button flow: ok")
 for rel in ("static/index.html", "static/how-it-works.html", "static/signin.html", "static/js/app.js", "static/js/profile.js", "README.md"):
     body = text(rel)
     assert "Ready up" not in body and "ready up" not in body and "readying up" not in body, rel + " still has old Ready up wording"
-assert "Queue up one match" in text("static/index.html") and "earn your own queue code" in text("static/index.html")
+assert "Queue up one match" in text("static/index.html") and "earn your own access code to share with friends" in text("static/index.html")
 print("queue wording consistency: ok")
 
 # 3. Season display is month-level (January 2027) and has no ticking exact-date countdown.
