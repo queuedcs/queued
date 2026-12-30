@@ -1847,50 +1847,6 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .official-head .profile-block-note { margin-top: 12px; }
 .official-content { display: flex; flex-direction: column; gap: 20px; margin-top: 20px; }
-.official-story {
-  position: relative; overflow: hidden; padding: 30px 32px;
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 6%, var(--panel)), var(--panel) 55%);
-}
-.official-story::after {
-  content: "Q"; position: absolute; right: 22px; bottom: -44px; pointer-events: none;
-  font-family: var(--font-display); font-weight: 800; font-size: 220px; line-height: 1;
-  color: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-.official-story-inner { position: relative; z-index: 1; max-width: 860px; }
-.official-story h2 { margin: 6px 0 10px; font-size: clamp(26px, 3vw, 38px); line-height: 1.1; letter-spacing: .02em; }
-.official-story p { margin: 0; max-width: 780px; font-size: 15.5px; line-height: 1.7; color: var(--text-2); }
-.official-spec-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
-.official-spec {
-  padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px;
-  background: color-mix(in srgb, var(--bg-2) 72%, transparent);
-}
-.official-spec strong {
-  display: block; font-family: var(--font-display); font-size: 24px; line-height: 1;
-  color: var(--accent); letter-spacing: .04em;
-}
-.official-spec span {
-  display: block; margin-top: 5px; font-family: var(--font-display); font-size: 10.5px;
-  font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
-}
-.official-pillars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.official-pillar {
-  position: relative; display: flex; flex-direction: column; gap: 6px;
-  padding: 20px 22px; border: 1px solid var(--line); border-radius: 10px;
-  background: var(--panel); color: var(--text); text-decoration: none; overflow: hidden;
-  transition: border-color .15s, transform .15s, background .15s;
-}
-.official-pillar:hover {
-  border-color: var(--accent); transform: translateY(-2px);
-  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
-}
-.official-pillar-index {
-  font-family: var(--font-display); font-size: 11px; font-weight: 700;
-  letter-spacing: .2em; color: var(--accent);
-}
-.official-pillar h3 { margin: 0; font-size: 20px; letter-spacing: .03em; }
-.official-pillar p { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--text-2); }
-.official-pillar-link { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: .03em; }
 .official-explore { padding: 26px 28px; }
 .official-explore-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .official-explore-head h2 { margin: 4px 0 0; font-size: clamp(24px, 2.5vw, 32px); letter-spacing: .02em; }
@@ -1944,10 +1900,9 @@ tbody tr:hover { background: var(--accent-soft); }
 .official-promo-rewards .official-promo-ic { color: var(--gold); }
 .official-promo-yt .official-promo-ic { color: #ff5b5b; opacity: .18; }
 .official-promo-ic svg { width: 100%; height: 100%; display: block; }
-[data-theme="light"] .official-story::after { color: color-mix(in srgb, var(--accent) 7%, transparent); }
 @media (prefers-reduced-motion: reduce) {
   .official-emblem-orbit { animation: none; }
-  .official-pillar, .official-link { transition: none; }
+  .official-link { transition: none; }
 }
 @media (max-width: 1020px) {
   .official-link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1960,10 +1915,7 @@ tbody tr:hover { background: var(--accent-soft); }
   .official-emblem { display: none; }
   .official-wordmark { font-size: clamp(46px, 15vw, 76px); }
   .official-head { padding: 18px 16px; }
-  .official-story { padding: 22px 20px; }
-  .official-story::after { font-size: 150px; right: 8px; bottom: -32px; }
-  .official-spec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .official-pillars, .official-promo-grid { grid-template-columns: 1fr; }
+  .official-promo-grid { grid-template-columns: 1fr; }
   .official-explore { padding: 20px 18px; }
 }
 @media (max-width: 560px) {

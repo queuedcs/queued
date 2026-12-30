@@ -230,13 +230,6 @@
       { href: '/upgrade', label: 'Queued Plus', desc: 'Invite a friend into your lobby.', icon: 'bolt' },
       { href: '/support', label: 'Support', desc: 'Questions, reports and account help.', icon: 'support' }
     ];
-    const pillars = [
-      { n: '01', title: 'Verified by Steam', text: 'Every account signs in through Steam OpenID. Real players, real profiles, no throwaway logins.', href: '/how-it-works', cta: 'How identity works' },
-      { n: '02', title: 'Vouched access', text: 'Queue access travels through codes from the creator, staff, or players who have already queued. The community sets the standard.', href: '/how-it-works', cta: 'How access works' },
-      { n: '03', title: 'Captains pick the map', text: 'Ten solo players form a match. Two captains alternate bans from ten maps, then the next captain picks the final map. No random map, no hidden vote.', href: '/how-it-works', cta: 'See the veto flow' },
-      { n: '04', title: 'Confirmed by the server', text: 'Real CS2 servers report results and match stats. One ELO ladder ranks NA, EU and Asia, with CS2 skin rewards for the season top 10.', href: '/leaderboard', cta: 'View the ladder' }
-    ];
-    const specs = [['5v5', 'Solo queue'], ['10', 'Map veto pool'], ['3', 'Queue regions'], ['1', 'Unified ELO ladder']];
     const youtubePromo = yt
       ? '<section class="official-promo official-promo-yt">' +
           '<div class="eyebrow">Watch</div>' +
@@ -288,26 +281,6 @@
         actionsHtml +
       '</div>' +
       '<div class="official-content">' +
-        '<section class="panel official-story">' +
-          '<div class="official-story-inner">' +
-            '<div class="eyebrow">What is Queued</div>' +
-            '<h2>Community first. Trust, honesty, clarity.</h2>' +
-            '<p>Queued is an invite-only Counter-Strike 2 solo queue built around verified Steam players, server-confirmed results, and a community vouch chain. Ten players form a match, captains decide the map, and one ELO ladder ranks NA, EU and Asia.</p>' +
-            '<div class="official-spec-grid">' +
-              specs.map(function (s) { return '<div class="official-spec"><strong>' + Q.esc(s[0]) + '</strong><span>' + Q.esc(s[1]) + '</span></div>'; }).join('') +
-            '</div>' +
-          '</div>' +
-        '</section>' +
-        '<div class="official-pillars">' +
-          pillars.map(function (c) {
-            return '<a class="official-pillar" href="' + Q.esc(c.href) + '">' +
-              '<span class="official-pillar-index">' + Q.esc(c.n) + '</span>' +
-              '<h3>' + Q.esc(c.title) + '</h3>' +
-              '<p>' + Q.esc(c.text) + '</p>' +
-              '<span class="official-pillar-link">' + Q.esc(c.cta) + ' <span aria-hidden="true">↗</span></span>' +
-            '</a>';
-          }).join('') +
-        '</div>' +
         '<section class="panel official-explore">' +
           '<div class="official-explore-head">' +
             '<div><div class="eyebrow">Official links</div><h2>Find your place in Queued.</h2></div>' +

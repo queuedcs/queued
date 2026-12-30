@@ -93,23 +93,27 @@ try:
     assert "if (p.isOfficial)" in profile_js
     assert "function officialProfileHtml" in profile_js
     official_js = profile_js[profile_js.index("function officialProfileHtml"):profile_js.index("function renderRip")]
-    for needle in ("official-banner", "official-verified", "official-spec-grid", "official-pillar",
+    for needle in ("official-banner", "official-verified",
                    "official-link-grid", "official-promo-grid", "Queue up", "How it works",
                    "/how-it-works", "/leaderboard", "/forum", "/friends", "/shop", "/upgrade", "/support",
-                   "Season rewards", "CS2 skin rewards", "Official Queued company profile"):
+                   "Season rewards", "Counter-Strike 2 skin rewards", "Official Queued company profile"):
         assert needle in official_js, "profile.js official profile missing " + needle
-    for forbidden in ("Overall record", "statCard(", "ELO &amp; radar", "Match history", "profile-layout", "p.elo"):
-        assert forbidden not in official_js, "official profile should not show player stat UI: " + forbidden
+    for forbidden in ("Overall record", "statCard(", "ELO &amp; radar", "Match history", "profile-layout", "p.elo",
+                      "official-story", "official-pillars", "official-spec-grid", "What is Queued",
+                      "Community first. Trust, honesty, clarity.", "Verified by Steam", "Vouched access",
+                      "Captains pick the map", "Confirmed by the server"):
+        assert forbidden not in official_js, "official profile should not show removed/stat UI: " + forbidden
     assert "document.title = name + ' · Official Queued Profile'" in profile_js
     assert "profileFriendHtml(p, name)" in profile_js
     assert "(p.isOwn ? '' :" in official_js, "official page must keep ownership permission checks"
 
     css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
     for needle in (".official-banner {", ".official-emblem-q", ".official-head {", ".official-verified {",
-                   ".official-spec-grid {", ".official-pillars {", ".official-pillar-index",
                    ".official-link-grid {", ".official-promo-grid {", ".official-promo-rewards",
                    ".official-promo-yt", "@media (max-width: 720px)", "@media (prefers-reduced-motion: reduce)"):
         assert needle in css, "app.css missing official profile style " + needle
+    for removed in (".official-story", ".official-pillars", ".official-pillar ", ".official-spec-grid", ".official-spec "):
+        assert removed not in css, "app.css still has removed official section style " + removed
     print("official profile flag, permissions, curated content and styling: ok")
     print("OFFICIAL PROFILE TEST: ALL PASS")
 finally:
