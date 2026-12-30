@@ -18,7 +18,7 @@
       <div class="voice-setup-panel">
         <div class="eyebrow">Before Play</div>
         <h2 id="voice-setup-title">Connect your microphone and headset</h2>
-        <p class="tiny muted" style="margin:0">Choose your microphone and headset, run the voice check, then continue to the Play tab. Signed-in players keep these voice settings on their account.</p>
+        <p class="tiny muted" style="margin:0">Choose your microphone and headset, run the voice check, then continue to the Play tab.</p>
         <div class="voice-setup-status" aria-live="polite">
           <div><span class="tiny muted">Microphone</span><span class="pill pill-muted" id="vs-mic-status">Not connected</span></div>
           <div><span class="tiny muted">Headset</span><span class="pill pill-muted" id="vs-output-status">Not selected</span></div>
@@ -54,12 +54,12 @@
           </div>
           <div class="voice-meter-head">
             <span class="tiny muted">Live microphone test — speak and watch the level</span>
-            <span class="voice-meter-read"><strong class="voice-meter-db" id="vs-meter-db">— dB</strong><span class="voice-meter-state" id="vs-meter-state" aria-live="polite">Connect your microphone to test</span></span>
+            <span class="voice-meter-read"><strong class="voice-meter-db" id="vs-meter-db">— dB</strong><span class="voice-meter-state" id="vs-meter-state" aria-live="polite">Connect your microphone [allow browser access] to test</span></span>
           </div>
           <div class="voice-meter" aria-label="Microphone level in decibels" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="vs-meter"><div class="voice-meter-fill" id="vs-meter-fill"></div></div>
           <div class="voice-meter-scale tiny muted" aria-hidden="true"><span>-60 dB</span><span>-40 dB</span><span>-20 dB</span><span>-6 dB</span></div>
           <div class="voice-setup-line">
-            <span class="tiny muted" id="vs-mic-note">Click Connect microphone and allow browser microphone access.</span>
+            <span class="tiny muted" id="vs-mic-note"></span>
             <span class="tiny muted" id="vs-ptt-state"></span>
           </div>
         </div>

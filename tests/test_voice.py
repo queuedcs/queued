@@ -258,6 +258,19 @@ for needle in (
     assert needle in css, "app.css missing enlarged voice-setup size/layout " + needle
 for gone in ("min(638px", "min(702px", "clamp(22px, 2.75vw, 29px)", "clamp(24.2px, 3.025vw, 31.9px)"):
     assert gone not in css, "old voice-setup size still present: " + gone
+# Popup copy finalization: shorter intro, bracketed meter hint, no initial mic-note line,
+# and a bigger bold bottom save-status line.
+assert "Signed-in players keep these voice settings on their account." not in lobby_html, "removed intro sentence still present"
+assert "Choose your microphone and headset, run the voice check, then continue to the Play tab.</p>" in lobby_html
+mic_hint = "Connect your microphone [allow browser access] to test"
+assert mic_hint in lobby_html, "meter state should use bracketed allow-access hint"
+assert mic_hint in setup_js, "stopMeter should reset to bracketed allow-access hint"
+assert "Connect your microphone to test" not in setup_js and "Connect your microphone to test" not in lobby_html
+old_mic_note = "Click Connect microphone and allow browser microphone access."
+assert old_mic_note not in lobby_html and old_mic_note not in setup_js, "initial mic-note sentence should be removed"
+assert 'id="vs-mic-note"></span>' in lobby_html, "initial mic note should be empty (dynamic status only)"
+assert "Voice settings will be saved to your account." in setup_js and "Sign in to save these voice settings to your account." in setup_js
+assert ".voice-setup-actions #vs-save-status { font-size: 15.5px; font-weight: 700; line-height: 1.3; }" in css, "bottom save-status line should be bigger and bold"
 # Headset/speakers + volumes come first; Microphone section moves underneath, with
 # Connect microphone and Continue to Play next to each other in the microphone row.
 headset_pos = lobby_html.index('class="voice-setup-section voice-setup-headset-section"')

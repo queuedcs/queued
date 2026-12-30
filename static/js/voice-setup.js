@@ -83,7 +83,7 @@
     if (dbEl) dbEl.textContent = '— dB';
     const stateEl = $('vs-meter-state');
     if (stateEl) {
-      stateEl.textContent = Q.micStream ? 'Speak to test your microphone' : 'Connect your microphone to test';
+      stateEl.textContent = Q.micStream ? 'Speak to test your microphone' : 'Connect your microphone [allow browser access] to test';
       stateEl.classList.remove('ok');
     }
     const ptt = $('vs-ptt-state');
@@ -398,8 +398,6 @@
       saveStatus(signedIn ? 'Voice settings will be saved to your account.' : 'Sign in to save these voice settings to your account.');
       pill($('vs-mic-status'), micReady ? 'Connected' : 'Not connected', !!(micReady && Q.micStream));
       pill($('vs-output-status'), micReady ? outputLabel() : 'Not selected', false);
-      const note = $('vs-mic-note');
-      if (note && !micReady) note.textContent = 'Click Connect microphone and allow browser microphone access.';
       updateContinue();
       loadDevices().then(function () {
         if (micReady && Q.micStream) { outputChosen = true; startMeter(); }
