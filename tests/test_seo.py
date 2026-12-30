@@ -407,7 +407,12 @@ assert "Rank badges glow from Tier 8" not in lb_js and "Win or loss streaks of" 
 assert ".scene-bar { display: flex; align-items: center; justify-content: center;" in home_css
 assert ".lobby-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;" in home_css
 assert "<h2>Queued matchmaking</h2>" in home and "CS2 matchmaking with real server results" not in home
-assert "Season One · awards are gifted at end of season." in home
+assert '<span class="season-awards-text">Season awards are gifted at end of season.</span>' in home
+assert "season-awards-icon" in home and ".season-awards-note { display: flex; align-items: center; justify-content: center;" in home_css
+assert "Season One · awards are gifted at end of season." not in home
+lb_js_rewards = (ROOT / "static" / "js" / "leaderboard.js").read_text(encoding="utf-8")
+assert '<div class="panel-title-group"><h3>Season rank rewards</h3><span class="panel-title-sub">Season awards are gifted at end of season.</span></div>' in lb_js_rewards
+assert ".panel-title-sub { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: .03em; color: var(--text); }" in home_css
 assert "awarded at season end by ladder position" not in home and "No skin is shown as owned" not in home
 assert 'class="btn btn-sm ping-test-btn" id="ping-test"' in lobby_html_audit
 assert ".ping-test-btn { display: block; margin: 8px auto 0; }" in home_css
@@ -422,12 +427,13 @@ assert '.sf-steam {' in home_css and '.sf-chain {' in home_css and '.df-radar {'
 # Signed-in Membership cards: status pills centered; "Signed in as ..." also nudged down.
 assert "free.classList.add('home-cta-centered', 'home-cta-lowered', 'home-cta-user')" in home_js
 assert "plus.classList.add('home-cta-centered')" in home_js
-assert home_js.count("plus.classList.add('home-cta-centered')") == 3
+assert home_js.count("plus.classList.add('home-cta-centered')") == 2
+assert "plus.classList.add('home-cta-centered', 'home-cta-member');" in home_js
+assert "#free-cta.home-cta-user .pill, #plus-cta.home-cta-member .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }" in home_css
 assert '<div id="free-cta" class="home-cta-centered home-cta-lowered"><a class="btn btn-ghost" href="/signin?next=/lobby">Sign in with Steam</a></div>' in home
 assert ".home-cta-centered { display: flex; justify-content: center; text-align: center; }" in home_css
 assert ".home-cta-lowered { padding-top: 10px; }" in home_css
 assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
-assert "#free-cta.home-cta-user .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }" in home_css
 assert ".home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0; margin-right: auto; }" in home_css
 assert "#live-counts { position: relative; top: 10px; margin-top: 26px;" in home_css
 assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -28px; width: calc(100% + 28px); } }" in home_css

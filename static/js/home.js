@@ -38,7 +38,7 @@
     const plus = document.getElementById('plus-cta');
     if (s.user && s.user.hasPlus) {
       plus.innerHTML = '<span class="pill">Active member</span>';
-      plus.classList.add('home-cta-centered');
+      plus.classList.add('home-cta-centered', 'home-cta-member');
     } else if (cfg.plusCheckout) {
       plus.innerHTML = '<a class="btn btn-primary" href="/upgrade">Get Queued Plus</a>';
       plus.classList.add('home-cta-centered');
