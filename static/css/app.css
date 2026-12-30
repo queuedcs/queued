@@ -359,7 +359,7 @@ textarea { min-height: 110px; resize: vertical; }
 .card h3 { margin-top: 8px; }
 /* ---------- Home CS2 solo queue: compact figures under VERIFIED + DATA text (fit existing card space) ---------- */
 .card.card-visual { display: flex; flex-direction: column; }
-.card-figure { margin-top: auto; padding-top: 16px; }
+.card-figure { margin-top: auto; padding-top: 9px; }
 .steam-figure { display: flex; flex-direction: column; gap: 8px; }
 .sf-id { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-bright); background: linear-gradient(120deg, rgba(102, 192, 244, .14), var(--bg-2) 62%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
 .sf-steam { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 9px; background: radial-gradient(circle at 30% 25%, #2b4a63, #16222f 72%); border: 1px solid rgba(102, 192, 244, .5); box-shadow: 0 0 14px rgba(102, 192, 244, .22); }
@@ -374,20 +374,20 @@ textarea { min-height: 110px; resize: vertical; }
 .sf-chain i { width: 12px; height: 1px; background: var(--line-bright); position: relative; flex: none; }
 .sf-chain i::after { content: ""; position: absolute; right: 0; top: -2px; width: 5px; height: 5px; border-top: 1px solid var(--line-bright); border-right: 1px solid var(--line-bright); transform: rotate(45deg); }
 .sf-chain .on { color: var(--accent); }
-.data-figure { padding: 9px 11px 10px; border-radius: 10px; border: 1px solid var(--line-bright); background: linear-gradient(120deg, rgba(127, 182, 240, .10), var(--bg-2) 58%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
-.df-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.df-title { font-family: var(--font-display); font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.df-elo { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 48%, var(--line-bright)); background: color-mix(in srgb, var(--gold) 12%, var(--panel-3)); }
-.df-elo b { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: .05em; color: var(--gold); white-space: nowrap; }
-.df-spark { width: 40px; height: 15px; display: block; }
+.data-figure { padding: 6px 10px 5px; border-radius: 10px; border: 1px solid var(--line-bright); background: linear-gradient(120deg, rgba(127, 182, 240, .10), var(--bg-2) 58%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.df-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.df-title { font-family: var(--font-display); font-size: 10px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: var(--muted); }
+.df-elo { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 5px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 48%, var(--line-bright)); background: color-mix(in srgb, var(--gold) 12%, var(--panel-3)); }
+.df-elo b { font-family: var(--font-display); font-size: 11px; font-weight: 700; line-height: 1.35; letter-spacing: .05em; color: var(--gold); white-space: nowrap; }
+.df-spark { width: 34px; height: 12px; display: block; }
 .df-spark polyline { fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.df-body { display: flex; align-items: center; gap: 12px; }
-.df-radar { width: 48px; height: 48px; flex: none; display: block; }
+.df-body { display: flex; align-items: center; gap: 10px; }
+.df-radar { width: 42px; height: 42px; flex: none; display: block; }
 .df-ring { fill: none; stroke: var(--line-bright); stroke-width: 1; opacity: .85; }
 .df-ring.inner { opacity: .5; }
 .df-shape { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
 .df-dot { fill: var(--cyan); }
-.df-stats { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.df-stats { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0; }
 .df-stat { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 8px; }
 .df-stat span { font-family: var(--font-display); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
 .df-stat i { display: block; height: 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
