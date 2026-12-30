@@ -450,6 +450,13 @@ assert "#home-invite.home-invite-preview .access-preview { top: 22px; }" in home
 assert "#home-invite.home-invite-preview .access-preview .tiny { max-width: 100%; font-size: 16px; }" in home_css
 assert "#home-invite.home-invite-preview .access-preview .access-voucher-note { max-width: 100%; font-size: 24px; }" in home_css
 assert ".access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700;" in home_css
+# Mobile / thin header: logo left, menu button right, actions on their own evenly spread row.
+assert ".nav-toggle { margin-left: auto; }" in home_css
+assert ".nav-actions { order: 3; width: 100%; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }" in home_css
+assert "@media (max-width: 460px) {\n  .nav-actions { justify-content: space-between; }" in home_css
+assert ".nav-actions .account-menu { flex: 0 1 auto; min-width: 0; }" in home_css
+assert "@media (max-width: 380px) {" in home_css and ".nav-actions .btn-steam { padding: 6px 9px; gap: 6px; font-size: 12px; }" in home_css
+assert "@media (max-width: 300px) {" in home_css and ".nav-actions .btn-steam { padding: 5px 7px; gap: 5px; font-size: 11px; }" in home_css
 assert "@media (max-width: 480px) { .home-access-box { gap: 8px; } .home-access-box .btn { flex: 1 0 100%; } }" in home_css
 # "What is Queued?" FAQ: approved human copy (no hyphens or dashes), no origin tiles.
 origin_p1 = "Queued is a CS2 solo queue ranked matchmaking platform that runs on invite access codes. Players sign in with Steam, unlock queueing with a verified players access code, and play ranked 5v5 matches with stats and ELO confirmed by game servers."

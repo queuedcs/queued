@@ -1262,18 +1262,22 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 @media (max-width: 720px) {
   .wrap, .narrow { width: calc(100% - 28px); }
-  .nav { min-height: auto; padding: 10px 0; flex-wrap: wrap; row-gap: 8px; gap: 10px; }
-  .nav-actions { order: 3; width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-  .brand { font-size: 21px; gap: 8px; }
-  .brand-mark { width: 30px; height: 30px; font-size: 18px; }
-  .icon-btn { width: 32px; height: 32px; }
-  .discord-link { width: 32px; height: 32px; border-radius: 9px; }
-  .discord-link svg { width: 18px; height: 18px; }
+  .nav { min-height: auto; padding: 10px 0 12px; flex-wrap: wrap; row-gap: 10px; gap: 10px; align-items: center; }
+  .nav-toggle { margin-left: auto; }
+  .nav-actions { order: 3; width: 100%; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
+  .nav-actions > * { flex: none; }
+  .nav-actions .account-menu { flex: 0 1 auto; min-width: 0; }
+  .brand { font-size: 22px; gap: 9px; flex: none; }
+  .brand-mark { width: 32px; height: 32px; font-size: 19px; }
+  .icon-btn { width: 34px; height: 34px; }
+  .discord-link { width: 34px; height: 34px; border-radius: 10px; }
+  .discord-link svg { width: 19px; height: 19px; }
   .btn-steam { padding: 7px 11px; font-size: 13px; min-height: 34px; }
   .btn-steam img { width: 18px; height: 18px; }
   .btn-upgrade { padding: 6px 10px; font-size: 12px; min-height: 34px; }
-  .account-chip { max-width: 100%; gap: 6px; }
-  .account-chip > span { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .account-chip { max-width: 100%; min-width: 0; gap: 6px; padding: 4px 10px 4px 5px; overflow: hidden; }
+  .account-chip img { flex: none; }
+  .account-chip > span { min-width: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stage-slots, .cards-2 { grid-template-columns: 1fr; }
   #live-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #live-counts .stat.top-stat { grid-column: 1 / -1; }
@@ -1302,11 +1306,30 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 
 @media (max-width: 460px) {
-
   .nav-actions { justify-content: space-between; }
   .profile-banner { height: 140px; }
   .stat-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
   .reward-img { width: 52px; height: 40px; }
+}
+@media (max-width: 380px) {
+  .nav { padding: 9px 0 11px; row-gap: 9px; }
+  .brand { font-size: 21px; gap: 8px; }
+  .brand-mark { width: 30px; height: 30px; font-size: 18px; }
+  .nav-actions { gap: 6px; }
+  .nav-actions .btn-steam { padding: 6px 9px; gap: 6px; font-size: 12px; }
+  .nav-actions .btn-steam img { width: 16px; height: 16px; }
+  .nav-actions .btn-upgrade { padding: 5px 8px; font-size: 11px; }
+  .nav-actions > .pill { padding: 4px 8px; font-size: 11px; letter-spacing: .08em; }
+  .account-chip > span { max-width: 68px; }
+}
+@media (max-width: 300px) {
+  .nav-actions { gap: 4px; }
+  .icon-btn, .discord-link { width: 30px; height: 30px; }
+  .discord-link svg { width: 17px; height: 17px; }
+  .nav-actions .btn-steam { padding: 5px 7px; gap: 5px; font-size: 11px; }
+  .nav-actions .btn-steam img { width: 14px; height: 14px; }
+  .nav-actions .btn-upgrade { padding: 4px 6px; font-size: 10px; }
+  .nav-actions > .pill { padding: 3px 6px; font-size: 10px; }
 }
 
 @media (min-width: 1340px) {
