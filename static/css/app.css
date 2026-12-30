@@ -322,7 +322,7 @@ textarea { min-height: 110px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { #region-seg.region-deny { animation: none; } }
 
 /* ---------- Hero ---------- */
-.hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 52px; overflow: hidden; }
+.hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 37px; overflow: hidden; }
 .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }
 .hero h1 { color: var(--text); }
 .hero-lead { font-size: 18px; max-width: 560px; color: var(--text-2); }
@@ -346,7 +346,7 @@ textarea { min-height: 110px; resize: vertical; }
 
 /* ---------- Cards / sections ---------- */
 .section { padding: 56px 0; }
-/* Gap under the home stat cards to the next section: 52px + 42px = 94px (25% less than 126px). */
+/* Gap under the home stat cards to the next section: 37px + 42px = 79px (15px tighter than before). */
 .hero + .section { padding-top: 42px; }
 .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
 .section-head .how-title { font-size: clamp(23px, 2.6vw, 34px); line-height: 1.15; letter-spacing: .02em; margin-bottom: 0; max-width: 780px; }

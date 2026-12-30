@@ -60,7 +60,7 @@ for needle in (
     ".hero-slide.hero-slide-cache img { transform:scale(1.14); }",
     ".hero-slide.hero-slide-anubis img { object-position:72% center; transform:scale(1.05) translateX(-1.5%); }",
     "@media (prefers-reduced-motion: reduce) { .hero-slide { transition: none; } }",
-    ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 52px; overflow: hidden; }",
+    ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 37px; overflow: hidden; }",
     ".hero + .section { padding-top: 42px; }",
     ".hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }",
     ".hero-slides { position:relative;min-height:475px;",
