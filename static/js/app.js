@@ -162,7 +162,7 @@
       return '<div class="home-access-notice">' +
         '<span class="home-access-kicker">QUEUE ACCESS LOCKED</span>' +
         '<strong class="home-access-title">Access code needed</strong>' +
-        '<p class="home-access-copy">Enter an access code from a verified player\'s profile on the <a href="/lobby">Play page</a> to unlock queueing.</p>' +
+        '<p class="home-access-copy">Enter an access code from a verified player\'s profile.</p>' +
       '</div>';
     }
     return '<div class="invite-box access-box">' +
