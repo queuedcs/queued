@@ -440,10 +440,9 @@ textarea { min-height: 110px; resize: vertical; }
 /* Home FAQ: compact ELO & rank chart */
 .elo-faq-card .elo-chart { margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
 .elo-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.elo-move { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.elo-move-mode { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-family: var(--font-display); font-weight: 700; font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text); }
-.elo-move-mode span { font-family: var(--font-body); font-weight: 500; font-size: 10.5px; letter-spacing: 0; text-transform: none; color: var(--muted); white-space: nowrap; }
-.elo-move-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.elo-move { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; text-align: center; }
+.elo-move-mode { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-family: var(--font-display); font-weight: 700; font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text); }
+.elo-move-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .elo-ladder { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px 10px; }
 .elo-ladder-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 7px; white-space: nowrap; }
 .elo-ladder-top strong { color: var(--text); font-weight: 600; }

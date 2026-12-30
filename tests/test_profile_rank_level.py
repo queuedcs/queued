@@ -80,6 +80,9 @@ for needle in (".rank-level-md {", ".rank-level-sm {", ".rank-level-xs {", ".nam
                "position: absolute; left: calc(50% + 82px); top: calc(50% + 8px); transform: translateY(-50%);",
                ".rank-level-md { width: 56px; height: 58px;",
                ".friend-name-line {", ".elo-ladder-levels {", ".elo-lvl {",
+               ".elo-move { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; text-align: center; }",
+               ".elo-move-mode { display: flex; align-items: baseline; justify-content: center;",
+               ".elo-move-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }",
                ".elo-chart-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }"):
     assert needle in css, "app.css missing level cube placement style: " + needle
 assert ".elo-lvl-name" not in css
