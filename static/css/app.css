@@ -202,6 +202,8 @@ p { margin: 0 0 14px; color: var(--text-2); }
 #free-cta.home-cta-user .pill, #plus-cta.home-cta-member .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 #live-counts { position: relative; top: -15px; margin-top: 26px; max-width: none; min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr); text-align: center; align-items: stretch; }
+/* Signed-in home only: stat row sits 10px lower than the signed-out position. */
+.home-signed-in #live-counts { top: -5px; }
 .hero-grid > *, .profile-layout > * { min-width: 0; }
 #profile-side > * + * { margin-top: 20px; }
 #live-counts .stat { min-height: 104px; display: flex; flex-direction: column; justify-content: center; padding: 16px 20px; }

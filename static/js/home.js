@@ -21,6 +21,7 @@
     });
 
     if (s.user) {
+      document.body.classList.add('home-signed-in');
       const actions = document.getElementById('hero-actions');
       actions.innerHTML =
         '<a class="btn btn-lg btn-primary" href="/lobby">Open your lobby</a>' +

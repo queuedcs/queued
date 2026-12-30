@@ -475,6 +475,8 @@ assert ".home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0;
 assert "invite.classList.add('home-invite-preview');" in home_js and "invite.classList.remove('home-invite-preview');" in home_js
 assert "@media (min-width: 501px) { #home-invite.home-invite-preview { min-height: 116.6px; } }" in home_css
 assert "#live-counts { position: relative; top: -15px; margin-top: 26px;" in home_css
+assert ".home-signed-in #live-counts { top: -5px; }" in home_css
+assert "document.body.classList.add('home-signed-in');" in home_js
 assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -38px; width: calc(100% + 38px); } }" in home_css
 assert "min-height:475px;" in home_css and ".hero-slides { min-height: 335px; }" in home_css
 assert "#home-invite.home-invite-preview .access-preview { top: 22px; }" in home_css
