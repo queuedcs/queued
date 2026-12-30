@@ -253,14 +253,14 @@ RANK_TIERS = 8              # 8 tiers: 1K .. 8K (one design per 1,000 ELO)
 # the former Tier 8-15 palette kept in order: bright blue -> dark blue -> gold.
 RANKS = [
     (0, "Unranked", "#7f95b3"),
-    (1000, "Recruit", "#4898e6"),
-    (2000, "Contender", "#3989d8"),
-    (3000, "Challenger", "#2f78c8"),
-    (4000, "Elite", "#2567b0"),
-    (5000, "Master", "#1e5896"),
-    (6000, "Apex", "#a07d38"),
-    (7000, "Veteran", "#c8a55e"),
-    (8000, "Vanguard", "#efd48a"),
+    (1000, "Level 1", "#4898e6"),
+    (2000, "Level 2", "#3989d8"),
+    (3000, "Level 3", "#2f78c8"),
+    (4000, "Level 4", "#2567b0"),
+    (5000, "Level 5", "#1e5896"),
+    (6000, "Level 6", "#a07d38"),
+    (7000, "Level 7", "#c8a55e"),
+    (8000, "Level 8", "#efd48a"),
 ]
 
 

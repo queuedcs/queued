@@ -237,10 +237,9 @@
       Q.esc(short) + '</span>';
   };
 
-  // Rank design badge: 8 designs, one per 1,000 ELO from 1,000 to 8,000 (tier 0 = Unranked).
+  // Rank badge: Level 1-8, one per 1,000 ELO from 1,000 to 8,000 (tier 0 = Unranked).
   Q.rankBadge = function (p) {
     p = p || {};
-    const name = p.rank || 'Unranked';
     const color = p.rankColor || '#7f95b3';
     const elo = Number(p.elo || 0);
     let tier = Number(p.rankTier);
@@ -248,14 +247,15 @@
       tier = Math.max(0, Math.min(8, Math.floor(elo / 1000)));
     }
     tier = Math.max(0, Math.min(8, Math.round(tier)));
+    const name = tier ? 'Level ' + tier : 'Unranked';
     const title = tier
-      ? name + ' · Tier ' + tier + '/8 · ' + (tier * 1000).toLocaleString() + '+ ELO'
-      : name + ' · below 1,000 ELO';
+      ? name + ' · ' + (tier * 1000).toLocaleString() + '+ ELO'
+      : 'Unranked · below 1,000 ELO';
     return '<span class="rank-badge rank-t' + tier + '" style="--rank-color:' + Q.esc(color) + '" title="' + Q.esc(title) + '">' +
       '<span class="rank-dot"></span>' + Q.esc(name) + '</span>';
   };
 
-  // FACEIT-style level cube (Queued brand mark shape) for the 8 ELO rank tiers.
+  // FACEIT-style level cube (Queued brand mark shape) for Level 1-8.
   // extraClass: rank-level-sm / rank-level-xs for compact placements.
   Q.rankLevel = function (p, extraClass) {
     p = p || {};
@@ -266,7 +266,7 @@
     const color = /^#[0-9a-fA-F]{6}$/.test(p.rankColor || '') ? p.rankColor : '#7f95b3';
     const display = tier ? String(tier) : '–';
     const title = tier
-      ? (p.rank || 'Rank') + ' · Level ' + tier + '/8 · ' + (tier * 1000).toLocaleString() + '+ ELO'
+      ? 'Level ' + tier + ' · ' + (tier * 1000).toLocaleString() + '+ ELO'
       : 'Unranked · below 1,000 ELO';
     return '<span class="rank-level rank-t' + tier + (extraClass ? ' ' + extraClass : '') + '" style="--rank-color:' + Q.esc(color) + '" title="' + Q.esc(title) + '" aria-label="' + Q.esc(title) + '">' +
       '<span class="rank-level-cube"><span class="rank-level-k">LVL</span><span class="rank-level-n">' + display + '</span></span></span>';

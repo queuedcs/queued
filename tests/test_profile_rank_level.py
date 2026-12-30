@@ -67,8 +67,10 @@ for needle in ("figure-with-level", "Q.rankLevel(agent, 'rank-level-sm')",
 home_html = text("static/index.html")
 for needle in ("elo-ladder-levels", "elo-lvl-name", "rank-level rank-t1 rank-level-sm",
                "rank-level rank-t8 rank-level-sm", "--rank-color:#4898e6", "--rank-color:#efd48a",
-               "Tier 1 · 1,000 · Recruit", "Tier 8 · 8,000 · Vanguard"):
+               "Level 1 · 1,000 ELO", "Level 8 · 8,000 ELO", ">Level 1</span>", ">Level 8</span>"):
     assert needle in home_html, "index.html home ELO FAQ missing level cube: " + needle
+for gone in ("Recruit", "Contender", "Challenger", "Elite", "Master", "Apex", "Veteran", "Vanguard"):
+    assert gone not in home_html, "index.html still has old level name: " + gone
 assert home_html.count("rank-level-k\">LVL</span>") >= 8, "home FAQ should show all 8 LVL cubes"
 assert "elo-ladder-bar" not in home_html and "elo-ladder-nums" not in home_html
 for needle in (".rank-level-sm {", ".rank-level-xs {", ".name-with-level {", ".compare-card-name {",

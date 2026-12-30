@@ -20,7 +20,7 @@ assert config.STREAK_MIN == 3 and config.RANK_STEP == 1000 and config.RANK_TIERS
 tiers = config.RANKS[1:]
 assert len(tiers) == 8, len(tiers)
 assert [t[0] for t in tiers] == [1000 * i for i in range(1, 9)], [t[0] for t in tiers]
-assert [t[1] for t in tiers] == ["Recruit", "Contender", "Challenger", "Elite", "Master", "Apex", "Veteran", "Vanguard"]
+assert [t[1] for t in tiers] == ["Level 1", "Level 2", "Level 3", "Level 4", "Level 5", "Level 6", "Level 7", "Level 8"]
 # Colors are the former Tier 8-15 palette kept in order for the new Tier 1-8.
 assert [t[2] for t in tiers] == ["#4898e6", "#3989d8", "#2f78c8", "#2567b0", "#1e5896", "#a07d38", "#c8a55e", "#efd48a"]
 assert len({t[1] for t in tiers}) == 8, "rank names must be distinct"
@@ -35,11 +35,11 @@ for i, (threshold, label, color) in enumerate(tiers, 1):
         next_threshold = tiers[i][0]
         assert config.rank_for(next_threshold - 1)[0] == label
         assert config.rank_for(next_threshold)[0] == tiers[i][1]
-assert config.rank_for(8000)[0] == "Vanguard" and config.rank_index(8000) == 8
-assert config.rank_for(99999)[0] == "Vanguard" and config.rank_index(99999) == 8
+assert config.rank_for(8000)[0] == "Level 8" and config.rank_index(8000) == 8
+assert config.rank_for(99999)[0] == "Level 8" and config.rank_index(99999) == 8
 ladder = config.rank_ladder()
 assert len(ladder) == 9 and ladder[0]["tier"] == 0 and ladder[0]["threshold"] == 0
-assert ladder[8] == {"tier": 8, "threshold": 8000, "name": "Vanguard", "color": tiers[7][2]}
+assert ladder[8] == {"tier": 8, "threshold": 8000, "name": "Level 8", "color": tiers[7][2]}
 for mode, result, want in (("solo", "W", 35), ("solo", "L", -35), ("solo", "D", 0),
                            ("duo", "W", 20), ("duo", "L", -50), ("duo", "D", 0),
                            ("solo", "w", 35), ("duo", "l", -50)):
@@ -242,9 +242,9 @@ with db.connect() as conn:
     up8000 = add_user(conn, "76561198001000027", "Top Tier", elo=8000, peak=8000)
     conn.commit()
     top_public = app.user_public(conn, up8000)
-    assert top_public["rank"] == "Vanguard" and top_public["rankTier"] == 8 and top_public["rankColor"] == tiers[7][2]
+    assert top_public["rank"] == "Level 8" and top_public["rankTier"] == 8 and top_public["rankColor"] == tiers[7][2]
     mid_public = app.user_public(conn, STREAK_WIN)
-    assert mid_public["rank"] == "Recruit" and mid_public["rankTier"] == 1 and mid_public["rankColor"] == "#4898e6"
+    assert mid_public["rank"] == "Level 1" and mid_public["rankTier"] == 1 and mid_public["rankColor"] == "#4898e6"
     print("profile streak (3+ wins/losses, ELO total, draws break, private stats): ok")
 
     # ---------- 5. Unified duo-queued streak deltas (+20/-50) + most-played partner records ----------
@@ -305,7 +305,7 @@ with db.connect() as conn:
 
     # ---------- 7. Public config exposes rank ladder + ELO rules ----------
     cfg = app.public_config(conn, False)
-    assert len(cfg["ranks"]) == 9 and cfg["ranks"][8]["name"] == "Vanguard"
+    assert len(cfg["ranks"]) == 9 and cfg["ranks"][8]["name"] == "Level 8"
     assert cfg["eloRules"] == {"start": 1000, "floor": 100, "range": 1000, "soloWin": 35, "soloLoss": -35,
                                "duoWin": 20, "duoLoss": -50, "streakMin": 3}
     print("public config rank ladder + eloRules: ok")
@@ -452,7 +452,7 @@ for needle in ("from config import ELO_RANGE", "host_elo", "guest_elo", "nhi - n
     assert needle in mm_py, "matchmaker.py missing ELO window wiring " + needle
 cfg_py = text("config.py")
 for needle in ("SOLO_WIN = 35", "SOLO_LOSS = -35", "DUO_WIN = 20", "DUO_LOSS = -50", "ELO_RANGE = 1000",
-               "RANK_TIERS = 8", '"Vanguard"', "def rank_index", "def rank_ladder", "def elo_delta"):
+               "RANK_TIERS = 8", '"Level 8"', "def rank_index", "def rank_ladder", "def elo_delta"):
     assert needle in cfg_py, "config.py missing " + needle
 app_js = text("static/js/app.js")
 for needle in ("Q.rankBadge = function", "Q.rankLevel = function", "Q.eloStreak = function", "rank-badge rank-t", "streak-chip",
@@ -480,7 +480,7 @@ assert "rankCounts" in app_py, "app.py /api/leaderboard should return rankCounts
 assert ".rank-count {" in text("static/css/app.css") and ".rank-ladder-item .rank-range { margin-left: auto; }" in text("static/css/app.css"), "app.css missing rank-count pill styles"
 app_js_elo = text("static/js/app.js")
 assert "Math.min(8, Math.floor(elo / 1000))" in app_js_elo and "Math.min(8, Math.round(tier))" in app_js_elo
-assert "Tier ' + tier + '/8" in app_js_elo and "Math.min(15" not in app_js_elo and "/15" not in app_js_elo
+assert "Level ' + tier" in app_js_elo and "Tier ' + tier" not in app_js_elo and "Math.min(15" not in app_js_elo and "/15" not in app_js_elo
 assert "ELO rank designs" not in lb_js, "old 'ELO rank designs' heading still present"
 assert "mode-seg" not in lb_js and "d.pairs" not in lb_js and "Duo ELO" not in lb_js and "No duo pairs" not in lb_js, "duo leaderboard remnants in leaderboard.js"
 assert "Top 10 overall on the unified ladder hold these rewards" not in lb_js, "removed rewards footnote still present"
@@ -507,7 +507,7 @@ for needle in ("+35", "−35", "+20", "−50", "1,000 ELO", "8,000"):
 # Play's Queue up header uses the short subtext (region picker + server status stay on the same row);
 # the 1,000 ELO queue window is documented in the home FAQ chart and How it works.
 assert "within 1,000 ELO" in text("static/index.html") and "within 1,000 ELO" in text("static/how-it-works.html")
-for gone_txt in ("within 3,000 ELO", "3,000 ELO", "15,000", "15 tiers", "Supreme", "Sovereign", "Paragon", "Immortal", "Ascendant", "Mythic"):
+for gone_txt in ("within 3,000 ELO", "15,000", "15 tiers", "Supreme", "Sovereign", "Paragon", "Immortal", "Ascendant", "Mythic"):
     assert gone_txt not in text("static/index.html"), "index still has old 15-tier/3,000 copy: " + gone_txt
     assert gone_txt not in text("static/how-it-works.html"), "how-it-works still has old 15-tier/3,000 copy: " + gone_txt
 lobby_html_elo = text("static/lobby.html")
@@ -516,11 +516,16 @@ assert "Queue up while servers are open" not in lobby_html_elo and "Players are 
 # Home FAQ chart: 8 tiers, former Tier 8-15 colors in order, all glowing.
 idx = text("static/index.html")
 for needle in ("elo-ladder-levels", "elo-lvl-name", "rank-level rank-t1 rank-level-sm",
-               'style="--rank-color:#4898e6"', "Tier 1 · 1,000 · Recruit", "Tier 8 · 8,000 · Vanguard",
-               "8 tiers · every 1,000 ELO", "Matched within 1,000 ELO", "#4898e6", "#efd48a"):
+               'style="--rank-color:#4898e6"', "Level 1 · 1,000 ELO", "Level 8 · 8,000 ELO",
+               '>Level 1</span>', '>Level 8</span>',
+               "8 levels · every 1,000 ELO", "Matched within 1,000 ELO", "#4898e6", "#efd48a"):
     assert needle in idx, "home ELO chart missing " + needle
 for gone in ("elo-ladder-bar", "elo-ladder-nums"):
     assert gone not in idx, "home ELO chart should use level cubes, not old bar/nums: " + gone
+OLD_LEVEL_NAMES = ("Recruit", "Contender", "Challenger", "Elite", "Master", "Apex", "Veteran", "Vanguard")
+for gone in OLD_LEVEL_NAMES:
+    assert gone not in idx, "home ELO chart still uses old level name: " + gone
+    assert gone not in text("static/how-it-works.html"), "how-it-works still uses old level name: " + gone
 assert "Tier 9 ·" not in idx and "15,000" not in idx and "15 tiers" not in idx, "home chart still has tiers above 8"
 for gone in ("#e0559b", "#6ee7a0", "#f25f6b", "#a3e66b", "#f3e8c8", "#9aa9bd"):
     assert gone not in idx, "old/rainbow rank color still in home chart: " + gone
