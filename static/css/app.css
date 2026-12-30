@@ -206,6 +206,9 @@ p { margin: 0 0 14px; color: var(--text-2); }
 .home-signed-in #live-counts { top: -5px; }
 /* Signed-in home only: tighten the gap under the stat row so How it works starts 5px higher. */
 .home-signed-in .hero { padding-bottom: 32px; }
+/* Signed-in home with queue access locked: keep slideshow + stat row aligned exactly like the signed-out home. */
+.home-queue-locked #live-counts { top: -15px; }
+.home-queue-locked .hero { padding-bottom: 37px; }
 .hero-grid > *, .profile-layout > * { min-width: 0; }
 #profile-side > * + * { margin-top: 20px; }
 #live-counts .stat { min-height: 104px; display: flex; flex-direction: column; justify-content: center; padding: 16px 20px; }
@@ -1051,6 +1054,15 @@ tbody tr:hover { background: var(--accent-soft); }
 .code-eye[aria-pressed="true"] .eye-closed { display: block; }
 .home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0; margin-right: auto; }
 .home-access-box { width: auto; max-width: 100%; }
+/* Signed-in home, no access code yet: plain centered notice (no box) that keeps the signed-out hero footprint. */
+.home-access-notice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; max-width: 620px; margin: 0 auto; text-align: center; }
+.home-access-kicker { font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
+.home-access-title { font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: .03em; color: var(--text); }
+.home-access-copy { margin: 0; max-width: 520px; font-size: 16px; line-height: 1.5; color: var(--text-2); }
+.home-access-copy a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.home-access-copy a:hover { color: var(--cyan); }
+@media (min-width: 501px) { .home-access-notice { min-height: 116.6px; } }
+@media (max-width: 500px) { .home-access-notice { gap: 4px; } .home-access-kicker { font-size: 11px; } .home-access-title { font-size: 22px; } .home-access-copy { font-size: 14px; } }
 .access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: .11em; color: var(--text-2); white-space: nowrap; }
 @media (max-width: 480px) { .home-access-box { gap: 8px; } .home-access-box .btn { flex: 1 0 100%; } }
 .invite-box .access-voucher { flex: 1 0 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 2px; }

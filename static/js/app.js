@@ -158,6 +158,13 @@
         '<span class="pill pill-muted">Queue up once</span>' +
         '<span class="tiny muted">Your queue access is active. Queue up once on the Play page to activate your own access code.</span></div>';
     }
+    if (opts.home) {
+      return '<div class="home-access-notice">' +
+        '<span class="home-access-kicker">QUEUE ACCESS LOCKED</span>' +
+        '<strong class="home-access-title">Access code needed</strong>' +
+        '<p class="home-access-copy">Enter an access code from a verified player\'s profile on the <a href="/lobby">Play page</a> to unlock queueing.</p>' +
+      '</div>';
+    }
     return '<div class="invite-box access-box">' +
       '<span class="tiny muted">QUEUE ACCESS LOCKED</span>' +
       '<span class="pill pill-muted">Access code needed</span>' +

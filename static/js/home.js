@@ -22,6 +22,7 @@
 
     if (s.user) {
       document.body.classList.add('home-signed-in');
+      document.body.classList.toggle('home-queue-locked', !s.user.canMatchmake);
       const actions = document.getElementById('hero-actions');
       actions.innerHTML =
         '<a class="btn btn-lg btn-primary" href="/lobby">Open your lobby</a>' +
