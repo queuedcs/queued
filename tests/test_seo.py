@@ -398,8 +398,10 @@ assert "server-addr" not in lobby_js_audit and "DatHost cloud (NA/EU/ASIA)" not 
 assert "access-code gate" not in lobby_js_audit
 assert "CS2 rankings use confirmed Queued matches only" not in lb
 assert "Top 10 overall on the unified ladder hold these rewards" not in lb_js
-assert "Players start at " in lb_js and "players who queue with a duo receive +" in lb_js
-assert "Queued matches players within " in lb_js
+assert "ELO starts at " in lb_js and "; if duo queued you receive +" in lb_js
+assert ". Queued matches players within " in lb_js and " ELO.</p>" in lb_js
+assert "Players start at " not in lb_js and "players who queue with a duo receive +" not in lb_js
+assert "1,000 → 8,000</span>" in lb_js and "1,000 → 8,000 · every 1,000 ELO" not in lb_js
 assert "Rank badges glow from Tier 8" not in lb_js and "Win or loss streaks of" not in lb_js
 assert ".scene-bar { display: flex; align-items: center; justify-content: center;" in home_css
 assert ".lobby-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;" in home_css

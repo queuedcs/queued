@@ -466,9 +466,12 @@ assert ".duo-share {" in text("static/css/app.css") and ".duo-share-head strong 
 assert "Q.eloStreak(d.streak, d.streakDelta)" not in profile_js and "duo ELO" not in profile_js
 lb_js = text("static/js/leaderboard.js")
 for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({ rank: r.name", "Below 1,000 ELO",
-               "/api/leaderboard?region=", "Players start at ", "players who queue with a duo receive +",
-               "Queued matches players within ", "1,000 → 8,000 · every 1,000 ELO", "Number(rules.range) : 1000"):
+               "/api/leaderboard?region=", "ELO starts at ", "; if duo queued you receive +",
+               " for a loss' +", ". Queued matches players within ", " ELO.</p>' +",
+               ">1,000 → 8,000</span>", "Number(rules.range) : 1000"):
     assert needle in lb_js, "leaderboard.js missing " + needle
+for gone_copy in ("Players start at ", "players who queue with a duo receive +", "ELO of each other.</p>", "1,000 → 8,000 · every 1,000 ELO"):
+    assert gone_copy not in lb_js, "leaderboard.js still has old ELO panel copy: " + gone_copy
 assert "15,000" not in lb_js and "Number(rules.range) : 3000" not in lb_js, "leaderboard.js still has old 15-tier / 3,000 range values"
 # ELO Ranks player-count pills between rank name and ELO number, fed by /api/leaderboard rankCounts.
 for needle in ("rankCounts", "rank-count", "rank-range", "' ' + (n === 1 ? 'player' : 'players')", "renderRankLadder();"):
