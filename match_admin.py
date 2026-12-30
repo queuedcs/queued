@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import secrets
 
+from config import ELO_START
 from db import now
 from match_elo import plan_registration, register_match_elo
 
@@ -46,8 +47,8 @@ def create_manual_match(conn, team1: list[str], team2: list[str], region: str = 
             conn.execute(
                 """INSERT INTO match_players
                    (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
-                   VALUES (?,?,?,'',1000,1000,0,0,0,0,0,0,0,0)""",
-                (mid, sid, team),
+                   VALUES (?,?,?,'',?,?,0,0,0,0,0,0,0,0)""",
+                (mid, sid, team, ELO_START, ELO_START),
             )
     register_match_elo(conn, mid, plan)
     conn.commit()

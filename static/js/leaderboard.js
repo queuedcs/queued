@@ -63,7 +63,7 @@
     const abs = function (v, fallback) { const n = Number(v); return isFinite(n) ? Math.abs(n) : fallback; };
     el.innerHTML = '<div class="panel"><div class="panel-head"><h3>ELO Ranks</h3>' +
       '<span class="pill pill-muted">1,000 → 8,000</span></div>' +
-      '<p class="tiny muted" style="margin:0 0 12px">ELO starts at ' + Q.fmt(isFinite(Number(rules.start)) ? Number(rules.start) : 1000) +
+      '<p class="tiny muted" style="margin:0 0 12px">ELO starts at ' + Q.fmt(isFinite(Number(rules.start)) ? Number(rules.start) : 3500) +
       '. Wins are +' + abs(rules.soloWin, 35) + ' and losses −' + abs(rules.soloLoss, 35) +
       '; if duo queued you receive +' + abs(rules.duoWin, 20) + ' for a win and −' + abs(rules.duoLoss, 50) + ' for a loss' +
       '. Queued matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 1000) +

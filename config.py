@@ -237,7 +237,7 @@ def rank_rewards() -> list[dict]:
 
 
 # ---- ELO rules (single source of truth for server, UI and owner console) ----
-ELO_START = 1000            # every account starts at 1,000 ELO (Tier 1)
+ELO_START = 3500            # every account starts at 3,500 ELO (Level 3)
 ELO_FLOOR = 100             # ELO can never drop below 100
 ELO_RANGE = 1000            # queue only matches individuals within 1,000 ELO of each other
 SOLO_WIN = 35               # solo-queued player: flat +35 win / -35 loss on their ELO

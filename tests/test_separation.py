@@ -90,24 +90,24 @@ with db.connect() as conn:
     h.finalize_match(conn, "solo1")
     elo_after_solo = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (A,)).fetchone()
     print("after solo finalize:", dict(elo_after_solo))
-    assert elo_after_solo["elo"] == 1035
+    assert elo_after_solo["elo"] == 3535
     h.finalize_match(conn, "duo1")
     elo_a_duo = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
     elo_b_duo = conn.execute("SELECT elo FROM users WHERE steamid64=?", (B,)).fetchone()["elo"]
     print("after duo finalize on the SAME ELO ladder: A =", elo_a_duo, "B =", elo_b_duo)
-    assert elo_a_duo == 1055 and elo_b_duo == 1020, "duo win = +20 on each duo player's own ELO"
+    assert elo_a_duo == 3555 and elo_b_duo == 3520, "duo win = +20 on each duo player's own ELO"
     assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0, "no separate duo-pair ELO rows"
     mp_duo = {r["steamid64"]: dict(r) for r in conn.execute("SELECT * FROM match_players WHERE match_id='duo1'")}
-    assert mp_duo[A]["elo_before"] == 1035 and mp_duo[A]["elo_after"] == 1055
-    assert mp_duo[B]["elo_before"] == 1000 and mp_duo[B]["elo_after"] == 1020
+    assert mp_duo[A]["elo_before"] == 3535 and mp_duo[A]["elo_after"] == 3555
+    assert mp_duo[B]["elo_before"] == 3500 and mp_duo[B]["elo_after"] == 3520
 
     # Double-finalize is a no-op: ELO and history do not move twice.
     hist_before = conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0]
     h.finalize_match(conn, "solo1")
     h.finalize_match(conn, "duo1")
     assert conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0] == hist_before
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1055
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (B,)).fetchone()["elo"] == 1020
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 3555
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (B,)).fetchone()["elo"] == 3520
     print("double finalize: no extra ELO")
 
     # One unified leaderboard: no solo/duo toggle; mode param is ignored for compatibility.
@@ -122,10 +122,10 @@ with db.connect() as conn:
     by_sid = {p["steamid64"]: p for p in ladder["players"]}
     alpha = by_sid[A]
     print("unified ladder Alpha:", {k: alpha[k] for k in ("elo", "matches", "wins", "winrate", "reward")})
-    assert alpha["elo"] == 1055 and alpha["matches"] == 5 and alpha["wins"] == 3, alpha
+    assert alpha["elo"] == 3555 and alpha["matches"] == 5 and alpha["wins"] == 3, alpha
     assert alpha["reward"] == "Glock-18 | Water Elemental (FT)"
     bravo = by_sid[B]
-    assert bravo["elo"] == 1020 and bravo["matches"] == 2 and bravo["wins"] == 1, bravo
+    assert bravo["elo"] == 3520 and bravo["matches"] == 2 and bravo["wins"] == 1, bravo
     ladder_names = [p["display_name"] for p in ladder["players"]]
     print("zero-match players excluded:", "Echo Zero" not in ladder_names, ladder_names)
     assert "Echo Zero" not in ladder_names
@@ -263,7 +263,7 @@ with db.connect() as conn:
     state = conn.execute("SELECT state FROM matches WHERE id='M1'").fetchone()["state"]
     print("server result:", msg, status, "state", state, "elo", elo_a, elo_b)
     assert status == 200 and state == "finished"
-    assert elo_a == elo_before_report + 35 and elo_b == 985
+    assert elo_a == elo_before_report + 35 and elo_b == 3485
 
     # A repeated server result cannot finalize twice.
     msg2, status2 = h3.apply_server_result(conn, "M1", {
@@ -311,7 +311,7 @@ with db.connect() as conn:
     elo_c = conn.execute("SELECT elo FROM users WHERE steamid64=?", (C,)).fetchone()["elo"]
     elo_d = conn.execute("SELECT elo FROM users WHERE steamid64=?", (D,)).fetchone()["elo"]
     print("manual duo server result on unified ELO: C =", elo_c, "D =", elo_d)
-    assert elo_c == 1020 and elo_d == 985, (elo_c, elo_d)
+    assert elo_c == 3520 and elo_d == 3485, (elo_c, elo_d)
     assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0
 
     # A late player report completes a match when the server result is ready

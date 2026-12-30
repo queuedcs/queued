@@ -11,7 +11,7 @@ import time
 
 import cs2_rcon
 import locations
-from config import ELO_RANGE
+from config import ELO_RANGE, ELO_START
 from db import connect, now
 from match_elo import pair_key_for, register_match
 
@@ -201,8 +201,8 @@ def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
             conn.execute(
                 """INSERT INTO match_players
                    (match_id,steamid64,team,result,elo_before,elo_after,kills,deaths,assists,adr,hs_pct,kast,rating,confirmed)
-                   VALUES (?,?,?,'',1000,1000,0,0,0,0,0,0,0,0)""",
-                (mid, p["steamid64"], team),
+                   VALUES (?,?,?,'',?,?,0,0,0,0,0,0,0,0)""",
+                (mid, p["steamid64"], team, ELO_START, ELO_START),
             )
     # Pre-match ELO registration: duo pairs get +20/-50, solo players +35/-35.
     register_match(conn, mid, mode, pair_key, [p["steamid64"] for p in players])
@@ -369,11 +369,11 @@ def _queue_unit(row: dict) -> tuple[list[tuple[str, int]], bool] | None:
         return None
     mode = str(row.get("mode") or "solo")
     guest = str(row.get("guest") or "")
-    host_elo = int(row.get("host_elo", row.get("elo", 1000)) or 0)
+    host_elo = int(row.get("host_elo", row.get("elo", ELO_START)) or 0)
     if mode == "duo":
         if not guest:
             return None
-        guest_elo = int(row.get("guest_elo", 1000) or 0)
+        guest_elo = int(row.get("guest_elo", ELO_START) or 0)
         return [(host, host_elo), (guest, guest_elo)], True
     if guest:
         return None

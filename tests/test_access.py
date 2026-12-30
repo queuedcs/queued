@@ -241,8 +241,10 @@ with db.connect() as conn:
              "test_steamid": [CALLBACK_OK]},
         )
         assert st == 302 and cap["loc"].startswith("/lobby?inv=")
-        row = conn.execute("SELECT invited_by FROM users WHERE steamid64=?", (CALLBACK_OK,)).fetchone()
+        row = conn.execute("SELECT invited_by, elo, peak_elo FROM users WHERE steamid64=?", (CALLBACK_OK,)).fetchone()
         assert row and row["invited_by"] == GATED
+        assert row["elo"] == 3500 and row["peak_elo"] == 3500, "new accounts must start at 3,500 ELO (Level 3)"
+        assert app.rank_index(row["elo"]) == 3 and app.rank_for(row["elo"])[0] == "Level 3"
         st, cap, raw = call(
             "steam_callback",
             {"next": ["/lobby?inv=" + FRIEND_CODE], "openid.response_nonce": ["acc-nonce-2"],

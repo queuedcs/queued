@@ -1707,7 +1707,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         name = prof.get("display_name") or "Player"
         rank = prof.get("rank") or "Unranked"
-        elo = prof.get("elo") or 1000
+        elo = prof.get("elo") or ELO_START
         region = prof.get("region") or "NA"
         slug = prof.get("vanity") or prof.get("steamid64") or ident
         path = "/u/" + urllib.parse.quote(str(slug), safe="")
@@ -3245,8 +3245,8 @@ class Handler(BaseHTTPRequestHandler):
                     code = secrets.token_hex(4).upper()
                 conn.execute(
                     """INSERT INTO users (steamid64, qid, invite_code, invited_by, display_name,
-                                          avatar, country, steam_profile_url, created_at, last_seen_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                                          avatar, country, steam_profile_url, elo, peak_elo, created_at, last_seen_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         steamid,
                         qid,
@@ -3256,6 +3256,8 @@ class Handler(BaseHTTPRequestHandler):
                         str(profile.get("avatar") or "")[:300],
                         str(profile.get("country") or "")[:8],
                         str(profile.get("steam_profile_url") or "")[:300],
+                        ELO_START,
+                        ELO_START,
                         now(),
                         now(),
                     ),

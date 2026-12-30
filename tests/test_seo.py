@@ -304,6 +304,7 @@ for needle in (
     "The map pool is Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone",
     "ELO never drops below 100",
     "draws are 0 ELO",
+    "everyone starts at 3,500 ELO (Level 3)",
     "from Level 1 at 1,000 to Level 8 at 8,000",
     "Matchmaking pairs players within 1,000 ELO of one another",
     "8 levels from 1,000 Level 1 to 8,000 Level 8, one per 1,000 ELO",
@@ -352,8 +353,12 @@ for needle in (
     "Solo and duo queue are both live",
     "matchmaking places the pair together on the same team",
     "ELO never drops below 100",
+    "Everyone starts at 3,500 ELO (Level 3)",
+    "everyone starts at 3,500 ELO (Level 3)",
 ):
     assert needle in hiw, "how-it-works missing verified rule: " + needle
+for bad_start in ("everyone starts at 1,000", "You start at 1,000", "everyone starts at 1,000 ELO"):
+    assert bad_start not in hiw and bad_start not in (ROOT / "static" / "index.html").read_text(encoding="utf-8"), "old 1,000 starting ELO copy still present: " + bad_start
 for bad in ("01 / ", "02 / ", "03 / ", "04 / ", "05 / ", "06 / "):
     assert bad not in hiw, "how-it-works card titles should not have number prefixes: " + bad
 for old in (

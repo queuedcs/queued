@@ -14,7 +14,8 @@ import matchmaker  # noqa: E402
 from db import rowdict  # noqa: E402
 
 # ---------- 1. Constants + rank ladder (8 designs, one per 1,000 ELO up to 8,000) ----------
-assert (config.ELO_START, config.ELO_FLOOR, config.ELO_RANGE) == (1000, 100, 1000)
+assert (config.ELO_START, config.ELO_FLOOR, config.ELO_RANGE) == (3500, 100, 1000)
+assert config.rank_index(config.ELO_START) == 3 and config.rank_for(config.ELO_START)[0] == "Level 3"
 assert (config.SOLO_WIN, config.SOLO_LOSS, config.DUO_WIN, config.DUO_LOSS) == (35, -35, 20, -50)
 assert config.STREAK_MIN == 3 and config.RANK_STEP == 1000 and config.RANK_TIERS == 8
 tiers = config.RANKS[1:]
@@ -289,24 +290,24 @@ with db.connect() as conn:
     assert dd["streak"] == 3 and dd["streakDelta"] == 60 and dd["duoPct"] == 100.0, (dd["streak"], dd["streakDelta"], dd["duoPct"])
     print("unified duo-queued streak deltas (+20/-50) + most-played partner records: ok")
 
-    # ---------- 6. Badges follow the 1K..8K rank milestones (no unreachable >8K badges) ----------
+    # ---------- 6. Badges follow the 4K/6K/8K milestones above the 3,500 start ----------
     badge_ids = [b["id"] for b in badges.BADGES]
-    for old in ("elo-1150", "elo-1300", "elo-1500", "elo-1750", "elo-12000", "elo-15000"):
+    for old in ("elo-1150", "elo-1300", "elo-1500", "elo-1750", "elo-2000", "elo-12000", "elo-15000"):
         assert old not in badge_ids, old
-    for want in ("elo-2000", "elo-4000", "elo-8000"):
+    for want in ("elo-4000", "elo-6000", "elo-8000"):
         assert want in badge_ids, want
     assert len(badge_ids) == 18, len(badge_ids)
     top_badges = {b["id"]: b["earned"] for b in badges.compute_badges(conn, up8000)}
-    for want in ("elo-2000", "elo-4000", "elo-8000"):
+    for want in ("elo-4000", "elo-6000", "elo-8000"):
         assert top_badges[want] is True, want
     low_badges = {b["id"]: b["earned"] for b in badges.compute_badges(conn, W1)}
-    assert low_badges["elo-2000"] is False and "elo-15000" not in low_badges
-    print("ELO milestone badges aligned to 2K/4K/8K: ok")
+    assert low_badges["elo-4000"] is False and "elo-2000" not in low_badges and "elo-15000" not in low_badges
+    print("ELO milestone badges aligned to 4K/6K/8K: ok")
 
     # ---------- 7. Public config exposes rank ladder + ELO rules ----------
     cfg = app.public_config(conn, False)
     assert len(cfg["ranks"]) == 9 and cfg["ranks"][8]["name"] == "Level 8"
-    assert cfg["eloRules"] == {"start": 1000, "floor": 100, "range": 1000, "soloWin": 35, "soloLoss": -35,
+    assert cfg["eloRules"] == {"start": 3500, "floor": 100, "range": 1000, "soloWin": 35, "soloLoss": -35,
                                "duoWin": 20, "duoLoss": -50, "streakMin": 3}
     print("public config rank ladder + eloRules: ok")
 
@@ -447,12 +448,12 @@ assert "duo_pairs" not in app_py, "app.py must not use the old separate duo-pair
 for needle in ("AND m.mode IN ('solo','duo')", "ONE unified leaderboard", "same ELO"):
     assert needle in app_py, "app.py missing unified ladder wiring " + needle
 mm_py = text("matchmaker.py")
-for needle in ("from config import ELO_RANGE", "host_elo", "guest_elo", "nhi - nlo <= elo_range", "max(elos) - min(elos) > ELO_RANGE",
+for needle in ("from config import ELO_RANGE, ELO_START", "host_elo", "guest_elo", "nhi - nlo <= elo_range", "max(elos) - min(elos) > ELO_RANGE",
                "pick_compatible(candidates, blocked_pairs(conn), 10, ELO_RANGE)", "team_split(units)"):
     assert needle in mm_py, "matchmaker.py missing ELO window wiring " + needle
 cfg_py = text("config.py")
 for needle in ("SOLO_WIN = 35", "SOLO_LOSS = -35", "DUO_WIN = 20", "DUO_LOSS = -50", "ELO_RANGE = 1000",
-               "RANK_TIERS = 8", '"Level 8"', "def rank_index", "def rank_ladder", "def elo_delta"):
+               "ELO_START = 3500", "RANK_TIERS = 8", '"Level 8"', "def rank_index", "def rank_ladder", "def elo_delta"):
     assert needle in cfg_py, "config.py missing " + needle
 app_js = text("static/js/app.js")
 for needle in ("Q.rankBadge = function", "Q.rankLevel = function", "Q.eloStreak = function", "rank-badge rank-t", "streak-chip",
@@ -468,7 +469,7 @@ lb_js = text("static/js/leaderboard.js")
 for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankLevel({ rank: r.name", "rank-ladder-name", "Below 1,000 ELO",
                "/api/leaderboard?region=", "ELO starts at ", "; if duo queued you receive +",
                " for a loss' +", ". Queued matches players within ", " ELO.</p>' +",
-               ">1,000 → 8,000</span>", "Number(rules.range) : 1000"):
+               ">1,000 → 8,000</span>", "Number(rules.range) : 1000", "Number(rules.start) : 3500"):
     assert needle in lb_js, "leaderboard.js missing " + needle
 for gone_copy in ("Players start at ", "players who queue with a duo receive +", "ELO of each other.</p>", "1,000 → 8,000 · every 1,000 ELO"):
     assert gone_copy not in lb_js, "leaderboard.js still has old ELO panel copy: " + gone_copy
@@ -542,7 +543,7 @@ for needle in (".elo-ladder-levels {", ".elo-lvl .rank-level {", ".rank-level.ra
                ".faq-no, .faq-yes, .faq-region-hi {", ".faq-client-action {"):
     assert needle in css, "app.css missing chart/FAQ style " + needle
 badges_py = text("badges.py")
-for needle in ('"elo-2000"', '"elo-4000"', '"elo-8000"', "8,000 peak ELO",
+for needle in ('"elo-4000"', '"elo-6000"', '"elo-8000"', "4,000 peak ELO", "6,000 peak ELO", "8,000 peak ELO",
                "AND m.mode IN ('solo','duo')"):
     assert needle in badges_py, "badges.py missing " + needle
 for gone_badge in ('"elo-12000"', '"elo-15000"', "12,000 peak ELO", "15,000 peak ELO", "Immortal", "Supreme"):

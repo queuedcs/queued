@@ -16,11 +16,12 @@
     c.scale(dpr, dpr);
     c.clearRect(0, 0, w, h);
     const accent = css('--accent'), line = css('--line'), muted = css('--muted');
-    const values = history.slice().reverse().map(function (p) { return Number(p.elo) || 1000; });
-    if (currentElo != null) values.push(Number(currentElo) || 1000);
+    const startElo = Number((Q.session && Q.session.config && Q.session.config.eloRules && Q.session.config.eloRules.start) || 3500);
+    const values = history.slice().reverse().map(function (p) { return Number(p.elo) || startElo; });
+    if (currentElo != null) values.push(Number(currentElo) || startElo);
     const pad = 26;
-    const min = values.length ? Math.min.apply(null, values) - 40 : 960;
-    const max = values.length ? Math.max.apply(null, values) + 40 : 1040;
+    const min = values.length ? Math.min.apply(null, values) - 40 : startElo - 40;
+    const max = values.length ? Math.max.apply(null, values) + 40 : startElo + 40;
     // Grid
     c.strokeStyle = line; c.lineWidth = 1;
     for (let i = 0; i <= 3; i++) {
