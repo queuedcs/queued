@@ -53,9 +53,11 @@ def handler(path="/", headers=None):
 # 1. Static home metadata, FAQ structured data and the simple branded share card.
 home = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 for needle in (
-    'property="og:title" content="Queued — Solo Queue Ranked Matchmaking"',
-    'property="og:description" content="Solo queue ranked matchmaking system. Verified Steam accounts, real 5v5 matches, real ELO."',
-    'name="twitter:title" content="Queued — Solo Queue Ranked Matchmaking"',
+    'property="og:title" content="Queued — CS2 Solo Queue Ranked Matchmaking and Free CS2 Skins"',
+    'property="og:description" content="CS2 solo queue ranked matchmaking with verified Steam accounts, real 5v5 matches, real ELO, and free CS2 skins for top ladder players."',
+    'name="twitter:title" content="Queued — CS2 Solo Queue Ranked Matchmaking and Free CS2 Skins"',
+    '<title>Queued · CS2 Solo Queue Ranked Matchmaking and Free CS2 Skins</title>',
+    '<meta name="keywords" content="Queued, CS2 solo queue, Counter-Strike 2 ranked matchmaking, free CS2 skins,',
     'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"',
     'name="twitter:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"',
     'property="og:image:type" content="image/jpeg"',
@@ -196,8 +198,8 @@ assert "['/leaderboard', 'Rankings']" not in app_js and "['/compare', 'Compare']
 assert "['/leaderboard', 'Leaderboards']" not in app_js and ">Leaderboards</a>" not in app_js, "Leaderboards plural still in nav/footer"
 print("Leaderboard + Players tab labels: ok")
 
-# Global footer tagline uses "ranked matchmaking platform" and ends with "real rewards".
-assert "Invite-only solo queue ranked matchmaking platform. Verified Steam identities, real matches, real rewards.</div>" in app_js, "footer tagline missing 'ranked matchmaking platform' / 'real rewards'"
+# Global footer tagline uses "ranked matchmaking platform" and carries the free CS2 skins phrase.
+assert "Invite-only solo queue ranked matchmaking platform. Verified Steam identities, real matches, real ELO, and free CS2 skins for top Counter-Strike 2 ladder players.</div>" in app_js, "footer tagline missing free CS2 skins phrase"
 assert "real matches, real stats." not in app_js and "Invite-only solo queue ranking platform." not in app_js, "old footer tagline still present"
 footer_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 assert ".footer-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }" in footer_css, "footer row should be centered"
@@ -223,8 +225,9 @@ print("Friends moved from header nav into account dropdown: ok")
 assert "Solo first. Community always." not in home
 assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Honest, Trust, Clarity</h2>' in home
 assert "No 5-stacks required" not in home
-assert '<div class="eyebrow">STEAM VERIFIED • ACCESS CODE • SOLO QUEUE RANKED • REWARDS</div>' in home
+assert '<div class="eyebrow">STEAM VERIFIED • ACCESS CODE • SOLO QUEUE RANKED • FREE SKINS</div>' in home
 assert "STEAM VERIFICATION • ACCESS CODE NEEDED" not in home
+assert "SOLO QUEUE RANKED • REWARDS" not in home
 assert "Invite-only · Verified Steam · Solo queue" not in home
 for label in ("SOLO", "VOUCH CHAIN", "PROFILE", "VERIFIED", "5V5", "DATA"):
     assert '<div class="num">' + label + '</div>' in home, "home card kicker missing " + label
@@ -386,6 +389,27 @@ for name in ("signin.html", "lobby.html", "match.html", "account.html", "friends
     assert 'name="robots" content="noindex,nofollow"' in html, name + " should be noindex"
 print("content page metadata + app noindex: ok")
 
+# Free CS2 skin SEO: keywords on every page, public descriptions and visible copy carry the phrases.
+SKIN_KWS = ("free CS2 skins", "free Counter-Strike 2 skins", "free Counter-Strike skins",
+            "free counterstrike skins", "free skins", "CS2 skin rewards", "Counter-Strike 2 skins")
+for page_path in sorted((ROOT / "static").glob("*.html")):
+    page_text = page_path.read_text(encoding="utf-8")
+    head = page_text.split("</head>", 1)[0]
+    kw_match = re.search(r'<meta name="keywords" content="([^"]*)">', head)
+    assert kw_match, page_path.name + " missing meta keywords"
+    for kw in SKIN_KWS:
+        assert kw in kw_match.group(1), page_path.name + " keywords missing " + kw
+for name in ("index.html", "how-it-works.html", "leaderboard.html", "forum.html", "profile.html"):
+    page_text = (ROOT / "static" / name).read_text(encoding="utf-8")
+    desc_match = re.search(r'<meta name="description" content="([^"]*)">', page_text)
+    assert desc_match and "free CS2 skins" in desc_match.group(1), name + " description missing free CS2 skins"
+    assert 'rel="canonical" href="https://www.queuedcs.com/' in page_text
+assert "At season end, the top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in home
+assert "The top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in hiw
+assert "The top 10 players at season end earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in lb
+assert "Talk free CS2 skins, Counter-Strike 2 skin rewards and everything else with the community." in fo
+print("free CS2 skins SEO copy + keywords across pages: ok")
+
 # Front-end content audit (final copy pass).
 assert "Frames and backgrounds change how your profile looks" not in (ROOT / "static" / "shop.html").read_text(encoding="utf-8")
 forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
@@ -514,6 +538,9 @@ assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.
 assert 'property="og:image:alt" content="Queued — solo queue ranked matchmaking system"' in body
 assert 'name="twitter:image:alt" content="Queued — solo queue ranked matchmaking system"' in body
 assert "Solo queue ranked matchmaking system." in body
+assert '<meta name="keywords" content="' in body and "free CS2 skins" in body
+assert "Top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in body
+assert body.count('name="keywords"') == 1, "dynamic profile meta should replace static keywords"
 h, cap = handler("/u/no-such-player")
 h.do_GET()
 assert cap["status"] == 404 and "noindex" in cap["body"] and "Profile not found" in cap["body"]

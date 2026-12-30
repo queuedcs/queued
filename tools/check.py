@@ -43,7 +43,8 @@ check((STATIC / "assets" / "steam.svg").is_file(), "official Steam logo asset mi
 lobby_html = (STATIC / "lobby.html").read_text(encoding="utf-8").lower()
 check('id="lobby-code"' not in lobby_html and "join by code" not in lobby_html, "lobby code join UI still present")
 home = (STATIC / "index.html").read_text(encoding="utf-8")
-check("<title>Queued" in home and "cs2" not in home.split('<section class="section"')[0].lower(),
+home_body = home.split("</head>", 1)[-1]
+check("<title>Queued" in home and "cs2" not in home_body.split('<section class="section"')[0].lower(),
       "brand/hero should say Queued, not CS2")
 check("steam.svg" in (STATIC / "js" / "app.js").read_text(encoding="utf-8"), "Steam button missing official mark")
 check((STATIC / "upgrade.html").is_file() and (STATIC / "js" / "upgrade.js").is_file(), "upgrade page missing")

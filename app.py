@@ -150,6 +150,11 @@ def ticket_replies_for(conn, ticket_id: str, include_internal: bool = False) -> 
 
 SEO_IMAGE_PATH = "/assets/og-card-v2.jpg"
 OG_IMAGE_ALT = "Queued — solo queue ranked matchmaking system"
+SEO_KEYWORDS = (
+    "Queued, CS2 solo queue, Counter-Strike 2 ranked matchmaking, free CS2 skins, "
+    "free Counter-Strike 2 skins, free Counter-Strike skins, free counterstrike skins, "
+    "free skins, CS2 skin rewards, Counter-Strike 2 skins, CS2 skins, CS2 ELO ladder"
+)
 
 PUBLIC_PAGES = {
     "/": "index.html",
@@ -177,15 +182,18 @@ def absolute_url(path: str) -> str:
 
 
 def meta_tags(title: str, description: str, path: str, og_type: str = "website",
-              robots: str = "index,follow", image: str = SEO_IMAGE_PATH, extra: str = "") -> str:
+              robots: str = "index,follow", image: str = SEO_IMAGE_PATH, extra: str = "",
+              keywords: str = "") -> str:
     """Open Graph + Twitter Card + canonical tags for link previews and search snippets."""
     esc = lambda value: html_lib.escape(str(value or ""), quote=True)
     url = esc(absolute_url(path))
     img = esc(absolute_url(image))
     title_e = esc(title)
     desc_e = esc(description)
+    kw_e = esc(keywords or SEO_KEYWORDS)
     tags = [
         f'<meta name="description" content="{desc_e}">',
+        f'<meta name="keywords" content="{kw_e}">',
         f'<meta name="robots" content="{esc(robots)}">',
         f'<link rel="canonical" href="{url}">',
         '<meta property="og:site_name" content="Queued">',
@@ -225,7 +233,7 @@ def apply_page_meta(html: str, title: str, meta: str) -> str:
     html = re.sub(r"<title>.*?</title>", "<title>" + html_lib.escape(title, quote=False) + "</title>",
                   html, count=1, flags=re.S | re.I)
     html = re.sub(
-        r'\n?\s*<(?:meta|link)\s+(?:name|property|rel)="(?:description|robots|canonical|og:[^"]*|twitter:[^"]*)"[^>]*>',
+        r'\n?\s*<(?:meta|link)\s+(?:name|property|rel)="(?:description|keywords|robots|canonical|og:[^"]*|twitter:[^"]*)"[^>]*>',
         "", html, flags=re.I,
     )
     return html.replace("</head>", meta + verification_meta() + "\n</head>", 1)
@@ -1736,14 +1744,14 @@ class Handler(BaseHTTPRequestHandler):
         slug = prof.get("vanity") or prof.get("steamid64") or ident
         path = "/u/" + urllib.parse.quote(str(slug), safe="")
         title = f"{name} · {rank} · {elo} ELO · Queued"
-        desc = f"{name}'s Queued profile — {rank}, {elo} ELO, {region} region. Solo queue ranked matchmaking system."
+        desc = f"{name}'s Queued profile — {rank}, {elo} ELO, {region} region. Solo queue ranked matchmaking system. Free CS2 skins as seasonal Counter-Strike 2 skin rewards."
         meta = meta_tags(title, desc, path, og_type="profile", robots="index,follow")
         html = apply_page_meta(html, title, meta)
         ssr = (
             '<div class="panel"><div class="eyebrow">Queued player profile</div>'
             f'<h1 style="font-size:clamp(28px,4vw,42px)">{html_lib.escape(name)}</h1>'
             f'<p>{html_lib.escape(rank)} · {int(elo)} ELO · {html_lib.escape(str(region))} region</p>'
-            '<p class="tiny muted">Full CS2 match stats, ELO history, reputation and inventory load in the browser.</p>'
+            '<p class="tiny muted">Full CS2 match stats, ELO history, reputation and inventory load in the browser. Top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards.</p>'
             f'<a class="btn btn-sm btn-primary" href="/signin?next={urllib.parse.quote(path, safe="/")}">Sign in with Steam</a></div>'
         )
         html = re.sub(
