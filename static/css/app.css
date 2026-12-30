@@ -902,6 +902,10 @@ tbody tr:hover { background: var(--accent-soft); }
 .rank-level.rank-t7 { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--rank-color) 52%, transparent)); }
 .rank-level.rank-t8 { filter: drop-shadow(0 0 15px color-mix(in srgb, var(--rank-color) 62%, transparent)); }
 /* Compact level cubes for cards, lists, tables and stages. */
+.rank-level-md { width: 48px; height: 50px; padding: 2px; clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
+.rank-level-md .rank-level-cube { gap: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+.rank-level-md .rank-level-k { font-size: 7.5px; letter-spacing: .15em; }
+.rank-level-md .rank-level-n { font-size: 24px; }
 .rank-level-sm { width: 40px; height: 42px; padding: 2px; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
 .rank-level-sm .rank-level-cube { gap: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 .rank-level-sm .rank-level-k { font-size: 6.5px; letter-spacing: .14em; }
@@ -924,17 +928,17 @@ tbody tr:hover { background: var(--accent-soft); }
   font-family: var(--font-display); font-size: 15px; font-weight: 700;
   letter-spacing: .09em; text-transform: uppercase; color: var(--text);
 }
-.figure-with-level { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
-.figure-with-level .rank-level { flex: none; }
+/* PFP stays dead-center in the queue slot; the level cube floats to its right without shifting it. */
+.figure-with-level { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.figure-with-level > .rank-level {
+  position: absolute; left: calc(50% + 50px); top: 50%; transform: translateY(-50%);
+  margin: 0; z-index: 2; pointer-events: auto;
+}
 .friend-name-line { display: flex !important; align-items: center; gap: 7px; min-width: 0; }
 .friend-name-line .rank-level { flex: none; }
 .elo-ladder-levels { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px 6px; margin-top: 12px; }
-.elo-lvl { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.elo-lvl { display: flex; align-items: center; justify-content: center; min-width: 0; }
 .elo-lvl .rank-level { flex: none; }
-.elo-lvl-name {
-  max-width: 100%; overflow: hidden; font-family: var(--font-display); font-size: 9px; font-weight: 700;
-  letter-spacing: .08em; line-height: 1.1; text-transform: uppercase; color: var(--muted); white-space: nowrap;
-}
 @media (max-width: 640px) {
   .elo-ladder-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
   .rank-ladder-name { font-size: 13px; }

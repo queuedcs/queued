@@ -60,23 +60,27 @@ lb_js = text("static/js/leaderboard.js")
 for needle in ("Q.rankLevel({ rank: r.name", "rank-level-sm", "rank-ladder-name"):
     assert needle in lb_js, "leaderboard.js missing level cube in ELO Ranks: " + needle
 lobby_js = text("static/js/lobby.js")
-for needle in ("figure-with-level", "Q.rankLevel(agent, 'rank-level-sm')",
-               "Q.rankLevel(l.pendingInvite, 'rank-level-sm')",
+for needle in ("figure-with-level", "Q.rankLevel(agent, 'rank-level-md')",
+               "Q.rankLevel(l.pendingInvite, 'rank-level-md')",
                "friend-name-line", "Q.rankLevel(f, 'rank-level-xs')"):
     assert needle in lobby_js, "lobby.js missing Play level cube placement: " + needle
 home_html = text("static/index.html")
-for needle in ("elo-ladder-levels", "elo-lvl-name", "rank-level rank-t1 rank-level-sm",
+for needle in ("elo-ladder-levels", "rank-level rank-t1 rank-level-sm",
                "rank-level rank-t8 rank-level-sm", "--rank-color:#4898e6", "--rank-color:#efd48a",
-               "Level 1 · 1,000 ELO", "Level 8 · 8,000 ELO", ">Level 1</span>", ">Level 8</span>"):
+               "Level 1 · 1,000 ELO", "Level 8 · 8,000 ELO", 'title="Level 1 ', 'title="Level 8 '):
     assert needle in home_html, "index.html home ELO FAQ missing level cube: " + needle
-for gone in ("Recruit", "Contender", "Challenger", "Elite", "Master", "Apex", "Veteran", "Vanguard"):
-    assert gone not in home_html, "index.html still has old level name: " + gone
+for gone in ("Recruit", "Contender", "Challenger", "Elite", "Master", "Apex", "Veteran", "Vanguard", "elo-lvl-name"):
+    assert gone not in home_html, "index.html still has old level name or text under icons: " + gone
+how_html = text("static/how-it-works.html")
+assert "elo-lvl-name" not in how_html and "elo-ladder-bar" not in how_html
 assert home_html.count("rank-level-k\">LVL</span>") >= 8, "home FAQ should show all 8 LVL cubes"
 assert "elo-ladder-bar" not in home_html and "elo-ladder-nums" not in home_html
-for needle in (".rank-level-sm {", ".rank-level-xs {", ".name-with-level {", ".compare-card-name {",
-               ".rank-ladder-name {", ".figure-with-level {", ".friend-name-line {",
-               ".elo-ladder-levels {", ".elo-lvl-name {"):
+for needle in (".rank-level-md {", ".rank-level-sm {", ".rank-level-xs {", ".name-with-level {", ".compare-card-name {",
+               ".rank-ladder-name {", ".figure-with-level {", ".figure-with-level > .rank-level {",
+               "position: absolute; left: calc(50% + 50px); top: 50%; transform: translateY(-50%);",
+               ".friend-name-line {", ".elo-ladder-levels {", ".elo-lvl {"):
     assert needle in css, "app.css missing level cube placement style: " + needle
+assert ".elo-lvl-name" not in css
 
 print("rank level cube + ELO platters + Player info SteamID + shared placements: ok")
 print("PROFILE RANK LEVEL TEST: ALL PASS")

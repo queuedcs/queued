@@ -515,11 +515,11 @@ assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb t
 assert "Queue up while servers are open" not in lobby_html_elo and "Players are matched only with others within 3,000 ELO" not in lobby_html_elo
 # Home FAQ chart: 8 tiers, former Tier 8-15 colors in order, all glowing.
 idx = text("static/index.html")
-for needle in ("elo-ladder-levels", "elo-lvl-name", "rank-level rank-t1 rank-level-sm",
+for needle in ("elo-ladder-levels", "rank-level rank-t1 rank-level-sm",
                'style="--rank-color:#4898e6"', "Level 1 · 1,000 ELO", "Level 8 · 8,000 ELO",
-               '>Level 1</span>', '>Level 8</span>',
                "8 levels · every 1,000 ELO", "Matched within 1,000 ELO", "#4898e6", "#efd48a"):
     assert needle in idx, "home ELO chart missing " + needle
+assert "elo-lvl-name" not in idx, "home FAQ icons should not have Level text underneath"
 for gone in ("elo-ladder-bar", "elo-ladder-nums"):
     assert gone not in idx, "home ELO chart should use level cubes, not old bar/nums: " + gone
 OLD_LEVEL_NAMES = ("Recruit", "Contender", "Challenger", "Elite", "Master", "Apex", "Veteran", "Vanguard")
