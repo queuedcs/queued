@@ -1949,7 +1949,7 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .official-wordmark span { color: #c8a55e; }
 .official-tagline { margin: 0; font-size: clamp(15px, 1.5vw, 18px); color: #b6c4d6; letter-spacing: .01em; }
-.official-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.official-cta-row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 22px; }
 .official-cta-row .btn-primary,
 .official-cta-row .official-queue-btn {
   background: #7fb6f0; border-color: #7fb6f0; color: #0b1420;

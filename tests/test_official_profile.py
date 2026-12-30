@@ -122,7 +122,7 @@ try:
     for removed in (".official-story", ".official-pillars", ".official-pillar ", ".official-spec-grid", ".official-spec ",
                     ".official-cta-row .btn-ghost"):
         assert removed not in css, "app.css still has removed official section style " + removed
-    for needle in (".official-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }",
+    for needle in (".official-cta-row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 22px; }",
                    ".official-cta-row .official-queue-btn {", "background: #7fb6f0; border-color: #7fb6f0; color: #0b1420;"):
         assert needle in css, "app.css missing official hero Queue up style " + needle
     print("official profile flag, permissions, curated content and styling: ok")
