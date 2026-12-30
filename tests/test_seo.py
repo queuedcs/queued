@@ -223,7 +223,7 @@ print("Friends moved from header nav into account dropdown: ok")
 # Home copy edits: community-first How it works heading styled to fit,
 # and card kickers without number prefixes.
 assert "Solo first. Community always." not in home
-assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Honesty, Trust, Clarity</h2>' in home
+assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Trust, Honesty, Clarity</h2>' in home
 assert "No 5-stacks required" not in home
 assert '<div class="eyebrow">STEAM VERIFIED • GIFTED ACCESS • EARN SKINS</div>' in home
 assert "STEAM VERIFICATION • ACCESS CODE NEEDED" not in home
@@ -476,6 +476,7 @@ assert "invite.classList.add('home-invite-preview');" in home_js and "invite.cla
 assert "@media (min-width: 501px) { #home-invite.home-invite-preview { min-height: 116.6px; } }" in home_css
 assert "#live-counts { position: relative; top: -15px; margin-top: 26px;" in home_css
 assert ".home-signed-in #live-counts { top: -5px; }" in home_css
+assert ".home-signed-in .hero { padding-bottom: 32px; }" in home_css
 assert "document.body.classList.add('home-signed-in');" in home_js
 assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -38px; width: calc(100% + 38px); } }" in home_css
 assert "min-height:475px;" in home_css and ".hero-slides { min-height: 335px; }" in home_css
