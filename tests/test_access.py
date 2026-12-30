@@ -300,9 +300,12 @@ app_js = text("static/js/app.js")
 for needle in ("Q.accessBox", "data-copy-code", "YOUR ACCESS CODE", "ACCESS CODE LOCKED", "QUEUE ACCESS LOCKED"):
     assert needle in app_js, needle
 for needle in ("Share with players you trust. They enter it to Play &amp; unlock queueing.",
-               "you are recorded as their voucher.", "access-voucher-note"):
+               "Only share your access code with trusted players.",
+               "you are recorded as their voucher.", "access-voucher-note", "Q.accessPreview"):
     assert needle in app_js, needle
-assert "Q.accessBox(s.user, { home: true })" in text("static/js/home.js")
+home_js = text("static/js/home.js")
+assert "Q.accessBox(s.user, { home: true })" in home_js
+assert "Q.accessPreview()" in home_js
 lobby_html = text("static/lobby.html")
 for needle in ("Queue access locked", "Access code needed", "voucher-list", "Unlock queueing"):
     assert needle in lobby_html, needle

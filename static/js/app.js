@@ -99,6 +99,14 @@
     return u.display_name || 'Player';
   };
 
+  Q.accessPreview = function () {
+    return '<div class="invite-box access-box access-preview">' +
+      '<div class="access-voucher">' +
+        '<span class="tiny muted">Only share your access code with trusted players.</span>' +
+        '<strong class="access-voucher-note">you are recorded as their voucher.</strong>' +
+      '</div></div>';
+  };
+
   Q.accessBox = function (u, opts) {
     u = u || {};
     opts = opts || {};
