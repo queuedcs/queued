@@ -221,6 +221,8 @@ print("Friends moved from header nav into account dropdown: ok")
 assert "Solo first. Community always." not in home
 assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Honest, Trust, Clarity</h2>' in home
 assert "No 5-stacks required" not in home
+assert '<div class="eyebrow">STEAM VERIFICATION • ACCESS CODE NEEDED • SOLO QUEUE RANKED SYSTEM • REWARDS</div>' in home
+assert "Invite-only · Verified Steam · Solo queue" not in home
 for label in ("SOLO", "VOUCH CHAIN", "PROFILE", "VERIFIED", "5V5", "DATA"):
     assert '<div class="num">' + label + '</div>' in home, "home card kicker missing " + label
 for bad in ("01 / ", "02 / ", "03 / "):
