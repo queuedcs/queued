@@ -302,7 +302,7 @@ home_js = text("static/js/home.js")
 assert "Q.accessBox(s.user, { home: true })" in home_js
 assert "Q.accessPreview()" in home_js
 lobby_html = text("static/lobby.html")
-for needle in ("Queue access locked", "Access code needed", "access-gate", "Unlock queueing", "Enter your access code"):
+for needle in ("Queue access locked", "access-gate", "Unlock queueing", "Enter your access code"):
     assert needle in lobby_html, needle
 for gone in ("voucher-list", "Verified players who can vouch", "Open an eligible profile"):
     assert gone not in lobby_html, "Play should not show a voucher directory: " + gone
@@ -310,8 +310,8 @@ gate_copy = "Steam sign in creates your account. Queueing unlocks after you ente
 assert gate_copy in lobby_html, "Play access gate copy mismatch"
 assert "-" not in gate_copy and "—" not in gate_copy, "Play access gate copy must not use hyphens or dashes"
 assert ">Access gate<" not in lobby_html
-assert "Access code needed</label>" in lobby_html
-assert '<label class="access-gate-label" for="referral-code">Access code needed</label>' in lobby_html
+assert "Access code needed" not in lobby_html
+assert "access-gate-label" not in lobby_html
 assert "access-gate-pill" not in lobby_html
 lobby_js = text("static/js/lobby.js")
 for needle in ("accessRequired", "showAccessBoxIfNeeded", "activate your own access code", "submitReferral", "queue-avatar-empty", "Unlock queueing with an access code first"):
@@ -322,12 +322,13 @@ guest_fn = lobby_js[lobby_js.index("function renderGuestEmpty"):lobby_js.index("
 assert "queue-avatar-empty" in guest_fn and "agentSvg" not in guest_fn, "empty queue slot should use the shared circle placeholder"
 lobby_css = text("static/css/app.css")
 for needle in (".access-gate { position: relative; overflow: hidden; margin-bottom: 20px; padding: 16px 28px 12px;",
-               ".access-gate-copy { margin: 0 auto; max-width: none;", ".access-gate-label {",
+               ".access-gate-copy { margin: 0 auto; max-width: none;",
                ".access-code-field input {", ".queue-avatar-empty {",
                ".access-gate-row { display: flex; align-items: stretch; justify-content: center; gap: 10px; flex-wrap: wrap; }",
                ".access-gate-submit {"):
     assert needle in lobby_css, "app.css missing Play access gate style " + needle
 assert "access-gate-pill" not in lobby_css
+assert "access-gate-label" not in lobby_css
 profile_js = text("static/js/profile.js")
 for needle in ("vouchPanel", "vouchCode", "Q.secretCode(p.vouchCode)", "Q.copyCodeButton(sc.id)", "Vouch for a player", "Vouch status", "Vouched by"):
     assert needle in profile_js, needle
