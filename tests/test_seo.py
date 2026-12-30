@@ -284,13 +284,13 @@ for needle in (
     "ranked matchmaking platform",
     "server-confirmed stats and ELO",
     "locks your queue region to your best-ping region (NA, EU or Asia)",
-    "all within 3,000 ELO of one another",
+    "that region (all within 3,000 ELO of one another) are queued",
     "everyone has 30 seconds to accept",
     "ten-map pool until two maps remain",
     "starts T side",
     "adds an invite-friend slot in your lobby with lobby voice, duo queue and a paid-tenure tier badge",
     "billing runs through Stripe and Queued never sees or stores your card details",
-    "three queue regions — NA, EU and Asia — and locks you to your best-ping region",
+    "three queue regions (NA, EU and Asia) and locks you to your best-ping region",
     "The map pool is Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone",
     "ELO never drops below 100",
     "draws are 0 ELO",
@@ -302,6 +302,8 @@ for needle in (
 ):
     assert needle in faq_sec, "home FAQ missing verified copy: " + needle
 for old in (
+    "that region — all within 3,000 ELO of one another — are queued",
+    "three queue regions — NA, EU and Asia — and locks you to your best-ping region",
     "duo queue is currently paused",
     "same ELO · paused",
     "pick NA, EU or Asia as your queue region",
