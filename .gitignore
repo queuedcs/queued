@@ -1,6 +1,10 @@
 data/
 owner/secrets.json
+owner/secrets.json.bak*
+owner/secrets.cred
+owner/secrets.cred.bak*
 owner/queued.env
+owner/queued.env.bak*
 owner/cosmetic_links.json
 owner/cosmetic_prices.json
 __pycache__/

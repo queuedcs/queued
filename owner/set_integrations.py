@@ -5,9 +5,10 @@ Run on the Linux host with a TTY so secrets never echo:
   ssh -t agentbox "python3 ~/queued/owner/set_integrations.py"
   python3 owner/set_integrations.py --status
 
-Secrets go to owner/secrets.json (chmod 600) and never print. Blank input keeps
-the existing value. Nothing is sent anywhere except optional verification calls
-to Stripe / Discord / SMTP / CSST / Steam APIs.
+Secrets go to the encrypted vault owner/secrets.cred (systemd-creds, user+host
+bound, chmod 600) and never print. Blank input keeps the existing value. Nothing
+is sent anywhere except optional verification calls to Stripe / Discord / SMTP /
+CSST / Steam APIs. A plaintext .json path still works for tests/dev.
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-DEFAULT_SECRETS = ROOT / "owner" / "secrets.json"
+import secretstore  # noqa: E402
+DEFAULT_SECRETS = ROOT / "owner" / "secrets.cred"
 
 SECRET_KEYS = (
     "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_PLUS",
@@ -38,11 +40,8 @@ SECRET_KEYS = (
 
 
 def load_secrets(path: Path) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    """Read the encrypted vault (.cred) or a legacy plaintext JSON file (.json)."""
+    return secretstore.load(Path(path))
 
 
 def effective_secrets(data: dict) -> dict:
@@ -59,7 +58,8 @@ def effective_secrets(data: dict) -> dict:
 
 
 def save_secrets(path: Path, updates: dict) -> list[str]:
-    """Merge updates into secrets.json with mode 600; returns changed key names."""
+    """Merge updates into the encrypted vault (or legacy .json), mode 600; returns changed key names."""
+    path = Path(path)
     data = load_secrets(path)
     changed = []
     for key, value in updates.items():
@@ -72,7 +72,7 @@ def save_secrets(path: Path, updates: dict) -> list[str]:
             data[key] = value
             changed.append(key)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    secretstore.save(path, data)
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
     return sorted(changed)
 
@@ -281,11 +281,15 @@ def restart_queued() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--status", action="store_true", help="show configured integration status and exit")
-    ap.add_argument("--secrets", default=str(DEFAULT_SECRETS), help="path to secrets.json")
+    ap.add_argument("--secrets", default=str(DEFAULT_SECRETS), help="path to the secrets vault (.cred) or legacy secrets.json")
     ap.add_argument("--no-restart", action="store_true", help="do not restart queued.service")
     args = ap.parse_args()
     path = Path(args.secrets)
-    data = effective_secrets(load_secrets(path))
+    try:
+        data = effective_secrets(load_secrets(path))
+    except RuntimeError as exc:
+        print("Cannot open secrets vault:", str(exc)[:160], file=sys.stderr)
+        sys.exit(2)
     if args.status:
         print_status(data)
         return

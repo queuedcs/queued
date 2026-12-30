@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write Queued owner secrets from stdin JSON (chmod 600). Prints only key names."""
+"""Write Queued owner secrets from stdin JSON into the encrypted vault (chmod 600). Prints only key names."""
 import json
 import os
 import stat
@@ -7,7 +7,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "owner" / "secrets.json"
+sys.path.insert(0, str(ROOT))
+import secretstore  # noqa: E402
+
+OUT = ROOT / "owner" / "secrets.cred"
 ALLOWED = {
     "STEAM_API_KEY", "CSST_API_KEY", "STRIPE_WEBHOOK_SECRET",
     "STRIPE_SECRET_KEY", "STRIPE_PRICE_PLUS",
@@ -26,20 +29,12 @@ def main():
     if not isinstance(data, dict):
         print("expected JSON object", file=sys.stderr)
         sys.exit(1)
-    existing = {}
-    if OUT.exists():
-        try:
-            existing = json.loads(OUT.read_text(encoding="utf-8"))
-            if not isinstance(existing, dict):
-                existing = {}
-        except Exception:
-            existing = {}
+    existing = secretstore.load(OUT)
     clean = {k: str(v).strip() for k, v in existing.items() if k in ALLOWED and str(v).strip()}
     for k, v in data.items():
         if k in ALLOWED and str(v).strip():
             clean[k] = str(v).strip()
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    secretstore.save(OUT, clean)
     os.chmod(OUT, stat.S_IRUSR | stat.S_IWUSR)
     print("saved keys:", ", ".join(sorted(clean)) or "(none)")
 

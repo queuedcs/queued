@@ -1,6 +1,7 @@
 """Optional integrations: Stripe Plus, Discord OAuth, support email, CSST/Steam keys."""
 import importlib.util
 import json
+import os
 import shutil
 import stat
 import sys
@@ -170,4 +171,55 @@ assert "/api/checkout/plus" in text("static/js/upgrade.js") and "plusCheckout" i
 assert "CSST_API_KEY" in text("app.py") and "mail_configured" in text("mailer.py")
 # Existing integration coverage in test_founders / test_stripe is part of the full suite run.
 print("frontend integration hooks: ok")
+
+# 5. Encrypted secrets vault: ciphertext at rest, mode 600, service credential dir wins, owner tools decrypt on demand.
+import secretstore
+assert mod.DEFAULT_SECRETS.name == "secrets.cred" and mod.DEFAULT_SECRETS.suffix == ".cred"
+assert "LoadCredentialEncrypted=queued-secrets:" in text("systemd/queued.service")
+if shutil.which("systemd-creds"):
+    vault = TMP / "vault" / "secrets.cred"
+    changed_v = mod.save_secrets(vault, {"STRIPE_SECRET_KEY": "rk_test_vault_only", "STRIPE_PRICE_PLUS": "price_vault"})
+    assert changed_v == ["STRIPE_PRICE_PLUS", "STRIPE_SECRET_KEY"], changed_v
+    raw = vault.read_bytes()
+    assert b"rk_test_vault_only" not in raw and b"price_vault" not in raw and b"STRIPE_SECRET_KEY" not in raw
+    assert raw.lstrip()[:1] not in (b"{", b"[")
+    assert stat.S_IMODE(vault.stat().st_mode) == 0o600
+    assert secretstore.load(vault)["STRIPE_SECRET_KEY"] == "rk_test_vault_only"
+    assert mod.load_secrets(vault)["STRIPE_PRICE_PLUS"] == "price_vault"
+    assert mod.save_secrets(vault, {"STRIPE_SECRET_KEY": ""}) == []
+    # A vault that exists but cannot be decrypted must raise, never silently return {}.
+    broken = TMP / "vault" / "broken.cred"
+    broken.write_bytes(b"not a systemd credential")
+    try:
+        secretstore.load(broken)
+        raise AssertionError("broken vault did not raise")
+    except RuntimeError:
+        pass
+    saved_cred = os.environ.get("CREDENTIALS_DIRECTORY")
+    saved_secrets_file, saved_env_file = config.SECRETS_FILE, config.ENV_FILE
+    try:
+        cred_root = TMP / "cred"
+        cred_root.mkdir(parents=True, exist_ok=True)
+        (cred_root / "queued-secrets").write_text(json.dumps({"STRIPE_SECRET_KEY": "rk_from_credential_dir"}), encoding="utf-8")
+        os.environ["CREDENTIALS_DIRECTORY"] = str(cred_root)
+        config.SECRETS_FILE = TMP / "no-such" / "secrets.json"
+        config.ENV_FILE = TMP / "empty.env"
+        cfg_cred = config.load_env()
+        assert cfg_cred["STRIPE_SECRET_KEY"] == "rk_from_credential_dir"
+        # Outside systemd (no CREDENTIALS_DIRECTORY): owner tooling decrypts the vault directly.
+        os.environ.pop("CREDENTIALS_DIRECTORY", None)
+        config.SECRETS_FILE = vault.with_suffix(".json")  # no plaintext file exists next to the vault
+        cfg_vault = config.load_env()
+        assert cfg_vault["STRIPE_SECRET_KEY"] == "rk_test_vault_only"
+        assert cfg_vault["STRIPE_PRICE_PLUS"] == "price_vault"
+    finally:
+        config.SECRETS_FILE, config.ENV_FILE = saved_secrets_file, saved_env_file
+        if saved_cred is None:
+            os.environ.pop("CREDENTIALS_DIRECTORY", None)
+        else:
+            os.environ["CREDENTIALS_DIRECTORY"] = saved_cred
+    print("encrypted secrets vault: ok")
+else:
+    print("encrypted secrets vault: skipped (systemd-creds not installed)")
+
 print("INTEGRATIONS TEST: ALL PASS")

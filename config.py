@@ -58,6 +58,61 @@ DEFAULTS = {
 }
 
 
+SECRET_KEYS = (
+    "STEAM_API_KEY",
+    "CSST_API_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_PRICE_PLUS",
+    "DISCORD_CLIENT_ID",
+    "DISCORD_CLIENT_SECRET",
+    "DISCORD_REDIRECT_URI",
+    "DATHOST_EMAIL", "DATHOST_PASSWORD", "SERVER_API_KEY", "CS2_RCON_PASSWORD",
+    "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "SUPPORT_EMAIL",
+    "STRIPE_PAYMENT_LINK_DUO",
+    "STRIPE_PAYMENT_LINK_PLUS",
+    "STRIPE_PAYMENT_LINK_COSMETICS",
+    "COFOUNDER_STEAMID64",
+)
+
+
+def _secrets_data() -> dict | None:
+    """Owner secrets, in priority order; None when nothing is available.
+
+    1. $CREDENTIALS_DIRECTORY/queued-secrets - plaintext delivered by systemd
+       from the encrypted vault (owner/secrets.cred) to queued.service only.
+    2. SECRETS_FILE (owner/secrets.json) - legacy plaintext, dev and tests.
+    3. Encrypted vault next to SECRETS_FILE (owner/secrets.cred) decrypted on
+       demand for owner tooling running outside systemd (e.g. Owner Console).
+    """
+    import json
+    cred_dir = os.environ.get("CREDENTIALS_DIRECTORY", "")
+    if cred_dir:
+        try:
+            cred = Path(cred_dir) / "queued-secrets"
+            if cred.is_file():
+                data = json.loads(cred.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+    if SECRETS_FILE.exists():
+        try:
+            data = json.loads(SECRETS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    vault = SECRETS_FILE.with_suffix(".cred")
+    if vault.exists():
+        try:
+            import secretstore
+            return secretstore.load(vault)
+        except Exception:
+            pass
+    return None
+
+
 def load_env() -> dict[str, str]:
     """Parse owner/queued.env (KEY=VALUE lines). No secrets are ever logged."""
     cfg = {k: v for k, v in DEFAULTS.items() if " " not in k}
@@ -68,32 +123,12 @@ def load_env() -> dict[str, str]:
                 continue
             key, val = line.split("=", 1)
             cfg[key.strip()] = val.strip().strip('"').strip("'")
-    # Also accept secrets.json written by the owner helper script.
-    if SECRETS_FILE.exists():
-        try:
-            import json
-            data = json.loads(SECRETS_FILE.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                for key in (
-                    "STEAM_API_KEY",
-                    "CSST_API_KEY",
-                    "STRIPE_WEBHOOK_SECRET",
-                    "STRIPE_SECRET_KEY",
-                    "STRIPE_PRICE_PLUS",
-                    "DISCORD_CLIENT_ID",
-                    "DISCORD_CLIENT_SECRET",
-                    "DISCORD_REDIRECT_URI",
-                    "DATHOST_EMAIL", "DATHOST_PASSWORD", "SERVER_API_KEY", "CS2_RCON_PASSWORD",
-                    "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "SUPPORT_EMAIL",
-                    "STRIPE_PAYMENT_LINK_DUO",
-                    "STRIPE_PAYMENT_LINK_PLUS",
-                    "STRIPE_PAYMENT_LINK_COSMETICS",
-                    "COFOUNDER_STEAMID64",
-                ):
-                    if data.get(key):
-                        cfg[key] = str(data[key]).strip()
-        except Exception:
-            pass
+    # Encrypted vault (or legacy secrets.json) written by the owner helpers.
+    data = _secrets_data()
+    if isinstance(data, dict):
+        for key in SECRET_KEYS:
+            if data.get(key):
+                cfg[key] = str(data[key]).strip()
     # Compatibility: older deployments used COFOUNDER_STEAMID64 for operations
     # staff. Read it once and keep only the neutral STAFF_STEAMID64 key in CFG.
     legacy_staff = cfg.pop("COFOUNDER_STEAMID64", "")

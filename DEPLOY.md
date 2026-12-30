@@ -31,14 +31,29 @@ This matches the existing user services on the box (`Linger=yes` is already on).
 The service binds `127.0.0.1:8798` by default — expose it only through a tunnel or
 reverse proxy, never directly to the internet.
 
-## 2. Owner secrets (local only, chmod 600)
-No secrets in source, chat, or public web root. On the box:
+## 2. Owner secrets (encrypted vault, chmod 600)
+No secrets in source, chat, or public web root. On the Linux host owner secrets live in
+`owner/secrets.cred`, encrypted with `systemd-creds encrypt --user --with-key=host+tpm2
+--name=queued-secrets` (bound to this user + host, TPM2 where available).
+`systemd/queued.service` delivers the decrypted JSON only to the service through
+`LoadCredentialEncrypted=queued-secrets:%h/queued/owner/secrets.cred`
+(`$CREDENTIALS_DIRECTORY/queued-secrets`); `config.py` reads it from there.
+Owner tools (`owner/set_integrations.py`, `owner/set_dathost.py`,
+`owner/write_queued_config.py`) read and re-encrypt the vault directly, so the plaintext
+never sits on disk. Plaintext `owner/secrets.json` is only a legacy/dev fallback.
+The ciphertext cannot be decrypted on another machine/user, or after the TPM is cleared;
+re-issue keys with the owner helpers in that case. Never commit the vault.
+
+Create/update the vault on the box (or migrate a legacy plaintext file once):
 ```
 python3 ~/queued/owner/write_queued_config.py
 ```
 Paste a single JSON object and press Ctrl+D, e.g. keys (`STEAM_API_KEY`,
 `CSST_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_LINK_PLUS`, `STRIPE_PAYMENT_LINK_DUO`,
 `STRIPE_PAYMENT_LINK_COSMETICS`). Only key names are printed back.
+To migrate: encrypt `owner/secrets.json` into `owner/secrets.cred` with `secretstore.save()`,
+add the `LoadCredentialEncrypted=` line to the live unit, `daemon-reload`, restart
+`queued.service`, verify, and only then delete the plaintext file.
 
 Also set `PUBLIC_BASE` in `~/queued/owner/queued.env` to the exact public HTTPS URL
 (e.g. `https://queued.<your-domain>`), then `systemctl --user restart queued.service`.

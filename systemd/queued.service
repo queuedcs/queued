@@ -6,6 +6,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=%h/queued
+# Owner secrets vault (systemd-creds, user+host bound): decrypted only into
+# this service's $CREDENTIALS_DIRECTORY/queued-secrets at start.
+LoadCredentialEncrypted=queued-secrets:%h/queued/owner/secrets.cred
 ExecStart=/usr/bin/python3 -u %h/queued/app.py
 Restart=always
 RestartSec=3

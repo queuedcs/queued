@@ -28,12 +28,14 @@ chmod 600 owner/queued.env
 Edit `owner/queued.env`:
 - `PUBLIC_BASE` must be the exact public HTTPS URL, for example `https://www.queuedcs.com`.
 - `HOST=127.0.0.1`, `PORT=8798` for systemd or a host tunnel.
-- Set `SERVER_API_KEY` to a long random value. The CS2 server sends it to
-  `POST /api/server/event`.
-- Add Steam, Stripe, mail or staff keys here or with `owner/write_queued_config.py`
-  (which writes `owner/secrets.json`). Never commit either file.
+- Non-secret settings (`PUBLIC_BASE`, `HOST`, `PORT`, staff IDs, payment links) live here.
+- Secrets (`SERVER_API_KEY`, `CS2_RCON_PASSWORD`, Steam, Stripe, mail keys) go in the
+  encrypted vault `owner/secrets.cred` via `owner/write_queued_config.py`,
+  `owner/set_integrations.py` or `owner/set_dathost.py` (never as plaintext in `queued.env`).
+  The CS2 server sends `SERVER_API_KEY` to `POST /api/server/event`.
 
-`owner/queued.env`, `owner/secrets.json` and `data/` are already in `.gitignore`.
+`owner/queued.env`, `owner/secrets.cred` (and the legacy `owner/secrets.json`) and `data/`
+are already in `.gitignore`.
 
 ## 2. Run the app
 

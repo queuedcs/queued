@@ -22,22 +22,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-DEFAULT_SECRETS = ROOT / "owner" / "secrets.json"
+import secretstore  # noqa: E402
+DEFAULT_SECRETS = ROOT / "owner" / "secrets.cred"
 
 
 def save_credentials(path: Path, email: str, password: str) -> None:
-    existing: dict = {}
-    if path.exists():
-        try:
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                existing = loaded
-        except Exception:
-            existing = {}
+    path = Path(path)
+    existing = secretstore.load(path)
     existing["DATHOST_EMAIL"] = email
     existing["DATHOST_PASSWORD"] = password
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+    secretstore.save(path, existing)
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
 
 
@@ -58,7 +52,7 @@ def restart_queued() -> bool:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--email", default="", help="DatHost account email (prompted if omitted)")
-    ap.add_argument("--secrets", default=str(DEFAULT_SECRETS), help="path to secrets.json")
+    ap.add_argument("--secrets", default=str(DEFAULT_SECRETS), help="path to the secrets vault (.cred) or legacy secrets.json")
     ap.add_argument("--no-verify", action="store_true", help="save without calling the DatHost API")
     ap.add_argument("--no-restart", action="store_true", help="do not restart queued.service after saving")
     args = ap.parse_args()

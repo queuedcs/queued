@@ -82,6 +82,10 @@ Do **not** reuse the ClearDesk `$149 every 6 months` Payment Link or product.
 6. Check status any time without printing secrets:
    `ssh agentbox "python3 ~/queued/owner/set_integrations.py --status"`
 
+Owner secrets are stored in the encrypted vault `owner/secrets.cred` (systemd-creds, bound
+to this user + host; `queued.service` receives it via `LoadCredentialEncrypted`). The helper
+reads and re-encrypts the vault directly; no plaintext `owner/secrets.json` is kept on disk.
+
 **Payment Links mode (current):** the 15 paid cosmetics are mapped by price tier in
 `owner/cosmetic_links.json` and the $3.99/mo Plus Payment Link is saved as
 `STRIPE_PAYMENT_LINK_PLUS`. Shop/Upgrade links append
