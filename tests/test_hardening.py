@@ -239,6 +239,7 @@ print("Owner Console hardening: ok")
 bk_root = TMP / "backup_root"
 (bk_root / "data").mkdir(parents=True)
 src = sqlite3.connect(str(bk_root / "data" / "queued.db"))
+src.execute("PRAGMA journal_mode=WAL")
 src.execute("CREATE TABLE t (v INTEGER)")
 src.execute("INSERT INTO t VALUES (42)")
 src.commit()
@@ -259,8 +260,11 @@ try:
     conn = sqlite3.connect(str(backups[-1]))
     try:
         assert conn.execute("SELECT v FROM t").fetchone()[0] == 42
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
     finally:
         conn.close()
+    assert not (backups[-1].parent / (backups[-1].name + "-shm")).exists()
+    assert not (backups[-1].parent / (backups[-1].name + "-wal")).exists()
 finally:
     if old_env is None:
         os.environ.pop("QUEUED_ROOT", None)

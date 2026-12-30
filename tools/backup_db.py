@@ -9,6 +9,7 @@ QUEUED_BACKUP_KEEP).
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -17,6 +18,11 @@ from pathlib import Path
 ROOT = Path(os.environ.get("QUEUED_ROOT") or Path(__file__).resolve().parent.parent)
 DATA = ROOT / "data"
 SRC = DATA / "queued.db"
+BACKUP_RE = re.compile(r"^queued\.db\.bak-\d{8}-\d{6}(?:-\d+)?$")
+
+
+def _backups() -> list[Path]:
+    return [p for p in DATA.glob("queued.db.bak-*") if BACKUP_RE.match(p.name)]
 
 
 def backup(keep: int = 14) -> Path:
@@ -38,17 +44,22 @@ def backup(keep: int = 14) -> Path:
     out = sqlite3.connect(str(dst))
     try:
         src.backup(out)
+        try:
+            # Store a self-contained backup (no -wal/-shm sidecars required to inspect it).
+            out.execute("PRAGMA journal_mode=DELETE")
+        except sqlite3.DatabaseError:
+            pass
     finally:
         out.close()
         src.close()
     os.chmod(dst, 0o600)
-    backups = sorted(DATA.glob("queued.db.bak-*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    backups = sorted(_backups(), key=lambda p: p.stat().st_mtime, reverse=True)
     for old in backups[max(1, keep):]:
         try:
             old.unlink()
         except OSError:
             pass
-    for path in DATA.glob("queued.db.bak-*"):
+    for path in _backups():
         try:
             os.chmod(path, 0o600)
         except OSError:
