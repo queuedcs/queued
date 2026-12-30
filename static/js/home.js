@@ -30,9 +30,13 @@
         free.innerHTML = '<span class="pill">Signed in as ' + Q.esc(Q.nameOf(s.user)) + '</span>';
         free.classList.add('home-cta-centered', 'home-cta-lowered', 'home-cta-user');
       }
-      document.getElementById('home-invite').innerHTML = Q.accessBox(s.user, { home: true });
+      const invite = document.getElementById('home-invite');
+      invite.innerHTML = Q.accessBox(s.user, { home: true });
+      invite.classList.remove('home-invite-preview');
     } else if (Q.accessPreview) {
-      document.getElementById('home-invite').innerHTML = Q.accessPreview();
+      const invite = document.getElementById('home-invite');
+      invite.innerHTML = Q.accessPreview();
+      invite.classList.add('home-invite-preview');
     }
 
     const plus = document.getElementById('plus-cta');

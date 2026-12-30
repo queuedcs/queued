@@ -441,6 +441,8 @@ assert ".home-cta-centered { display: flex; justify-content: center; text-align:
 assert ".home-cta-lowered { padding-top: 10px; }" in home_css
 assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
 assert ".home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0; margin-right: auto; }" in home_css
+assert "invite.classList.add('home-invite-preview');" in home_js and "invite.classList.remove('home-invite-preview');" in home_js
+assert "@media (min-width: 501px) { #home-invite.home-invite-preview { min-height: 116.6px; } }" in home_css
 assert "#live-counts { position: relative; top: 10px; margin-top: 26px;" in home_css
 assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -28px; width: calc(100% + 28px); } }" in home_css
 assert ".access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700;" in home_css
