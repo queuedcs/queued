@@ -938,7 +938,7 @@ tbody tr:hover { background: var(--accent-soft); }
 /* PFP stays dead-center in the queue slot; the level cube floats to its right without shifting it. */
 .figure-with-level { position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .figure-with-level > .rank-level {
-  position: absolute; left: calc(50% + 64px); top: calc(50% + 8px); transform: translateY(-50%);
+  position: absolute; left: calc(50% + 82px); top: calc(50% + 8px); transform: translateY(-50%);
   margin: 0; z-index: 2; pointer-events: auto;
 }
 .friend-name-line { display: flex !important; align-items: center; gap: 7px; min-width: 0; }

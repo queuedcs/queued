@@ -77,7 +77,7 @@ assert home_html.count("rank-level-k\">LVL</span>") >= 8, "home FAQ should show 
 assert "elo-ladder-bar" not in home_html and "elo-ladder-nums" not in home_html
 for needle in (".rank-level-md {", ".rank-level-sm {", ".rank-level-xs {", ".name-with-level {", ".compare-card-name {",
                ".rank-ladder-name {", ".figure-with-level {", ".figure-with-level > .rank-level {",
-               "position: absolute; left: calc(50% + 64px); top: calc(50% + 8px); transform: translateY(-50%);",
+               "position: absolute; left: calc(50% + 82px); top: calc(50% + 8px); transform: translateY(-50%);",
                ".rank-level-md { width: 56px; height: 58px;",
                ".friend-name-line {", ".elo-ladder-levels {", ".elo-lvl {",
                ".elo-chart-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }"):
