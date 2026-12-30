@@ -186,13 +186,47 @@
       '</div>' + (sub ? '<div class="sub">' + Q.esc(sub) + '</div>' : '') + '</div>';
   }
 
-  function socialHtml(socials) {
-    const s = socials || {};
+  const SOCIAL_ICONS = {
+    twitch: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.3 3 3 6.3v12.4h4.2V21h2.4l2.3-2.3h3.5L21 13V3H4.3Zm14.9 9.2-2.7 2.7h-4.2l-2.3 2.3v-2.3H6.1V4.8h13.1v7.4ZM15.6 7.2v4.2h-1.7V7.2h1.7Zm-4.6 0v4.2H9.3V7.2H11Z"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/></svg>',
+    discord: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.445.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.009c.12.099.246.198.373.292a.077.077 0 0 1-.006.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.029.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/></svg>',
+    steam: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.455 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></svg>',
+    rip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 1.6v3.2M12 19.2v3.2M1.6 12h3.2M19.2 12h3.2"/></svg>',
+    site: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9Z"/></svg>',
+    compare: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V4M5 20h15"/><path d="M9 17v-5M13 17V8M17 17V6"/></svg>'
+  };
+
+  function socialChip(kind, label, opts) {
+    opts = opts || {};
+    const icon = '<span class="social-ic" aria-hidden="true">' + SOCIAL_ICONS[kind] + '</span>';
+    const body = '<span class="social-txt"><span class="social-name">' + Q.esc(label) + '</span>' +
+      (opts.sub ? '<span class="social-sub">' + Q.esc(opts.sub) + '</span>' : '') + '</span>';
+    const cls = 'social-chip social-' + kind;
+    const title = opts.title ? ' title="' + Q.esc(opts.title) + '"' : '';
+    if (opts.href) {
+      return '<a class="' + cls + '" href="' + Q.esc(opts.href) + '"' + title +
+        (opts.internal ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + icon + body + '</a>';
+    }
+    return '<span class="' + cls + '"' + title + '>' + icon + body + '</span>';
+  }
+
+  function socialHtml(p, opts) {
+    opts = opts || {};
+    const s = p.socials || {};
     const out = [];
-    if (s.steam) out.push('<a class="social-link" href="' + Q.esc(s.steam) + '" target="_blank" rel="noopener noreferrer">Steam ↗</a>');
-    if (s.twitch) out.push('<a class="social-link" href="' + Q.esc(s.twitch) + '" target="_blank" rel="noopener noreferrer">Twitch ↗</a>');
-    if (s.youtube) out.push('<a class="social-link" href="' + Q.esc(s.youtube) + '" target="_blank" rel="noopener noreferrer">YouTube ↗</a>');
-    if (s.discord) out.push('<span class="social-link" title="Discord">Discord: ' + Q.esc(s.discord) + '</span>');
+    if (s.twitch) out.push(socialChip('twitch', 'Twitch', { href: s.twitch, title: 'Twitch channel' }));
+    if (s.youtube) out.push(socialChip('youtube', 'YouTube', { href: s.youtube, title: 'YouTube channel' }));
+    if (s.discord) out.push(socialChip('discord', 'Discord', { sub: s.discord, title: 'Discord: ' + s.discord }));
+    const steamHref = s.steam || p.steam_profile_url || '';
+    if (steamHref) out.push(socialChip('steam', 'Steam', { href: steamHref, title: 'Steam profile' }));
+    if (p.show_rip && p.steamid64 && Q.session && Q.session.config) {
+      out.push(socialChip('rip', '.rip stats', {
+        href: Q.session.config.csstRipBase + encodeURIComponent(p.steamid64),
+        title: 'Public CS2 stats on csst.at'
+      }));
+    }
+    if (opts.site) out.push(socialChip('site', 'queuedcs.com', { href: '/', title: 'Queued website', internal: true }));
+    if (opts.compareHref) out.push(socialChip('compare', 'Compare stats', { href: opts.compareHref, title: 'Compare player stats', internal: true }));
     return out.join('');
   }
 
@@ -271,10 +305,7 @@
           '<div class="official-meta-line">Official Queued company profile<span class="dot">·</span>Steam verified' +
             (joined ? '<span class="dot">·</span>Joined ' + Q.esc(joined) : '') + '</div>' +
           (p.bio ? '<p class="official-bio">' + Q.esc(p.bio) + '</p>' : '') +
-          '<div class="socials">' + socialHtml(socials) +
-            (p.steam_profile_url ? '<a class="social-link" href="' + Q.esc(p.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Steam profile ↗</a>' : '') +
-            '<a class="social-link" href="/">queuedcs.com</a>' +
-          '</div>' +
+          '<div class="socials">' + socialHtml(p, { site: true }) + '</div>' +
           (badges.length ? '<div class="profile-badges" aria-label="Official badges">' + Q.badgesHtml(badges) + '</div>' : '') +
           (p.isOwn ? '' : '<div class="notice warn profile-block-note" id="profile-blocked-note"' + (p.blocked ? '' : ' hidden') + '>You blocked this player. They cannot message you, invite you, or queue with you.</div>') +
         '</div>' +
@@ -415,11 +446,9 @@
           '<div class="profile-subline">ELO <strong>' + Q.fmt(p.elo) + '</strong>' + (streakChip ? ' ' + streakChip : '') +
             ' · Peak ' + Q.fmt(p.peak_elo) +
             ' · SteamID <span class="mono">' + Q.esc(p.steamid64) + '</span> · Joined ' + Q.timeAgo(p.created_at) + '</div>' +
-          '<div class="socials">' + socialHtml(p.socials) +
-            (p.steam_profile_url ? '<a class="social-link" href="' + Q.esc(p.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Steam profile ↗</a>' : '') +
-            (p.show_rip ? '<a class="social-link" href="' + Q.esc(Q.session.config.csstRipBase + encodeURIComponent(p.steamid64)) + '" target="_blank" rel="noopener noreferrer">.rip stats ↗</a>' : '') +
-            (p.isOwn ? '' : '<a class="social-link" href="/compare?a=' + encodeURIComponent(Q.session.user ? (Q.session.user.vanity || Q.session.user.steamid64) : '') + '&b=' + encodeURIComponent(p.vanity || p.steamid64) + '">Compare stats</a>') +
-          '</div>' +
+          '<div class="socials">' + socialHtml(p, {
+            compareHref: p.isOwn ? '' : '/compare?a=' + encodeURIComponent(Q.session.user ? (Q.session.user.vanity || Q.session.user.steamid64) : '') + '&b=' + encodeURIComponent(p.vanity || p.steamid64)
+          }) + '</div>' +
           '<div class="profile-badges" aria-label="Player badges">' + chipsHtml + Q.badgesHtml(earnedBadges) + '</div>' +
           (p.rankReward ? '<div class="reward-row" style="margin-top:12px;max-width:520px"><span class="reward-place">#' +
             p.rankReward.place + '</span><div><strong>Season reward: ' + Q.esc(p.rankReward.skin) + '</strong>' +
