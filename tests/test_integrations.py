@@ -140,6 +140,29 @@ for needle in ("client_reference_id", "cosmetic_", "plus_", "Q.stripeRefUrl"):
     assert needle in text("static/js/shop.js") or needle in text("static/js/upgrade.js") or needle in text("static/js/home.js") or needle in text("static/js/api.js"), needle
 print("Stripe Payment Link mapping + client_reference_id hooks: ok")
 
+# 3c. SMTP connects over IPv4 when available while preserving the real host for STARTTLS.
+import socket
+class _FakeSMTP:
+    def __init__(self, host, port, timeout=None):
+        self.host, self.port, self.timeout, self._host = host, port, timeout, host
+orig_gai = mailer.socket.getaddrinfo
+orig_smtp = mailer.smtplib.SMTP
+holder = {}
+def fake_gai(host, port, family=0, type=0, proto=0, flags=0):
+    holder["family"] = family
+    return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("74.125.141.108", port))]
+try:
+    mailer.socket.getaddrinfo = fake_gai
+    mailer.smtplib.SMTP = lambda host, port, timeout=None: _FakeSMTP(host, port, timeout)
+    conn = mailer.smtp_connect("smtp.gmail.com", 587, timeout=5)
+    assert holder["family"] == socket.AF_INET
+    assert conn.host == "74.125.141.108" and conn.port == 587 and conn.timeout == 5
+    assert conn._host == "smtp.gmail.com"
+finally:
+    mailer.socket.getaddrinfo = orig_gai
+    mailer.smtplib.SMTP = orig_smtp
+print("SMTP IPv4 connection preference: ok")
+
 # 4. Discord endpoints present and graceful when unconfigured.
 account_js = text("static/js/account.js")
 assert "/api/auth/discord/login" in account_js and "discordConfigured" in account_js

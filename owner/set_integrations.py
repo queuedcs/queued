@@ -142,7 +142,8 @@ def verify_smtp(host: str, port: str, user: str, password: str) -> tuple[bool, s
     if not user or not password:
         return False, "SMTP user/password missing"
     try:
-        with smtplib.SMTP(host, int(port or "587"), timeout=15) as smtp:
+        from mailer import smtp_connect
+        with smtp_connect(host, int(port or "587"), timeout=15) as smtp:
             smtp.starttls(context=ssl.create_default_context())
             smtp.login(user, password)
         return True, "SMTP login OK"
