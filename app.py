@@ -277,6 +277,12 @@ def is_staff(steamid64: str) -> bool:
     return bool(steamid64 and steamid64 in ids)
 
 
+def is_official_account(steamid64: str) -> bool:
+    """The public Queued company profile account (visual identity only, no staff powers)."""
+    official = CFG.get("OFFICIAL_STEAMID64", "").strip()
+    return bool(official and steamid64 == official)
+
+
 def has_full_access(steamid64: str) -> bool:
     """Creator or operations staff: free Plus, all cosmetics, background uploads."""
     return is_creator(steamid64) or is_staff(steamid64)
@@ -2446,6 +2452,7 @@ class Handler(BaseHTTPRequestHandler):
                 profile["badgeCatalog"] = all_badges
                 profile["friendsList"] = friends_of(conn, target)
                 profile["isOwn"] = sid == target
+                profile["isOfficial"] = is_official_account(target)
                 profile["blocked"] = bool(
                     sid and sid != target and conn.execute(
                         "SELECT 1 FROM player_blocks WHERE blocker=? AND blocked=?", (sid, target)

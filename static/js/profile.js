@@ -196,6 +196,146 @@
     return out.join('');
   }
 
+  const OFFICIAL_ICONS = {
+    verified: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.6 14.6 5l3.5-.2.7 3.4 2.6 2.3-2 2.8.4 3.5-3.4 1-1.9 2.9-3.4-1-3.4 1-1.9-2.9-3.4-1 .4-3.5-2-2.8 2.6-2.3.7-3.4L9.4 5 12 2.6Z"/><path d="M8.2 12.3l2.6 2.6 5-5.2"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16V6M20 16v-2"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.4 2.8-5.4 6-5.4s5.6 2 6 5.4"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6.2"/><path d="M18 14.8c1.7.7 2.8 2.4 3 5.2"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l9-12h-6.5L13 2Z"/></svg>',
+    support: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.6 2.6 0 1 1 4.3 2c-.9.6-1.4 1-1.4 2"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>',
+    trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 5H4.5v1A3.5 3.5 0 0 0 8 9.5"/><path d="M16 5h3.5v1A3.5 3.5 0 0 1 16 9.5"/><path d="M12 12v4"/><path d="M9 20h6"/><path d="M10 16h4v4h-4z"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/></svg>'
+  };
+
+  // Dedicated company profile for the official Queued account (server-flagged isOfficial).
+  function officialProfileHtml(p, name, actionsHtml) {
+    const socials = p.socials || {};
+    const frame = /^frame-[a-z0-9-]{1,40}$/.test(String(p.frame || '')) ? p.frame : 'frame-none';
+    const initials = name.slice(0, 2).toUpperCase();
+    const badges = (p.badges || []).filter(function (b) { return b.id !== 'creator' && b.id !== 'plus-active'; });
+    const joined = p.created_at
+      ? new Date(Number(p.created_at) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      : '';
+    const yt = socials.youtube || '';
+    const links = [
+      { href: '/lobby', label: 'Play', desc: 'Queue up for solo 5v5.', icon: 'play' },
+      { href: '/how-it-works', label: 'How it works', desc: 'Every step from sign in to match.', icon: 'book' },
+      { href: '/leaderboard', label: 'Leaderboard', desc: 'Ranks, ELO and the season top 10.', icon: 'chart' },
+      { href: '/forum', label: 'Forum', desc: 'Talk queue, maps and future ideas.', icon: 'chat' },
+      { href: '/friends', label: 'Friends', desc: 'Requests, messages and duo queue.', icon: 'users' },
+      { href: '/shop', label: 'Shop', desc: 'Profile cosmetics and upgrades.', icon: 'bag' },
+      { href: '/upgrade', label: 'Queued Plus', desc: 'Invite a friend into your lobby.', icon: 'bolt' },
+      { href: '/support', label: 'Support', desc: 'Questions, reports and account help.', icon: 'support' }
+    ];
+    const pillars = [
+      { n: '01', title: 'Verified by Steam', text: 'Every account signs in through Steam OpenID. Real players, real profiles, no throwaway logins.', href: '/how-it-works', cta: 'How identity works' },
+      { n: '02', title: 'Vouched access', text: 'Queue access travels through codes from the creator, staff, or players who have already queued. The community sets the standard.', href: '/how-it-works', cta: 'How access works' },
+      { n: '03', title: 'Captains pick the map', text: 'Ten solo players form a match. Two captains alternate bans from ten maps, then the next captain picks the final map. No random map, no hidden vote.', href: '/how-it-works', cta: 'See the veto flow' },
+      { n: '04', title: 'Confirmed by the server', text: 'Real CS2 servers report results and match stats. One ELO ladder ranks NA, EU and Asia, with CS2 skin rewards for the season top 10.', href: '/leaderboard', cta: 'View the ladder' }
+    ];
+    const specs = [['5v5', 'Solo queue'], ['10', 'Map veto pool'], ['3', 'Queue regions'], ['1', 'Unified ELO ladder']];
+    const youtubePromo = yt
+      ? '<section class="official-promo official-promo-yt">' +
+          '<div class="eyebrow">Watch</div>' +
+          '<h3>Queued on YouTube.</h3>' +
+          '<p>Follow the build, matchmaking updates and community moments.</p>' +
+          '<a class="btn btn-sm" href="' + Q.esc(yt) + '" target="_blank" rel="noopener noreferrer">Open YouTube ↗</a>' +
+          '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.youtube + '</span>' +
+        '</section>'
+      : '<section class="official-promo">' +
+          '<div class="eyebrow">Community</div>' +
+          '<h3>Join the conversation.</h3>' +
+          '<p>Queue talk, map veto debate and future ideas live on the Queued forum.</p>' +
+          '<a class="btn btn-sm" href="/forum">Open the forum ↗</a>' +
+          '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.chat + '</span>' +
+        '</section>';
+    return '' +
+      '<div class="official-banner">' +
+        '<div class="official-copy">' +
+          '<div class="official-kicker">Official Queued account</div>' +
+          '<div class="official-wordmark">Queued<span>.</span></div>' +
+          '<p class="official-tagline">Solo queue, built for Counter-Strike 2.</p>' +
+          '<div class="official-cta-row">' +
+            '<a class="btn btn-lg btn-primary" href="/lobby">Queue up</a>' +
+            '<a class="btn btn-lg btn-ghost" href="/how-it-works">How it works</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="official-emblem" aria-hidden="true">' +
+          '<span class="official-emblem-orbit"></span>' +
+          '<span class="official-emblem-frame"></span>' +
+          '<span class="official-emblem-q">Q</span>' +
+          '<span class="official-emblem-label">CS2 // SOLO 5V5</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="profile-head official-head">' +
+        '<div class="avatar-box ' + frame + '">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="">' : Q.esc(initials)) + '</div>' +
+        '<div class="profile-meta">' +
+          '<div class="official-identity"><h1>' + Q.esc(name) + '</h1>' +
+            '<span class="official-verified">' + OFFICIAL_ICONS.verified + 'Official</span></div>' +
+          '<div class="official-meta-line">Official Queued company profile<span class="dot">·</span>Steam verified' +
+            (joined ? '<span class="dot">·</span>Joined ' + Q.esc(joined) : '') + '</div>' +
+          (p.bio ? '<p class="official-bio">' + Q.esc(p.bio) + '</p>' : '') +
+          '<div class="socials">' + socialHtml(socials) +
+            (p.steam_profile_url ? '<a class="social-link" href="' + Q.esc(p.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Steam profile ↗</a>' : '') +
+            '<a class="social-link" href="/">queuedcs.com</a>' +
+          '</div>' +
+          (badges.length ? '<div class="profile-badges" aria-label="Official badges">' + Q.badgesHtml(badges) + '</div>' : '') +
+          (p.isOwn ? '' : '<div class="notice warn profile-block-note" id="profile-blocked-note"' + (p.blocked ? '' : ' hidden') + '>You blocked this player. They cannot message you, invite you, or queue with you.</div>') +
+        '</div>' +
+        actionsHtml +
+      '</div>' +
+      '<div class="official-content">' +
+        '<section class="panel official-story">' +
+          '<div class="official-story-inner">' +
+            '<div class="eyebrow">What is Queued</div>' +
+            '<h2>Community first. Trust, honesty, clarity.</h2>' +
+            '<p>Queued is an invite-only Counter-Strike 2 solo queue built around verified Steam players, server-confirmed results, and a community vouch chain. Ten players form a match, captains decide the map, and one ELO ladder ranks NA, EU and Asia.</p>' +
+            '<div class="official-spec-grid">' +
+              specs.map(function (s) { return '<div class="official-spec"><strong>' + Q.esc(s[0]) + '</strong><span>' + Q.esc(s[1]) + '</span></div>'; }).join('') +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+        '<div class="official-pillars">' +
+          pillars.map(function (c) {
+            return '<a class="official-pillar" href="' + Q.esc(c.href) + '">' +
+              '<span class="official-pillar-index">' + Q.esc(c.n) + '</span>' +
+              '<h3>' + Q.esc(c.title) + '</h3>' +
+              '<p>' + Q.esc(c.text) + '</p>' +
+              '<span class="official-pillar-link">' + Q.esc(c.cta) + ' <span aria-hidden="true">↗</span></span>' +
+            '</a>';
+          }).join('') +
+        '</div>' +
+        '<section class="panel official-explore">' +
+          '<div class="official-explore-head">' +
+            '<div><div class="eyebrow">Official links</div><h2>Find your place in Queued.</h2></div>' +
+            '<span class="pill pill-muted">' + links.length + ' destinations</span>' +
+          '</div>' +
+          '<div class="official-link-grid">' +
+            links.map(function (l) {
+              return '<a class="official-link" href="' + Q.esc(l.href) + '">' +
+                '<span class="official-link-top"><span class="official-link-ic">' + OFFICIAL_ICONS[l.icon] + '</span><span class="official-link-arrow" aria-hidden="true">↗</span></span>' +
+                '<strong>' + Q.esc(l.label) + '</strong>' +
+                '<span class="official-link-sub">' + Q.esc(l.desc) + '</span>' +
+              '</a>';
+            }).join('') +
+          '</div>' +
+        '</section>' +
+        '<div class="official-promo-grid">' +
+          '<section class="official-promo official-promo-rewards">' +
+            '<div class="eyebrow">Season rewards</div>' +
+            '<h3>Top 10. Real CS2 skins.</h3>' +
+            '<p>Finish a season on the leaderboard\'s top 10 to earn Counter-Strike 2 skin rewards.</p>' +
+            '<a class="btn btn-sm" href="/leaderboard">View leaderboard</a>' +
+            '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.trophy + '</span>' +
+          '</section>' +
+          youtubePromo +
+        '</div>' +
+      '</div>';
+  }
+
   function renderRip(p) {
     const link = Q.session.config.csstRipBase + encodeURIComponent(p.steamid64);
     let html = '<div class="panel"><div class="panel-head"><h3>.rip stats</h3><span class="pill pill-muted">csst.at</span></div>' +
@@ -258,6 +398,12 @@
               (p.blocked ? 'Unblock player' : 'Block player') + '</button>' +
           '</div>'
         : '');
+    if (p.isOfficial) {
+      if (/^#[0-9a-fA-F]{6}$/.test(p.accent || '')) root.style.setProperty('--accent', p.accent);
+      else root.style.removeProperty('--accent');
+      document.title = name + ' · Official Queued Profile';
+      root.innerHTML = officialProfileHtml(p, name, actionsHtml);
+    } else {
     const bgUrl = p.backgroundUrl || '';
     const bg = ['bg-grid', 'bg-vector', 'bg-deep', 'bg-pulse'].indexOf(p.background) >= 0 ? p.background : 'bg-grid';
     const rep = p.reputation || { count: 0, average: 0, tags: {} };
@@ -420,6 +566,7 @@
     Q.drawEloChart(document.getElementById('elo-canvas'), p.eloHistory || [], p.elo);
     Q.drawRadar(document.getElementById('radar-canvas'), st);
     if (p.show_rip) loadRip(p.steamid64);
+    }
     const cb = document.getElementById('customize-btn');
     if (cb) cb.addEventListener('click', function () { openCustomize(p); });
     const profileFriend = document.getElementById('profile-friend-btn');
