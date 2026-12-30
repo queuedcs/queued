@@ -57,11 +57,11 @@
     if (!ranks.length) { el.innerHTML = ''; return; }
     const abs = function (v, fallback) { const n = Number(v); return isFinite(n) ? Math.abs(n) : fallback; };
     el.innerHTML = '<div class="panel"><div class="panel-head"><h3>ELO Ranks</h3>' +
-      '<span class="pill pill-muted">1,000 → 15,000 · every 1,000 ELO</span></div>' +
+      '<span class="pill pill-muted">1,000 → 8,000 · every 1,000 ELO</span></div>' +
       '<p class="tiny muted" style="margin:0 0 12px">Players start at ' + Q.fmt(isFinite(Number(rules.start)) ? Number(rules.start) : 1000) +
       ' ELO. Wins are +' + abs(rules.soloWin, 35) + ' and losses −' + abs(rules.soloLoss, 35) +
       '; players who queue with a duo receive +' + abs(rules.duoWin, 20) + ' for a win and −' + abs(rules.duoLoss, 50) + ' for a loss on the same ELO ladder' +
-      '. Queued matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 3000) +
+      '. Queued matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 1000) +
       ' ELO of each other.</p>' +
       '<div class="rank-ladder">' + ranks.map(function (r) {
         return '<div class="rank-ladder-item">' + Q.rankBadge({ rank: r.name, rankColor: r.color, rankTier: r.tier, elo: r.threshold }) +

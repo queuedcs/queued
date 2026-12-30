@@ -358,7 +358,7 @@ textarea { min-height: 110px; resize: vertical; }
 .card .num { font-family: var(--font-display); font-size: 13px; letter-spacing: .2em; color: var(--accent); font-weight: 700; }
 .card h3 { margin-top: 8px; }
 
-/* ---------- Rank badge: 15 tier designs, one per 1,000 ELO (1K..15K) ---------- */
+/* ---------- Rank badge: 8 tier designs, one per 1,000 ELO (1K..8K) ---------- */
 .rank-badge {
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color, var(--accent)) 14%, var(--panel-3)), var(--panel-3));
@@ -368,15 +368,15 @@ textarea { min-height: 110px; resize: vertical; }
 }
 .rank-dot, .rank-badge .rank-dot { width: 11px; height: 11px; flex: none; background: var(--rank-color, var(--accent)); clip-path: polygon(30% 0, 100% 0, 100% 70%, 70% 100%, 0 100%, 0 30%); }
 .rank-badge.rank-t0 { color: var(--muted); }
-/* Same mid-ladder glow rule as the home ELO ladder: Tier 8+ badges glow in their rank colour. */
-.rank-badge.rank-t8 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 18%, transparent), 0 0 10px color-mix(in srgb, var(--rank-color) 10%, transparent); }
-.rank-badge.rank-t9 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 20%, transparent), 0 0 11px color-mix(in srgb, var(--rank-color) 12%, transparent); }
-.rank-badge.rank-t10 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 24%, transparent), 0 0 12px color-mix(in srgb, var(--rank-color) 14%, transparent); }
-.rank-badge.rank-t11 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 28%, transparent), 0 0 13px color-mix(in srgb, var(--rank-color) 16%, transparent); }
-.rank-badge.rank-t12 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 32%, transparent), 0 0 14px color-mix(in srgb, var(--rank-color) 18%, transparent); }
-.rank-badge.rank-t13 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 38%, transparent), 0 0 16px color-mix(in srgb, var(--rank-color) 22%, transparent); }
-.rank-badge.rank-t14 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 44%, transparent), 0 0 18px color-mix(in srgb, var(--rank-color) 26%, transparent); }
-.rank-badge.rank-t15 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 52%, transparent), 0 0 20px color-mix(in srgb, var(--rank-color) 32%, transparent); }
+/* Tier 1-8 badges use the former Tier 8-15 glow levels in order (Tier 1 lightest -> Tier 8 strongest). */
+.rank-badge.rank-t1 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 18%, transparent), 0 0 10px color-mix(in srgb, var(--rank-color) 10%, transparent); }
+.rank-badge.rank-t2 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 20%, transparent), 0 0 11px color-mix(in srgb, var(--rank-color) 12%, transparent); }
+.rank-badge.rank-t3 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 24%, transparent), 0 0 12px color-mix(in srgb, var(--rank-color) 14%, transparent); }
+.rank-badge.rank-t4 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 28%, transparent), 0 0 13px color-mix(in srgb, var(--rank-color) 16%, transparent); }
+.rank-badge.rank-t5 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 32%, transparent), 0 0 14px color-mix(in srgb, var(--rank-color) 18%, transparent); }
+.rank-badge.rank-t6 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 38%, transparent), 0 0 16px color-mix(in srgb, var(--rank-color) 22%, transparent); }
+.rank-badge.rank-t7 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 44%, transparent), 0 0 18px color-mix(in srgb, var(--rank-color) 26%, transparent); }
+.rank-badge.rank-t8 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 52%, transparent), 0 0 20px color-mix(in srgb, var(--rank-color) 32%, transparent); }
 
 /* ---------- ELO streak chip + rank ladder legend ---------- */
 .streak-chip {
@@ -397,12 +397,12 @@ textarea { min-height: 110px; resize: vertical; }
 .elo-ladder { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px 10px; }
 .elo-ladder-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 7px; white-space: nowrap; }
 .elo-ladder-top strong { color: var(--text); font-weight: 600; }
-.elo-ladder-bar { display: grid; grid-template-columns: repeat(15, 1fr); gap: 2px; }
+.elo-ladder-bar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .elo-ladder-bar i { display: block; height: 12px; border-radius: 2px; }
 .elo-ladder-bar i:first-child { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
 .elo-ladder-bar i:last-child { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
 .elo-ladder-bar i.glow { box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 78%, transparent), 0 0 16px color-mix(in srgb, var(--glow) 42%, transparent); }
-.elo-ladder-nums { display: grid; grid-template-columns: repeat(15, 1fr); gap: 2px; margin-top: 5px; }
+.elo-ladder-nums { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: 5px; }
 .elo-ladder-nums span { text-align: center; font-size: 9.5px; line-height: 1.15; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .elo-ladder-nums span.glow { color: var(--text); font-weight: 700; text-shadow: 0 0 7px var(--glow), 0 0 13px color-mix(in srgb, var(--glow) 62%, transparent); }
 [data-theme="light"] .elo-ladder-nums span.glow { text-shadow: 0 0 6px var(--glow), 0 0 12px color-mix(in srgb, var(--glow) 78%, transparent); }

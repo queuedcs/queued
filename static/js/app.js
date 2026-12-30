@@ -163,7 +163,7 @@
       Q.esc(short) + '</span>';
   };
 
-  // Rank design badge: 15 designs, one per 1,000 ELO from 1,000 to 15,000 (tier 0 = Unranked).
+  // Rank design badge: 8 designs, one per 1,000 ELO from 1,000 to 8,000 (tier 0 = Unranked).
   Q.rankBadge = function (p) {
     p = p || {};
     const name = p.rank || 'Unranked';
@@ -171,11 +171,11 @@
     const elo = Number(p.elo || 0);
     let tier = Number(p.rankTier);
     if (p.rankTier == null || !isFinite(tier) || tier < 0) {
-      tier = Math.max(0, Math.min(15, Math.floor(elo / 1000)));
+      tier = Math.max(0, Math.min(8, Math.floor(elo / 1000)));
     }
-    tier = Math.max(0, Math.min(15, Math.round(tier)));
+    tier = Math.max(0, Math.min(8, Math.round(tier)));
     const title = tier
-      ? name + ' · Tier ' + tier + '/15 · ' + (tier * 1000).toLocaleString() + '+ ELO'
+      ? name + ' · Tier ' + tier + '/8 · ' + (tier * 1000).toLocaleString() + '+ ELO'
       : name + ' · below 1,000 ELO';
     return '<span class="rank-badge rank-t' + tier + '" style="--rank-color:' + Q.esc(color) + '" title="' + Q.esc(title) + '">' +
       '<span class="rank-dot"></span>' + Q.esc(name) + '</span>';

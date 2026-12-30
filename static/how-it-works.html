@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How Queued Works · Solo Queue Ranked Matchmaking</title>
-  <meta name="description" content="How Queued works: Steam sign-in, access codes, ping-locked NA/EU/Asia regions, 5v5 solo queue, captain map veto, server stats and the 15-tier ELO ladder.">
+  <meta name="description" content="How Queued works: Steam sign-in, access codes, ping-locked NA/EU/Asia regions, 5v5 solo queue, captain map veto, server stats and the 8-tier ELO ladder.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://www.queuedcs.com/how-it-works">
   <meta property="og:site_name" content="Queued">
@@ -60,7 +60,7 @@
       <div class="card">
         <div class="num">SOLO 5V5</div>
         <h2>One player, one queue, ten-player matches</h2>
-        <p>Queued measures your browser ping to available server locations and locks your queue region to the best-ping region — NA, EU or Asia (if the ping test cannot run, you can pick a region manually). Click Queue up while servers are open. When ten solo players in that region — all within 3,000 ELO of one another and without blocked players between them — are searching, Queued forms a 5v5 match, balances the teams by ELO with a snake draft, and gives everyone 30 seconds to accept.</p>
+        <p>Queued measures your browser ping to available server locations and locks your queue region to the best-ping region — NA, EU or Asia (if the ping test cannot run, you can pick a region manually). Click Queue up while servers are open. When ten solo players in that region — all within 1,000 ELO of one another and without blocked players between them — are searching, Queued forms a 5v5 match, balances the teams by ELO with a snake draft, and gives everyone 30 seconds to accept.</p>
       </div>
       <div class="card">
         <div class="num">MAP VETO</div>
@@ -75,7 +75,7 @@
       <div class="card">
         <div class="num">STATS &amp; ELO</div>
         <h2>Server-confirmed stats, one ELO ladder</h2>
-        <p>Match results and final stats come from the authenticated game server, not screenshots. Players can submit their own stat claims from the match room, but ELO and finished results only update after the server confirms them. Your profile tracks K/D/A, ADR, HS%, KAST and rating where the server reports them, plus ELO history, match history, reputation and Steam inventory. Solo and duo-queued matches move the same player ELO: everyone starts at 1,000 ELO, solo wins are +35 and losses −35, while players queued as a duo get +20 for a win and −50 for a loss. Rank designs advance every 1,000 ELO up to 15,000, ELO never drops below 100, and a 3+ game win or loss streak shows on the profile with its ELO total. Duo partner records stay user-specific on profiles.</p>
+        <p>Match results and final stats come from the authenticated game server, not screenshots. Players can submit their own stat claims from the match room, but ELO and finished results only update after the server confirms them. Your profile tracks K/D/A, ADR, HS%, KAST and rating where the server reports them, plus ELO history, match history, reputation and Steam inventory. Solo and duo-queued matches move the same player ELO: everyone starts at 1,000 ELO, solo wins are +35 and losses −35, while players queued as a duo get +20 for a win and −50 for a loss. Rank designs advance every 1,000 ELO up to 8,000, ELO never drops below 100, and a 3+ game win or loss streak shows on the profile with its ELO total. Duo partner records stay user-specific on profiles.</p>
       </div>
     </div>
 
@@ -84,7 +84,7 @@
       <ol style="line-height:1.9;padding-left:22px;margin:0">
         <li><strong>Sign in with Steam.</strong> Queued measures your browser ping to available server locations and locks your queue region to the best-ping region (NA, EU or Asia). If the ping test cannot run, you can pick a region manually.</li>
         <li><strong>Unlock queueing.</strong> Enter an access code from the creator, staff, or a verified player's profile on the Play page. After you queue up once, your own access code appears on your profile.</li>
-        <li><strong>Queue up</strong> in your solo lobby while servers are open. Ten solo players in the same region — all within 3,000 ELO of one another and without blocked players between them — form a match. Teams are balanced by ELO and everyone has 30 seconds to accept.</li>
+        <li><strong>Queue up</strong> in your solo lobby while servers are open. Ten solo players in the same region — all within 1,000 ELO of one another and without blocked players between them — form a match. Teams are balanced by ELO and everyone has 30 seconds to accept.</li>
         <li><strong>Accept within 30 seconds.</strong> A decline cancels the match — players still searching keep their spot and the decliner returns to their lobby. If the timer runs out, all ten stay in the queue and search continues.</li>
         <li><strong>Veto maps</strong> with your team captain: the two captains alternate eight bans from the ten-map pool until two maps remain, then the next captain picks the final map from those last two. That team starts on the T side. The map veto has a 10-minute limit.</li>
         <li><strong>Connect</strong> using the server address and Steam connect link in the match room, join your team and play the 5v5 match on the CS2 server.</li>
@@ -119,8 +119,8 @@
         </div>
         <div class="faq-item elo-faq-card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Is there a CS2 rank or level system?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Queued uses one ELO ladder for every player. You start at 1,000 ELO and climb through 15 rank tiers, one every 1,000 ELO — from Recruit at 1,000 to Supreme at 15,000. Below 1,000 ELO is Unranked, ELO never drops below 100, and draws change nothing. Solo queue is +35 for a win and −35 for a loss; players queued as a duo get +20 for a win and −50 for a loss on the same ELO. ELO only moves after a server-confirmed result.</p></div>
-          <div class="elo-chart" role="img" aria-label="ELO chart: solo queue win +35 and loss −35. Players queued as a duo win +20 and lose −50 on the same ELO. 15 rank tiers from 1,000 Recruit to 15,000 Supreme, one per 1,000 ELO. Matchmaking pairs players within 3,000 ELO. Below 1,000 ELO is Unranked. ELO floor is 100. Draws are 0 ELO.">
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Queued uses one ELO ladder for every player. You start at 1,000 ELO and climb through 8 rank tiers, one every 1,000 ELO — from Recruit at 1,000 to Vanguard at 8,000. Below 1,000 ELO is Unranked, ELO never drops below 100, and draws change nothing. Solo queue is +35 for a win and −35 for a loss; players queued as a duo get +20 for a win and −50 for a loss on the same ELO. ELO only moves after a server-confirmed result.</p></div>
+          <div class="elo-chart" role="img" aria-label="ELO chart: solo queue win +35 and loss −35. Players queued as a duo win +20 and lose −50 on the same ELO. 8 rank tiers from 1,000 Recruit to 8,000 Vanguard, one per 1,000 ELO. Matchmaking pairs players within 1,000 ELO. Below 1,000 ELO is Unranked. ELO floor is 100. Draws are 0 ELO.">
             <div class="elo-moves">
               <div class="elo-move">
                 <div class="elo-move-mode">Solo queue</div>
@@ -132,11 +132,11 @@
               </div>
             </div>
             <div class="elo-ladder">
-              <div class="elo-ladder-top"><span><strong>1,000</strong> · Recruit</span><span>15 tiers · every 1,000 ELO</span><span><strong>15,000</strong> · Supreme</span></div>
-              <div class="elo-ladder-bar" aria-hidden="true"><i style="background:#9aa9bd;--glow:#9aa9bd" title="Tier 1 · 1,000 · Recruit"></i><i style="background:#93a8c6;--glow:#93a8c6" title="Tier 2 · 2,000 · Contender"></i><i style="background:#8ba7cf;--glow:#8ba7cf" title="Tier 3 · 3,000 · Challenger"></i><i style="background:#83a9dc;--glow:#83a9dc" title="Tier 4 · 4,000 · Elite"></i><i style="background:#7fb6f0;--glow:#7fb6f0" title="Tier 5 · 5,000 · Master"></i><i style="background:#6cb4ff;--glow:#6cb4ff" title="Tier 6 · 6,000 · Apex"></i><i style="background:#5aa6f4;--glow:#5aa6f4" title="Tier 7 · 7,000 · Veteran"></i><i class="glow" style="background:#4898e6;--glow:#4898e6" title="Tier 8 · 8,000 · Vanguard"></i><i class="glow" style="background:#3989d8;--glow:#3989d8" title="Tier 9 · 9,000 · Legend"></i><i class="glow" style="background:#2f78c8;--glow:#2f78c8" title="Tier 10 · 10,000 · Mythic"></i><i class="glow" style="background:#2567b0;--glow:#2567b0" title="Tier 11 · 11,000 · Ascendant"></i><i class="glow" style="background:#1e5896;--glow:#1e5896" title="Tier 12 · 12,000 · Immortal"></i><i class="glow" style="background:#a07d38;--glow:#a07d38" title="Tier 13 · 13,000 · Paragon"></i><i class="glow" style="background:#c8a55e;--glow:#c8a55e" title="Tier 14 · 14,000 · Sovereign"></i><i class="glow" style="background:#efd48a;--glow:#efd48a" title="Tier 15 · 15,000 · Supreme"></i></div>
-              <div class="elo-ladder-nums" aria-hidden="true"><span style="--glow:#9aa9bd">1</span><span style="--glow:#93a8c6">2</span><span style="--glow:#8ba7cf">3</span><span style="--glow:#83a9dc">4</span><span style="--glow:#7fb6f0">5</span><span style="--glow:#6cb4ff">6</span><span style="--glow:#5aa6f4">7</span><span class="glow" style="--glow:#4898e6">8</span><span class="glow" style="--glow:#3989d8">9</span><span class="glow" style="--glow:#2f78c8">10</span><span class="glow" style="--glow:#2567b0">11</span><span class="glow" style="--glow:#1e5896">12</span><span class="glow" style="--glow:#a07d38">13</span><span class="glow" style="--glow:#c8a55e">14</span><span class="glow" style="--glow:#efd48a">15</span></div>
+              <div class="elo-ladder-top"><span><strong>1,000</strong> · Recruit</span><span>8 tiers · every 1,000 ELO</span><span><strong>8,000</strong> · Vanguard</span></div>
+              <div class="elo-ladder-bar" aria-hidden="true"><i class="glow" style="background:#4898e6;--glow:#4898e6" title="Tier 1 · 1,000 · Recruit"></i><i class="glow" style="background:#3989d8;--glow:#3989d8" title="Tier 2 · 2,000 · Contender"></i><i class="glow" style="background:#2f78c8;--glow:#2f78c8" title="Tier 3 · 3,000 · Challenger"></i><i class="glow" style="background:#2567b0;--glow:#2567b0" title="Tier 4 · 4,000 · Elite"></i><i class="glow" style="background:#1e5896;--glow:#1e5896" title="Tier 5 · 5,000 · Master"></i><i class="glow" style="background:#a07d38;--glow:#a07d38" title="Tier 6 · 6,000 · Apex"></i><i class="glow" style="background:#c8a55e;--glow:#c8a55e" title="Tier 7 · 7,000 · Veteran"></i><i class="glow" style="background:#efd48a;--glow:#efd48a" title="Tier 8 · 8,000 · Vanguard"></i></div>
+              <div class="elo-ladder-nums" aria-hidden="true"><span class="glow" style="--glow:#4898e6">1</span><span class="glow" style="--glow:#3989d8">2</span><span class="glow" style="--glow:#2f78c8">3</span><span class="glow" style="--glow:#2567b0">4</span><span class="glow" style="--glow:#1e5896">5</span><span class="glow" style="--glow:#a07d38">6</span><span class="glow" style="--glow:#c8a55e">7</span><span class="glow" style="--glow:#efd48a">8</span></div>
             </div>
-            <div class="elo-chart-foot"><span class="elo-chip">Matched within 3,000 ELO</span><span class="elo-chip">Below 1,000 = Unranked</span><span class="elo-chip">ELO floor 100</span><span class="elo-chip">Draw = 0 ELO</span></div>
+            <div class="elo-chart-foot"><span class="elo-chip">Matched within 1,000 ELO</span><span class="elo-chip">Below 1,000 = Unranked</span><span class="elo-chip">ELO floor 100</span><span class="elo-chip">Draw = 0 ELO</span></div>
           </div>
         </div>
         <div class="faq-item" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">

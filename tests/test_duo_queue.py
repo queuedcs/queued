@@ -233,16 +233,16 @@ with db.connect() as conn:
 
     # ---------- 5. ELO window covers both duo members ----------
     reset_play(conn)
-    hs, gs = add_user(conn, 80, 1000), add_user(conn, 81, 4001)
+    hs, gs = add_user(conn, 80, 1000), add_user(conn, 81, 2001)
     add_duo(conn, 30, hs, gs, wait=0)
     for i in range(9):
         add_solo(conn, 400 + i, add_user(conn, 82 + i, 1000), wait=1 + i)
     conn.commit()
-    assert matchmaker.form_matches(conn) == [], "guest at 4,001 ELO is outside the 3,000 window"
-    conn.execute("UPDATE users SET elo=4000 WHERE steamid64=?", (gs,))
+    assert matchmaker.form_matches(conn) == [], "guest at 2,001 ELO is outside the 1,000 window"
+    conn.execute("UPDATE users SET elo=2000 WHERE steamid64=?", (gs,))
     conn.commit()
     made = matchmaker.form_matches(conn)
-    assert len(made) == 1, "exactly 3,000 apart across host+guest is allowed"
+    assert len(made) == 1, "exactly 1,000 apart across host+guest is allowed"
     print("duo ELO window includes the guest: ok")
 
     # ---------- 6. Blocked guest is never matched with the blocker ----------

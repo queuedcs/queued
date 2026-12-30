@@ -284,7 +284,7 @@ for needle in (
     "ranked matchmaking platform",
     "server-confirmed stats and ELO",
     "locks your queue region to your best-ping region (NA, EU or Asia)",
-    "that region (all within 3,000 ELO of one another) are queued",
+    "that region (all within 1,000 ELO of one another) are queued",
     "everyone has 30 seconds to accept",
     "ten-map pool until two maps remain",
     "starts T side",
@@ -294,7 +294,11 @@ for needle in (
     "The map pool is Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone",
     "ELO never drops below 100",
     "draws are 0 ELO",
-    "from Recruit at 1,000 to Supreme at 15,000",
+    "from Recruit at 1,000 to Vanguard at 8,000",
+    "Matchmaking pairs players within 1,000 ELO",
+    "8 rank tiers from 1,000 Recruit to 8,000 Vanguard, one per 1,000 ELO",
+    "8 tiers · every 1,000 ELO",
+    "Matched within 1,000 ELO",
     "Queued as duo <span>same ELO</span>",
     "ELO floor 100",
     "kernel client or separate anti-cheat",
@@ -302,7 +306,11 @@ for needle in (
 ):
     assert needle in faq_sec, "home FAQ missing verified copy: " + needle
 for old in (
-    "that region — all within 3,000 ELO of one another — are queued",
+    "that region — all within 1,000 ELO of one another — are queued",
+    "3,000 ELO",
+    "15 tiers",
+    "15,000",
+    "Supreme",
     "three queue regions — NA, EU and Asia — and locks you to your best-ping region",
     "duo queue is currently paused",
     "same ELO · paused",
@@ -313,7 +321,7 @@ for old in (
     "The solo map pool includes",
 ):
     assert old not in faq_sec, "home FAQ still has outdated copy: " + old
-assert faq_sec.count('title="Tier ') == 15, "home ELO chart should keep all 15 rank tiers"
+assert faq_sec.count('title="Tier ') == 8, "home ELO chart should keep all 8 rank tiers"
 print("home sections audit (How it works, CS2 solo queue, Membership, FAQ): ok")
 
 # 2. Public content pages have their own metadata; app pages are noindex.
@@ -322,11 +330,11 @@ assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
 assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"' in hiw
 assert "CS2 solo queue" in hiw and "FAQPage" in hiw
 # How it works content audit: ping-locked region (not manual pick first), real server
-# confirmation, team balance, veto and the 3,000 ELO window match the live code.
+# confirmation, team balance, veto and the 1,000 ELO window match the live code.
 for needle in (
     "locks your queue region to the best-ping region",
     "ten solo players in that region",
-    "within 3,000 ELO of one another",
+    "within 1,000 ELO of one another",
     "snake draft",
     "at least half the match must have samples",
     "not screenshots",
@@ -352,7 +360,8 @@ faq_html = hiw[hiw.index("CS2 matchmaking FAQ"):hiw.index("</main>")]
 assert faq_html.count('itemprop="mainEntity"') == 6, "FAQ should keep 6 schema questions"
 for needle in ("faq-quick-grid", "faq-regions", "elo-chart", "faq-voice-flow", "faq-status-row"):
     assert needle in faq_html, "FAQ missing visual block: " + needle
-assert faq_html.count('title="Tier ') == 15 and "Matched within 3,000 ELO" in faq_html and "ELO floor 100" in faq_html
+assert faq_html.count('title="Tier ') == 8 and "Matched within 1,000 ELO" in faq_html and "ELO floor 100" in faq_html
+assert "3,000 ELO" not in faq_html and "15,000" not in faq_html and "Tier 9 ·" not in faq_html
 assert "Dallas" in faq_html and "Frankfurt" in faq_html and "Singapore" in faq_html
 assert "All 10 players can talk" in faq_html and "Teammates only — enemies can't connect" in faq_html
 assert "Solo 5v5 · Active" in faq_html and "Duo queue · Active" in faq_html and "Browser-only" in faq_html

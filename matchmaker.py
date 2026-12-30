@@ -180,7 +180,7 @@ def make_match(conn, region: str, rows: list, server_id: str = "") -> str:
             players.append(host)
     if len(players) != 10:
         return ""
-    # Queue rule: every individual in a match must be within 3,000 ELO of each other.
+    # Queue rule: every individual in a match must be within 1,000 ELO of each other.
     elos = [int(p.get("elo") or 0) for p in players]
     if max(elos) - min(elos) > ELO_RANGE:
         return ""
@@ -397,7 +397,7 @@ def pick_compatible(candidates: list, bad: set[tuple[str, str]], need: int = 10,
     A solo lobby seats 1 player (host); a duo lobby (host + guest) seats 2 and is
     never split. Rules: no blocked pairs between any players in the match, every
     player within `elo_range` ELO of each other (highest minus lowest <= elo_range;
-    3,000 by default), and at least two solo players so each 5-player team can hold
+    1,000 by default), and at least two solo players so each 5-player team can hold
     its duo pairs. Candidates are ordered by queue wait time and each row carries
     `host_elo` (fallback `elo`/1,000) and, for duo lobbies, `guest_elo`.
     """

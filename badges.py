@@ -10,7 +10,7 @@ from config import CFG
 
 MONTH_SECONDS = 30 * 86400
 
-# Twenty achievement badges. `shape` avoids the checkmark (reserved for future
+# Eighteen achievement badges. `shape` avoids the checkmark (reserved for future
 # ID verification) and `tier` stays inside the muted blue/gold/silver palette.
 BADGES = [
     {"id": "first-100", "name": "First Blood", "shape": "diamond", "tier": "gold",
@@ -41,10 +41,6 @@ BADGES = [
      "desc": "Reach 4,000 peak ELO.", "kind": "peak_elo", "target": 4000},
     {"id": "elo-8000", "name": "Vanguard", "shape": "diamond", "tier": "gold",
      "desc": "Reach 8,000 peak ELO.", "kind": "peak_elo", "target": 8000},
-    {"id": "elo-12000", "name": "Immortal", "shape": "shield", "tier": "platinum",
-     "desc": "Reach 12,000 peak ELO.", "kind": "peak_elo", "target": 12000},
-    {"id": "elo-15000", "name": "Supreme", "shape": "shield", "tier": "platinum",
-     "desc": "Reach 15,000 peak ELO.", "kind": "peak_elo", "target": 15000},
     {"id": "plus-active", "name": "Plus Member", "shape": "diamond", "tier": "silver",
      "desc": "Active queued Plus via signed Stripe billing.", "kind": "pro", "target": 1},
     {"id": "tenure-6", "name": "Six Months", "shape": "diamond", "tier": "gold",

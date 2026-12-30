@@ -238,36 +238,28 @@ def rank_rewards() -> list[dict]:
 # ---- ELO rules (single source of truth for server, UI and owner console) ----
 ELO_START = 1000            # every account starts at 1,000 ELO (Tier 1)
 ELO_FLOOR = 100             # ELO can never drop below 100
-ELO_RANGE = 3000            # queue only matches individuals within 3,000 ELO of each other
+ELO_RANGE = 1000            # queue only matches individuals within 1,000 ELO of each other
 SOLO_WIN = 35               # solo-queued player: flat +35 win / -35 loss on their ELO
 SOLO_LOSS = -35
 DUO_WIN = 20                # players queued as a duo: +20 win / -50 loss on the same player ELO
 DUO_LOSS = -50
 STREAK_MIN = 3              # wins or losses in a row before a profile streak is shown
 RANK_STEP = 1000            # rank design advances every 1,000 ELO
-RANK_TIERS = 15             # 15 tiers: 1K .. 15K (one design per 1,000 ELO)
+RANK_TIERS = 8              # 8 tiers: 1K .. 8K (one design per 1,000 ELO)
 
 # Rank designs are computed from live ELO at read time. One design per 1,000 ELO
-# from 1,000 (Tier 1) through 15,000 (Tier 15); below 1,000 is Unranked.
-# Colourway matches the home ELO ladder example: greyish light blue -> light blue ->
-# dark blue -> gold at the top. Rank badges glow from Tier 8 (mid ladder) upward.
+# from 1,000 (Tier 1) through 8,000 (Tier 8); below 1,000 is Unranked. Colors are
+# the former Tier 8-15 palette kept in order: bright blue -> dark blue -> gold.
 RANKS = [
     (0, "Unranked", "#7f95b3"),
-    (1000, "Recruit", "#9aa9bd"),
-    (2000, "Contender", "#93a8c6"),
-    (3000, "Challenger", "#8ba7cf"),
-    (4000, "Elite", "#83a9dc"),
-    (5000, "Master", "#7fb6f0"),
-    (6000, "Apex", "#6cb4ff"),
-    (7000, "Veteran", "#5aa6f4"),
-    (8000, "Vanguard", "#4898e6"),
-    (9000, "Legend", "#3989d8"),
-    (10000, "Mythic", "#2f78c8"),
-    (11000, "Ascendant", "#2567b0"),
-    (12000, "Immortal", "#1e5896"),
-    (13000, "Paragon", "#a07d38"),
-    (14000, "Sovereign", "#c8a55e"),
-    (15000, "Supreme", "#efd48a"),
+    (1000, "Recruit", "#4898e6"),
+    (2000, "Contender", "#3989d8"),
+    (3000, "Challenger", "#2f78c8"),
+    (4000, "Elite", "#2567b0"),
+    (5000, "Master", "#1e5896"),
+    (6000, "Apex", "#a07d38"),
+    (7000, "Veteran", "#c8a55e"),
+    (8000, "Vanguard", "#efd48a"),
 ]
 
 
@@ -341,7 +333,7 @@ def backdrops() -> list[dict]:
 
 
 def rank_index(elo) -> int:
-    """Tier index for an ELO value: 0 = Unranked, 1..15 = one design per 1,000 ELO (1K..15K)."""
+    """Tier index for an ELO value: 0 = Unranked, 1..8 = one design per 1,000 ELO (1K..8K)."""
     try:
         value = float(elo or 0)
     except (TypeError, ValueError):
@@ -359,7 +351,7 @@ def rank_for(elo: int) -> tuple[str, str]:
 
 
 def rank_ladder() -> list[dict]:
-    """Public rank ladder (tier 0 = Unranked, tiers 1..15 at 1,000 ELO steps up to 15,000)."""
+    """Public rank ladder (tier 0 = Unranked, tiers 1..8 at 1,000 ELO steps up to 8,000)."""
     return [
         {"tier": i, "threshold": threshold, "name": label, "color": tint}
         for i, (threshold, label, tint) in enumerate(RANKS)
