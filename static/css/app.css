@@ -1034,6 +1034,17 @@ tbody tr:hover { background: var(--accent-soft); }
   padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line-bright); border-radius: 8px;
 }
 .invite-box .code-box { font-size: 16px; letter-spacing: .16em; }
+.code-reveal { position: relative; display: inline-flex; align-items: center; }
+.code-reveal .code-box { min-width: 150px; padding-right: 36px; text-align: center; }
+.code-secret { user-select: none; }
+.code-secret.revealed { user-select: text; }
+.code-eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
+.code-eye:hover { color: var(--accent); background: var(--accent-soft); }
+.code-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.code-eye svg { display: block; width: 15px; height: 15px; }
+.code-eye .eye-closed { display: none; }
+.code-eye[aria-pressed="true"] .eye-open { display: none; }
+.code-eye[aria-pressed="true"] .eye-closed { display: block; }
 .home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0; margin-right: auto; }
 .home-access-box { width: auto; max-width: 100%; }
 .access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: .11em; color: var(--text-2); white-space: nowrap; }

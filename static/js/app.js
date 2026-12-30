@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const Q = window.Q;
+  const secretCodes = {};
+  let secretSeq = 0;
 
   Q.mutedPlayers = Q.mutedPlayers || {};
   Q.blockedPlayers = Q.blockedPlayers || {};
@@ -106,16 +108,37 @@
     '</div>';
   };
 
+  const CODE_EYE_SVG = '<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>' +
+    '<svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg>';
+
+  // Access codes are masked by default; the eye toggles visibility and Copy code still copies the real value without showing it.
+  Q.secretCode = function (code) {
+    code = String(code || '');
+    const id = 'qc' + (++secretSeq);
+    secretCodes[id] = code;
+    return {
+      id: id,
+      html: '<span class="code-reveal">' +
+        '<span class="code-box code-secret" data-secret-id="' + id + '" data-secret-masked="1" aria-label="Access code hidden">' + '•'.repeat(Math.max(4, code.length)) + '</span>' +
+        '<button class="code-eye" type="button" data-toggle-secret="' + id + '" aria-label="Show access code" aria-pressed="false" title="Show code">' + CODE_EYE_SVG + '</button>' +
+      '</span>'
+    };
+  };
+  Q.copyCodeButton = function (id) {
+    return '<button class="btn btn-sm" type="button" data-copy-code-id="' + Q.esc(id) + '">Copy code</button>';
+  };
+
   Q.accessBox = function (u, opts) {
     u = u || {};
     opts = opts || {};
     if (u.canVouch && u.accessCode) {
+      const sc = Q.secretCode(u.accessCode);
       if (opts.home) {
         return '<div class="home-access-wrap">' +
           '<div class="invite-box access-box home-access-box">' +
             '<span class="access-box-label">YOUR ACCESS CODE</span>' +
-            '<span class="code-box">' + Q.esc(u.accessCode) + '</span>' +
-            '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(u.accessCode) + '">Copy code</button>' +
+            sc.html +
+            Q.copyCodeButton(sc.id) +
           '</div>' +
           '<div class="access-preview home-access-note">' +
             '<span class="tiny muted">Share with players you trust. They enter it to unlock queueing &amp; play.</span>' +
@@ -125,8 +148,8 @@
       }
       return '<div class="invite-box access-box">' +
         '<span class="tiny muted">YOUR ACCESS CODE</span>' +
-        '<span class="code-box">' + Q.esc(u.accessCode) + '</span>' +
-        '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(u.accessCode) + '">Copy code</button>' +
+        sc.html +
+        Q.copyCodeButton(sc.id) +
         '<span class="tiny muted">Share this with people you trust. They enter it on Play to unlock queueing, and you are recorded as their voucher.</span></div>';
     }
     if (u.canMatchmake) {
@@ -713,8 +736,44 @@
     };
 
     document.addEventListener('click', function (e) {
-      const cp = e.target.closest && e.target.closest('[data-copy-code]');
-      if (cp) Q.copy(cp.dataset.copyCode, 'Access code copied');
+      const tg = e.target.closest && e.target.closest('[data-toggle-secret]');
+      if (tg) {
+        const id = tg.getAttribute('data-toggle-secret');
+        const wrap = tg.closest('.code-reveal');
+        const box = wrap && wrap.querySelector('[data-secret-id]');
+        if (!box) return;
+        const code = secretCodes[id] || '';
+        const masked = box.getAttribute('data-secret-masked') === '1';
+        if (masked) {
+          box.textContent = code;
+          box.removeAttribute('data-secret-masked');
+          box.classList.add('revealed');
+          box.setAttribute('aria-label', 'Access code visible');
+          tg.setAttribute('aria-pressed', 'true');
+          tg.setAttribute('aria-label', 'Hide access code');
+          tg.title = 'Hide code';
+        } else {
+          box.textContent = '•'.repeat(Math.max(4, code.length));
+          box.setAttribute('data-secret-masked', '1');
+          box.classList.remove('revealed');
+          box.setAttribute('aria-label', 'Access code hidden');
+          tg.setAttribute('aria-pressed', 'false');
+          tg.setAttribute('aria-label', 'Show access code');
+          tg.title = 'Show code';
+        }
+        return;
+      }
+      const cp = e.target.closest && e.target.closest('[data-copy-code-id]');
+      if (cp) {
+        const code = secretCodes[cp.getAttribute('data-copy-code-id')] || '';
+        if (!code) return;
+        const fail = function () { Q.toast('Could not copy code. Use the eye icon to show it.', true); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(function () { Q.toast('Access code copied'); }, fail);
+        } else {
+          fail();
+        }
+      }
     });
 
     // Mandatory safety notice before any Steam sign-in redirect.

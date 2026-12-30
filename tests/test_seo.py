@@ -173,12 +173,14 @@ print("home + Play + Leaderboard Season One banner styles (home static, leaderbo
 # (Brand check in tools/check.py keeps the hero brand-first: no literal "CS2" there.)
 hero_lead = home[home.index('class="hero-lead"'):home.index('</p>', home.index('class="hero-lead"'))]
 for needle in (
-    "Invite-only solo queue ranking platform.",
+    "Invite only solo queue ranking platform.",
     "Sign in with Steam and unlock queueing",
-    "access code from a verified player's profile.",
-    "Queue up one match to earn your own queue code.",
+    "access code from a verified player's profile",
+    "(never share your code with strangers).",
+    "Queue up one match to earn your own access code to share with friends.",
 ):
     assert needle in hero_lead, "home hero lead missing " + needle
+assert "Invite-only solo queue ranking platform." not in hero_lead
 assert "cs2" not in hero_lead.lower(), "hero lead should stay brand-first (no CS2)"
 assert "<h2>Frequently Asked Questions</h2>" in home and "CS2 solo queue questions" not in home
 print("home hero lead copy + FAQ title: ok")
@@ -461,6 +463,9 @@ assert "@media (max-width: 460px) {\n  .nav-actions { justify-content: space-bet
 assert ".nav-actions .account-menu { flex: 0 1 auto; min-width: 0; }" in home_css
 assert "@media (max-width: 380px) {" in home_css and ".nav-actions .btn-steam { padding: 6px 9px; gap: 6px; font-size: 12px; }" in home_css
 assert "@media (max-width: 300px) {" in home_css and ".nav-actions .btn-steam { padding: 5px 7px; gap: 5px; font-size: 11px; }" in home_css
+# Masked access codes: eye toggle + copy; raw code never rendered in the page markup.
+assert ".code-reveal { position: relative; display: inline-flex; align-items: center; }" in home_css
+assert ".code-eye[aria-pressed=\"true\"] .eye-closed { display: block; }" in home_css
 assert "@media (max-width: 480px) { .home-access-box { gap: 8px; } .home-access-box .btn { flex: 1 0 100%; } }" in home_css
 # "What is Queued?" FAQ: approved human copy (no hyphens or dashes), no origin tiles.
 origin_p1 = "Queued is a CS2 solo queue ranked matchmaking platform that runs on invite access codes. Players sign in with Steam, unlock queueing with a verified players access code, and play ranked 5v5 matches with stats and ELO confirmed by game servers."

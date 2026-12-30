@@ -297,8 +297,10 @@ def text(rel):
 
 
 app_js = text("static/js/app.js")
-for needle in ("Q.accessBox", "data-copy-code", "YOUR ACCESS CODE", "ACCESS CODE LOCKED", "QUEUE ACCESS LOCKED"):
+for needle in ("Q.accessBox", "Q.secretCode", "Q.copyCodeButton", "data-copy-code-id", "data-toggle-secret",
+               "data-secret-masked", "YOUR ACCESS CODE", "ACCESS CODE LOCKED", "QUEUE ACCESS LOCKED"):
     assert needle in app_js, needle
+assert "secretCodes" in app_js and "Access code hidden" in app_js and "Show access code" in app_js
 for needle in ("Share with players you trust. They enter it to unlock queueing &amp; play.",
                "Only share your access code with trusted players.",
                "You are recorded as their voucher.", "access-voucher-note", "Q.accessPreview",
@@ -314,7 +316,7 @@ lobby_js = text("static/js/lobby.js")
 for needle in ("/api/access/vouchers", "accessRequired", "showAccessBoxIfNeeded", "loadVouchers", "activate your own access code"):
     assert needle in lobby_js, needle
 profile_js = text("static/js/profile.js")
-for needle in ("vouchPanel", "vouchCode", "Vouch for a player", "Vouch status", "Vouched by"):
+for needle in ("vouchPanel", "vouchCode", "Q.secretCode(p.vouchCode)", "Q.copyCodeButton(sc.id)", "Vouch for a player", "Vouch status", "Vouched by"):
     assert needle in profile_js, needle
 for rel in ("static/js/home.js", "static/js/account.js", "static/js/friends.js"):
     assert "Q.accessBox" in text(rel), rel

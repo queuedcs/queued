@@ -94,11 +94,11 @@
 
   function vouchPanel(p) {
     if (p.canVouch && p.vouchCode) {
+      const sc = Q.secretCode(p.vouchCode);
       return '<div class="panel" style="margin-top:20px">' +
         '<div class="panel-head"><h3>Vouch for a player</h3><span class="pill">Access code</span></div>' +
         '<p class="tiny muted">Share this access code with someone you trust. They enter it on the Play page to unlock queueing, and you are recorded as their voucher.</p>' +
-        '<div class="invite-box"><span class="code-box">' + Q.esc(p.vouchCode) + '</span>' +
-        '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(p.vouchCode) + '">Copy code</button></div></div>';
+        '<div class="invite-box">' + sc.html + Q.copyCodeButton(sc.id) + '</div></div>';
     }
     if (p.isOwn) {
       const msg = p.canMatchmake
