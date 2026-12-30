@@ -82,13 +82,13 @@
     const list = cfg.rewards || [];
     function renderRewards(entries) {
       rewards.innerHTML = entries.map(function (r) {
-        return '<div class="reward-row reward-list-row"><span class="reward-place">#' + r.place + '</span>' +
+        return '<div class="reward-row reward-list-row"><span class="reward-place' + (r.place === 1 ? ' top-place' : '') + '">#' + r.place + '</span>' +
           Q.rewardHolder(r) +
           '<div class="reward-weapon-info">' +
             '<strong class="reward-skin">' + Q.esc(r.skin) + '</strong>' +
             '<div class="reward-meta">' +
               '<span class="tiny muted reward-ladder">Top ' + r.place + ' ladder</span>' +
-              (r.value ? '<span class="reward-price">' + Q.esc(r.value) + '</span>' : '') +
+              (r.value ? '<span class="reward-price">' + Q.esc(String(r.value).replace(/^~\s*/, '')) + '</span>' : '') +
             '</div>' +
           '</div>' +
           (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="' + Q.esc(r.skin || '') + '">' : '') +
