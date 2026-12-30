@@ -290,8 +290,7 @@
           '<div class="official-wordmark">Queued<span>.</span></div>' +
           '<p class="official-tagline">Solo queue, built for Counter-Strike 2.</p>' +
           '<div class="official-cta-row">' +
-            '<a class="btn btn-lg btn-primary" href="/lobby">Queue up</a>' +
-            '<a class="btn btn-lg btn-ghost" href="/how-it-works">How it works</a>' +
+            '<a class="btn btn-lg btn-primary official-queue-btn" href="/lobby">Queue up</a>' +
           '</div>' +
         '</div>' +
         '<div class="official-emblem" aria-hidden="true">' +

@@ -98,6 +98,8 @@ try:
                    "/how-it-works", "/leaderboard", "/forum", "/friends", "/shop", "/upgrade", "/support",
                    "Season rewards", "Counter-Strike 2 skin rewards", "Official Queued company profile"):
         assert needle in official_js, "profile.js official profile missing " + needle
+    assert 'class="btn btn-lg btn-primary official-queue-btn" href="/lobby">Queue up</a>' in official_js
+    assert 'btn-ghost" href="/how-it-works">How it works' not in official_js, "How it works button must not be in the official hero header"
     assert "admin-badge" in official_js and ">Admin</span>" in official_js, "official profile needs the Admin banner"
     assert official_js.index("Q.badgesHtml(badges)") < official_js.index("admin-badge"), "Admin banner must sit next to earned badges (First Blood)"
     normal_js = profile_js[profile_js.index("function render(p)"):]
@@ -117,8 +119,12 @@ try:
                    ".official-promo-yt", ".admin-badge {", ".admin-badge svg {", '@media (max-width: 720px)',
                    "@media (prefers-reduced-motion: reduce)"):
         assert needle in css, "app.css missing official profile style " + needle
-    for removed in (".official-story", ".official-pillars", ".official-pillar ", ".official-spec-grid", ".official-spec "):
+    for removed in (".official-story", ".official-pillars", ".official-pillar ", ".official-spec-grid", ".official-spec ",
+                    ".official-cta-row .btn-ghost"):
         assert removed not in css, "app.css still has removed official section style " + removed
+    for needle in (".official-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }",
+                   ".official-cta-row .official-queue-btn {", "background: #7fb6f0; border-color: #7fb6f0; color: #0b1420;"):
+        assert needle in css, "app.css missing official hero Queue up style " + needle
     print("official profile flag, permissions, curated content and styling: ok")
     print("OFFICIAL PROFILE TEST: ALL PASS")
 finally:
