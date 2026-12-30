@@ -532,7 +532,7 @@ for old_tint in ("#8ea9c9", "#4da3ff", "#38d0ff", "#3fe0c5", "#6ee7a0", "#a3e66b
 import re as _re
 assert _re.findall(r'<i (?:class="glow" )?style="background:(#[0-9a-f]{6});--glow:#[0-9a-f]{6}"', idx) == BLUE_GOLD, "home chart palette out of sync with config.RANKS"
 for needle in (".elo-ladder-bar i.glow", ".elo-ladder-nums span.glow", "text-shadow: 0 0 7px var(--glow)",
-               ".faq-no {", ".faq-client-action {"):
+               ".faq-no, .faq-yes, .faq-region-hi {", ".faq-client-action {"):
     assert needle in css, "app.css missing chart/FAQ style " + needle
 badges_py = text("badges.py")
 for needle in ('"elo-2000"', '"elo-4000"', '"elo-8000"', "8,000 peak ELO",

@@ -290,7 +290,7 @@ for needle in (
     "starts T side",
     "adds an invite-friend slot in your lobby with lobby voice, duo queue and a paid-tenure tier badge",
     "billing runs through Stripe and Queued never sees or stores your card details",
-    "three queue regions (NA, EU and Asia) and locks you to your best-ping region",
+    'three queue regions <strong class="faq-region-hi">(NA, EU and Asia)</strong> and locks you to your best-ping region',
     "The map pool is Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone",
     "ELO never drops below 100",
     "draws are 0 ELO",
@@ -428,14 +428,17 @@ assert ".home-cta-centered { display: flex; justify-content: center; text-align:
 assert ".home-cta-lowered { padding-top: 10px; }" in home_css
 assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
 assert "#free-cta.home-cta-user .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }" in home_css
-# "What is Queued?" FAQ: approved human copy (no hyphens or dashes) + origin tiles.
+# "What is Queued?" FAQ: approved human copy (no hyphens or dashes), no origin tiles.
 origin_p1 = "Queued is a CS2 solo queue ranked matchmaking platform that runs on invite access codes. Players sign in with Steam, unlock queueing with a verified players access code, and play ranked 5v5 matches with stats and ELO confirmed by game servers."
-origin_p2 = "Queued is a small group project. We are a few players who wanted a better and more rewarding place to queue, so we built it ourselves and paid for everything out of pocket. We are people who care about the game and the community around it. Queuedcs is creating better experiences for players: matches that feel fair, honest transparency, a place to connect with similar players, gain rewards grinding and gaining ELO."
+origin_p2 = "Queued is a small group project. We are people who care about the game and the community around it. Queuedcs is creating better experiences for players: matches that feel fair, honest transparency, a place to connect with similar players, gain rewards grinding and gaining ELO."
 assert origin_p1 in home and origin_p2 in home
 assert "-" not in origin_p1 and "-" not in origin_p2
-assert "faq-origin-grid" in home and "faq-origin-grid" in home_css and "faq-origin-item" in home_css
-for needle in ("Small group project", "Paid out of pocket", "For the community"):
-    assert needle in home, "What is Queued tile missing: " + needle
+assert "faq-origin" not in home and "faq-origin" not in home_css
+assert "Paid out of pocket" not in home and "Better matches and real connections" not in home
+# Big blue answer lead-ins: YES! on the free FAQ, highlighted regions in the regions answer.
+assert '<strong class="faq-yes">YES!</strong> Solo queue, the ranking ladder, match stats and profiles are free.' in home
+assert '<strong class="faq-region-hi">(NA, EU and Asia)</strong>' in home
+assert ".faq-no, .faq-yes, .faq-region-hi { font-family: var(--font-display); font-weight: 700; font-size: 28px;" in home_css
 print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).

@@ -241,7 +241,7 @@ for needle in (
     ".webapp-window .site-footer", "grid-template-columns: 1fr 1fr",
     ".webapp-actions { display: flex; flex-direction: column; align-items: center;",
     '.nav-links a[href="/lobby"].active { font-size: 16px; }',
-    ".faq-no { font-family: var(--font-display); font-weight: 700; font-size: 28px;",
+    ".faq-no, .faq-yes, .faq-region-hi { font-family: var(--font-display); font-weight: 700; font-size: 28px;",
     ".faq-client-action { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 18px; }",
     ".faq-webapp { width: 100%; max-width: 430px;", ".faq-webapp-btn { min-height: 62px; padding: 16px 34px;",
 ):
