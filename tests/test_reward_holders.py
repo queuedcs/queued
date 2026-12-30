@@ -149,8 +149,9 @@ home_js = text("static/js/home.js")
 for needle in ("Q.rewardHolder(r)", "renderRewards((data.rewards && data.rewards.length) ? data.rewards : list)", "function renderRewards(entries)"):
     assert needle in home_js, "home.js missing reward holders " + needle
 lb_js = text("static/js/leaderboard.js")
-for needle in ("Q.rewardHolder(r)", "Top 10 overall on the unified ladder hold these rewards"):
+for needle in ("Q.rewardHolder(r)", "Season rank rewards"):
     assert needle in lb_js, "leaderboard.js missing reward holders " + needle
+assert "Top 10 overall on the unified ladder hold these rewards" not in lb_js, "removed rewards footnote still present"
 css = text("static/css/app.css")
 for needle in (".reward-holder {", ".reward-holder img {", ".reward-holder-name {", ".reward-holder.empty {"):
     assert needle in css, "app.css missing reward holder style " + needle

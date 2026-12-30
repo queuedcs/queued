@@ -3,7 +3,8 @@
 Invite-only Counter-Strike 2 solo queue ranking platform. Muted tactical blue
 identity with a cream light theme, a dark tactical theme, Steam OpenID sign-in, and
 ONE unified ELO leaderboard: solo and duo-queued matches both move the same player
-ELO (duo queue is currently paused; per-partner duo records stay on profiles).
+ELO (duo queue is live through the Queued Plus friend slot; per-partner duo records
+stay on profiles).
 
 **Real data only.** No seeded players, fake matches, sample stats, mock revenue or
 simulated queues. Zero means zero and says so.

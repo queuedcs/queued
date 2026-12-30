@@ -443,8 +443,8 @@ assert "duo_pairs" not in app_py, "app.py must not use the old separate duo-pair
 for needle in ("AND m.mode IN ('solo','duo')", "ONE unified leaderboard", "same ELO"):
     assert needle in app_py, "app.py missing unified ladder wiring " + needle
 mm_py = text("matchmaker.py")
-for needle in ("from config import ELO_RANGE", "host_elo", "nhi - nlo > elo_range", "max(elos) - min(elos) > ELO_RANGE",
-               "pick_compatible(candidates, blocked_pairs(conn), 10, ELO_RANGE)"):
+for needle in ("from config import ELO_RANGE", "host_elo", "guest_elo", "nhi - nlo <= elo_range", "max(elos) - min(elos) > ELO_RANGE",
+               "pick_compatible(candidates, blocked_pairs(conn), 10, ELO_RANGE)", "team_split(units)"):
     assert needle in mm_py, "matchmaker.py missing ELO window wiring " + needle
 cfg_py = text("config.py")
 for needle in ("SOLO_WIN = 35", "SOLO_LOSS = -35", "DUO_WIN = 20", "DUO_LOSS = -50", "ELO_RANGE = 3000",
@@ -462,13 +462,17 @@ assert ".duo-share {" in text("static/css/app.css") and ".duo-share-head strong 
 assert "Q.eloStreak(d.streak, d.streakDelta)" not in profile_js and "duo ELO" not in profile_js
 lb_js = text("static/js/leaderboard.js")
 for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({ rank: r.name", "Below 1,000 ELO",
-               "unified ladder", "/api/leaderboard?region="):
+               "/api/leaderboard?region=", "Players start at ", "players who queue with a duo receive +",
+               "Queued matches players within "):
     assert needle in lb_js, "leaderboard.js missing " + needle
 assert "ELO rank designs" not in lb_js, "old 'ELO rank designs' heading still present"
 assert "mode-seg" not in lb_js and "d.pairs" not in lb_js and "Duo ELO" not in lb_js and "No duo pairs" not in lb_js, "duo leaderboard remnants in leaderboard.js"
+assert "Top 10 overall on the unified ladder hold these rewards" not in lb_js, "removed rewards footnote still present"
+assert "Rank badges glow from Tier 8" not in lb_js, "removed ELO rules copy still present"
 lb_html = text("static/leaderboard.html")
 assert 'id="rank-ladder"' in lb_html
-assert "mode-seg" not in lb_html and "data-m=" not in lb_html and "unified ladder" in lb_html, "mode toggle still on leaderboard page"
+assert "mode-seg" not in lb_html and "data-m=" not in lb_html, "mode toggle still on leaderboard page"
+assert "CS2 rankings use confirmed Queued matches only" not in lb_html, "removed leaderboard footer paragraph still present"
 assert "kept separate" not in text("static/how-it-works.html"), "how-it-works still says solo/duo kept separate"
 assert "Q.rankBadge(p)" in text("static/js/compare.js"), "compare.js should use Q.rankBadge"
 # Home's Top players table was removed (rewards holders list only); no rank badges needed there anymore.

@@ -77,9 +77,9 @@
         <span class="pill pill-muted">No 5-stacks required</span>
       </div>
       <div class="cards-3">
-        <div class="card"><div class="num">SOLO</div><h3>Run it alone</h3><p>One player, one queue. Your own ELO, your own match history, and your own climb on one unified ladder with NA, EU and Asia leaderboard views.</p></div>
+        <div class="card"><div class="num">SOLO</div><h3>Run it alone</h3><p>One player, one queue. Your own ELO, your own match history, and your own climb on one unified ladder with NA, EU and Asia.</p></div>
         <div class="card"><div class="num">VOUCH CHAIN</div><h3>Access goes through people</h3><p>Anyone can sign in with Steam and browse. To queue, enter an access code from the creator, staff, or a verified player. After you queue up once, your profile carries your own code to vouch for the next player.</p></div>
-        <div class="card"><div class="num">PROFILE</div><h3>Stats &amp; rewards</h3><p>Server-reported match stats, ELO chart, stat radar, inline .rip intel, community reputation, customizable profile, and seasonal skin rewards for the top 10 of the ladder.</p></div>
+        <div class="card"><div class="num">PROFILE</div><h3>Stats &amp; rewards</h3><p>Server-reported match stats, ELO chart, stat radar, inline .rip intel, community reputation, customizable profile, and seasonal skin rewards for the top 10 of the leaderboard.</p></div>
       </div>
     </div>
   </section>
@@ -91,8 +91,8 @@
         <a class="btn btn-sm btn-ghost" href="/how-it-works">How Queued works →</a>
       </div>
       <div class="cards-3">
-        <div class="card"><div class="num">VERIFIED</div><h3>Steam-verified players</h3><p>Every account signs in through Steam OpenID. Display names, avatars and match history belong to real Steam players — no bots, no sample stats and no invented leaderboard entries.</p></div>
-        <div class="card"><div class="num">5V5</div><h3>Solo 5v5 queue and map veto</h3><p>Ten solo players in the same region — all within 3,000 ELO of one another — form a match, accept within 30 seconds, then team captains alternate bans from the ten-map pool until two remain; the next captain picks the final map and that team starts on the T side. Your queue region locks to your best-ping region (NA, EU or Asia) under one account and ELO, and each match uses the location with the lowest average ping from recent player measurements.</p></div>
+        <div class="card"><div class="num">VERIFIED</div><h3>Steam-verified players</h3><p>Every account signs in through Steam. Queue will only open after a Queued verified player grants them their access code for matchmaking.</p></div>
+        <div class="card"><div class="num">5V5</div><h3>Solo 5v5 queue and map veto</h3><p>Ten players in the same region form a match, team captains alternate bans from the ten map pool until two remain; the next captain picks the final map and that team starts on the T side. Your queue region locks to your best-ping region (NA, EU or Asia) and ELO, and each match uses the location with the lowest average ping from recent player measurements.</p></div>
         <div class="card"><div class="num">DATA</div><h3>Stats, ELO and match history</h3><p>Matches are played on real CS2 servers. The game server confirms results and stats, which then update the unified ELO ladder, player profiles, stat radar and match history.</p></div>
       </div>
     </div>
@@ -123,7 +123,7 @@
         </div>
         <div class="card" style="border-color:var(--line-bright)">
           <div class="num">PLUS</div><h3>Invite a friend</h3>
-          <p>Everything in Free plus an accepted-friend slot in your lobby with lobby voice, and a paid-tenure tier badge on your profile and the ladder. Duo queue is currently paused while solo 5v5 matchmaking is being finalized. When Plus is on sale, billing runs through Stripe — we never see or store your card details.</p>
+          <p>Everything in Free plus an invite-friend slot in your lobby with lobby voice, and a paid-tenure tier badge on your profile and the ladder. 5v5 matchmaking is being finalized — a paid subscription for Duo queue is live if you want to queue with a friend; billing runs through Stripe and we never see or store your card details.</p>
           <div id="plus-cta"></div>
         </div>
       </div>
@@ -147,7 +147,7 @@
         </div>
         <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Is Queued free to use?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Solo queue, the ranking ladder, match stats and profiles are free. Optional Queued Plus adds social extras such as inviting one accepted friend into your lobby, lobby voice and a paid-tenure tier badge; when Plus is on sale, billing runs through Stripe and Queued never sees or stores your card details.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Solo queue, the ranking ladder, match stats and profiles are free. Queued Plus adds an invite-friend slot in your lobby with lobby voice, duo queue and a paid-tenure tier badge; billing runs through Stripe and Queued never sees or stores your card details.</p></div>
         </div>
         <div class="card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Which regions and maps are supported?</h3>
@@ -156,15 +156,15 @@
         <div class="card elo-faq-card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">How is CS2 ELO calculated?</h3>
           <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
-            <p itemprop="text">Server-confirmed results change ELO; everyone starts at 1,000. Solo queue is +35 for a win &amp; −35 for a loss; players queued as a duo receive +20 for a win &amp; −50 for a loss on the same ladder (duo queue is currently paused). Rank rises every 1,000 ELO across 15 tiers from Recruit at 1,000 to Supreme at 15,000; below 1,000 is Unranked, ELO never drops below 100, and draws are 0 ELO. Matchmaking pairs players within 3,000 ELO.</p>
-            <div class="elo-chart" role="img" aria-label="ELO chart: solo queue win +35, loss −35. Players queued as a duo win +20, loss −50 on the same ELO (duo queue currently paused). 15 rank tiers from 1,000 Recruit to 15,000 Supreme, one per 1,000 ELO. Matchmaking pairs players within 3,000 ELO. Below 1,000 ELO is Unranked. ELO floor is 100. Draws are 0 ELO.">
+            <p itemprop="text">Server-confirmed results change ELO; everyone starts at 1,000. Solo queue is +35 for a win &amp; −35 for a loss; players queued as a duo receive +20 for a win &amp; −50 for a loss on the same ladder. Rank rises every 1,000 ELO across 15 tiers from Recruit at 1,000 to Supreme at 15,000; below 1,000 is Unranked, ELO never drops below 100, and draws are 0 ELO. Matchmaking pairs players within 3,000 ELO.</p>
+            <div class="elo-chart" role="img" aria-label="ELO chart: solo queue win +35, loss −35. Players queued as a duo win +20, loss −50 on the same ELO. 15 rank tiers from 1,000 Recruit to 15,000 Supreme, one per 1,000 ELO. Matchmaking pairs players within 3,000 ELO. Below 1,000 ELO is Unranked. ELO floor is 100. Draws are 0 ELO.">
               <div class="elo-moves">
                 <div class="elo-move">
                   <div class="elo-move-mode">Solo queue</div>
                   <div class="elo-move-pills"><span class="streak-chip win">Win +35</span><span class="streak-chip loss">Loss −35</span></div>
                 </div>
                 <div class="elo-move">
-                  <div class="elo-move-mode">Queued as duo <span>same ELO · paused</span></div>
+                  <div class="elo-move-mode">Queued as duo <span>same ELO</span></div>
                   <div class="elo-move-pills"><span class="streak-chip win">Win +20</span><span class="streak-chip loss">Loss −50</span></div>
                 </div>
               </div>

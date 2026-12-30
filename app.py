@@ -3356,12 +3356,9 @@ class Handler(BaseHTTPRequestHandler):
         if region not in PLAY_REGIONS or mode not in MODES:
             self.send_json({"error": "invalid region or mode"}, 400)
             return
-        if mode == "duo":
-            self.send_json({
-                "error": "Solo 5v5 only — duo queue is temporarily disabled",
-                "duoDisabled": True,
-            }, 403)
-            return
+        # A lobby always starts solo; it becomes a duo lobby when an accepted friend
+        # joins the host's friend slot (mode='duo', guest=<steamid64>).
+        mode = "solo"
         live = live_match_for(conn, sid)
         if live:
             self.send_json({
@@ -3492,7 +3489,7 @@ class Handler(BaseHTTPRequestHandler):
                 (st, sid, lob["id"]),
             )
             conn.execute(
-                "UPDATE lobbies SET guest=NULL, guest_ready=0, state='waiting', mode='solo', updated_at=? "
+                "UPDATE lobbies SET guest=NULL, guest_ready=0, host_ready=0, state='waiting', mode='solo', updated_at=? "
                 "WHERE guest=? AND id<>? AND state IN ('waiting','ready','finding')",
                 (st, sid, lob["id"]),
             )
@@ -3535,12 +3532,6 @@ class Handler(BaseHTTPRequestHandler):
                     "error": "You are already in a live match", "inMatch": True, "matchId": live["id"],
                 }, 409)
                 return
-            if lob["guest"]:
-                self.send_json({
-                    "error": "Duo queue is temporarily disabled. Solo 5v5 only.",
-                    "duoDisabled": True,
-                }, 403)
-                return
             u = user_public(conn, sid)
             if not u or not u.get("canMatchmake"):
                 self.send_json({
@@ -3573,8 +3564,12 @@ class Handler(BaseHTTPRequestHandler):
             if val:
                 mark_readied(conn, sid)
             host_ready = val if is_host else lob["host_ready"]
+            guest_ready = (val if not is_host else lob["guest_ready"]) if lob["guest"] else 0
+            # Solo lobby: the host's Queue up starts the search. Duo lobby: both the
+            # host and the invited friend must ready up before the pair starts searching.
+            all_ready = bool(host_ready) and (not lob["guest"] or bool(guest_ready))
             if (
-                host_ready
+                all_ready
                 and cfg_now.get("matchmaking_open") == "1"
                 and region_server_ready(conn, lob["region"])
             ):
@@ -3590,7 +3585,7 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "Your match is already in progress", "inMatch": True, "matchId": live["id"],
                     }, 409)
                     return
-            # Leave queue only applies while actually queued (or to exit/close a paused duo lobby).
+            # Leave queue only applies while actually queued (or to exit/close a duo lobby).
             own_ready = lob["host_ready"] if is_host else lob["guest_ready"]
             in_queue = lob["state"] == "finding" or (
                 bool(own_ready)
@@ -3604,7 +3599,7 @@ class Handler(BaseHTTPRequestHandler):
                 conn.execute("UPDATE lobbies SET state='cancelled', updated_at=? WHERE id=?", (st, lob["id"]))
             else:
                 conn.execute(
-                    "UPDATE lobbies SET guest=NULL, guest_ready=0, state='waiting', mode='solo', updated_at=? WHERE id=?",
+                    "UPDATE lobbies SET guest=NULL, guest_ready=0, host_ready=0, state='waiting', mode='solo', updated_at=? WHERE id=?",
                     (st, lob["id"]),
                 )
         elif action == "start":
@@ -3624,7 +3619,7 @@ class Handler(BaseHTTPRequestHandler):
                     "serverReady": False,
                 }, 409)
                 return
-            if not lob["host_ready"]:
+            if not lob["host_ready"] or (lob["guest"] and not lob["guest_ready"]):
                 self.send_json({"error": "all agents must be ready"}, 409)
                 return
             conn.execute(

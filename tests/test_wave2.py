@@ -69,7 +69,8 @@ with db.connect() as conn:
     assert conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()["membership"] == "duo"
 print("subscription keying: tenure + membership ok")
 
-# --- #1 + #10: duo queue disabled; browser sessions can play solo (no dead client gate) ---
+# --- #1 + #10: browser sessions can play (no dead client gate); a lobby starts solo and
+# becomes a duo lobby only when an accepted friend joins the host's friend slot ---
 with db.connect() as conn:
     plain = session_token(conn, SID)
     h, cap = handler("q_session=" + plain)
@@ -77,13 +78,16 @@ with db.connect() as conn:
     assert "clientRequiredForPlay" not in cap["obj"]["config"]
     h, cap = handler("q_session=" + plain)
     h.lobby_create(conn, SID, {"mode": "duo", "region": "NA"}, plain)
-    print("duo attempt:", cap.get("status"), cap.get("obj"))
-    assert cap.get("status") == 403 and cap.get("obj", {}).get("duoDisabled") is True
-    assert conn.execute("SELECT COUNT(*) FROM lobbies").fetchone()[0] == 0
+    print("duo-mode lobby create:", cap.get("status"), cap.get("obj"))
+    assert cap.get("status") == 200 and cap["obj"].get("ok") is True
+    row = conn.execute("SELECT state, mode, guest FROM lobbies WHERE id=?", (cap["obj"]["id"],)).fetchone()
+    assert row["state"] == "waiting" and row["mode"] == "solo" and row["guest"] is None
     h, cap = handler("q_session=" + plain)
     h.lobby_create(conn, SID, {"mode": "solo", "region": "NA"}, plain)
     print("solo with browser session:", cap.get("status"), cap.get("obj"))
     assert cap.get("status") == 200 and cap["obj"].get("ok") is True
+    app_src = (ROOT / "app.py").read_text(encoding="utf-8")
+    assert "duoDisabled" not in app_src and "temporarily disabled" not in app_src
 
 # --- #4 + #9: browser-only auth; no device-code handoff or client session marker ---
 assert "client_logins" not in db.SCHEMA and "client_bound" not in db.SCHEMA and "client_member" not in db.SCHEMA

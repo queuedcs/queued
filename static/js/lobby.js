@@ -480,7 +480,7 @@
     if (mm) {
       mm.textContent = live
         ? ('Open' + (openRegions.length ? ' · ' + openRegions.join(', ') : ''))
-        : (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed' ? 'Closed by owner' : 'Closed. Waiting for a live server');
+        : (cfg.serverAddr || cfg.serverMode === 'dathost' || cfg.serverMode === 'mixed' ? 'Closed by host' : 'Closed. Waiting for a live server');
     }
   }
 
@@ -579,12 +579,12 @@
     const btn = $('open-webapp-btn');
     const status = $('webapp-status');
     if (Q.isWebAppWindow && Q.isWebAppWindow()) {
-      if (note) note.textContent = 'You are in the Queued web app window. The same Steam sign-in and access-code gate apply.';
+      if (note) note.textContent = 'You are in the Queued web app window.';
       if (btn) btn.hidden = true;
       if (status) status.textContent = 'Web app window active';
       return;
     }
-    if (note) note.textContent = 'No download, no install, no EXE. Opens in its own window in any browser — same Steam sign-in and access-code gate.';
+    if (note) note.textContent = 'No download, no install, no EXE. Opens in its own window in any browser.';
     if (status) status.textContent = '';
   }
 
@@ -677,13 +677,17 @@
     const inMatch = !!(l && l.state === 'found' && l.match_id);
     const region = (l && l.region) || state.region || 'NA';
     const openForRegion = queueOpen(region);
-    const queued = !!l && (l.state === 'finding' || (!!ready && openForRegion));
-    const branded = queued && !inMatch && !guestInLobby;
+    const searching = !!l && l.state === 'finding';
+    // Solo: the host's Queue up starts the search. Duo: both the host and the invited
+    // friend must ready up; the pair is then matched together and stays on one team.
+    const queued = guestInLobby ? searching : (searching || (!!ready && openForRegion));
+    const waitingForFriend = guestInLobby && !!ready && !searching;
+    const branded = queued && !inMatch;
     qbtn.hidden = !l && (!!state.locked || !state.user);
     let qlabel, qdisabled;
     if (inMatch) { qlabel = 'In match'; qdisabled = true; }
-    else if (guestInLobby) { qlabel = 'Duo queue paused'; qdisabled = true; }
     else if (queued) { qlabel = 'QUEUED'; qdisabled = true; }
+    else if (waitingForFriend) { qlabel = 'Waiting for friend'; qdisabled = true; }
     else {
       qlabel = 'Queue up';
       const member = !l || isHost || !!l.guest;
@@ -698,9 +702,9 @@
     }
     qbtn.classList.toggle('queue-brand', branded);
     qbtn.disabled = qdisabled;
-    qbtn.title = (!queued && !inMatch && !guestInLobby && !openForRegion)
+    qbtn.title = (!queued && !inMatch && !openForRegion)
       ? 'Queueing is closed until the owner opens servers.' : '';
-    return { inQueue: branded, inMatch: inMatch, guestInLobby: guestInLobby };
+    return { inQueue: queued, inMatch: inMatch, guestInLobby: guestInLobby };
   }
 
   function renderLobby() {
@@ -709,7 +713,7 @@
     renderRegion();
     renderMatchStatus();
     const qs = renderQueueButton(l);
-    // Leave queue is only actionable while actually queued (or to exit a paused duo lobby).
+    // Leave queue is only actionable while actually queued (or to exit a duo lobby).
     const leaveBtn = $('leave-btn');
     const canLeave = !!l && !qs.inMatch && (qs.inQueue || qs.guestInLobby);
     leaveBtn.hidden = !canLeave;
@@ -1001,11 +1005,6 @@
       if (ok && Q.startLocalMonitor) Q.startLocalMonitor();
       Q.toast(ok ? 'Microphone connected' : 'Microphone permission was not granted', !ok);
     });
-    const serverMode = state.config.serverMode || '';
-    const cloudMode = serverMode === 'dathost' || serverMode === 'mixed';
-    $('server-addr').textContent = state.config.serverAddr
-      ? state.config.serverAddr
-      : (cloudMode ? 'DatHost cloud (NA/EU/ASIA)' : 'Not configured');
     renderScenes();
     if (!state.user) {
       $('stage').hidden = true;

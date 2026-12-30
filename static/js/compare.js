@@ -401,9 +401,6 @@
       state.players = [];
       Q.toast(e.message || 'Could not load the player database', true);
     }
-    const total = state.players.length;
-    const pill = $('player-count-pill');
-    if (pill) pill.textContent = total + ' account' + (total === 1 ? '' : 's');
     const params = new URLSearchParams(location.search);
     const findPlayer = function (ident) {
       const q = String(ident || '').trim().toLowerCase();

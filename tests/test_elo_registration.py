@@ -317,7 +317,8 @@ for needle in ("def match_player_elo_mode", "def match_player_deltas", "match_pl
 assert 'if match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:\n            a, b =' not in app_py, "old match-level duo ELO block still present"
 assert "duo_pairs" not in app_py, "finalize must not touch a separate duo-pairs ladder"
 mm_py = text("matchmaker.py")
-for needle in ("from match_elo import register_match", 'register_match(conn, mid, "solo", "", [p["steamid64"] for p in players])'):
+for needle in ("from match_elo import pair_key_for, register_match", 'register_match(conn, mid, mode, pair_key, [p["steamid64"] for p in players])',
+               'pair_key_for(host["steamid64"], guest["steamid64"])'):
     assert needle in mm_py, "matchmaker.py missing " + needle
 ma_py = text("match_admin.py")
 for needle in ("from match_elo import plan_registration, register_match_elo", "plan = plan_registration(mode, pair_key, ids)",

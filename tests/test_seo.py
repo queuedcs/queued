@@ -231,21 +231,27 @@ print("home heading copy + unnumbered container titles: ok")
 # copy must match the live product rules and the audited How It Works guide.
 how_solo = home[home.index('<div class="eyebrow">How it works</div>'):home.index('<div class="eyebrow">Season rewards</div>')]
 for needle in (
-    "one unified ladder with NA, EU and Asia leaderboard views",
+    "one unified ladder with NA, EU and Asia.",
     "enter an access code from the creator, staff, or a verified player",
     "Server-reported match stats",
-    "seasonal skin rewards for the top 10 of the ladder",
-    "all within 3,000 ELO of one another",
-    "locks to your best-ping region (NA, EU or Asia)",
+    "seasonal skin rewards for the top 10 of the leaderboard",
+    "Every account signs in through Steam. Queue will only open after a Queued verified player grants them their access code for matchmaking.",
+    "Ten players in the same region form a match",
+    "locks to your best-ping region (NA, EU or Asia) and ELO",
     "lowest average ping from recent player measurements",
     "The game server confirms results and stats",
-    "ten-map pool until two remain",
+    "ten map pool until two remain",
     "starts on the T side",
 ):
     assert needle in how_solo, "home How it works / CS2 solo queue missing verified rule: " + needle
 for old in (
     "Full match stats",
-    "seasonal skin rewards for the top of the ladder",
+    "leaderboard views",
+    "seasonal skin rewards for the top 10 of the ladder",
+    "top 10 of the ladder",
+    "Every account signs in through Steam OpenID",
+    "Ten solo players in the same region",
+    "accept within 30 seconds",
     "picks the lowest average ping DatHost location for each match",
     "Queued supports NA, EU and Asia queue regions with one account and ELO",
 ):
@@ -254,16 +260,20 @@ for old in (
 membership = home[home.index('<div class="eyebrow">Membership</div>'):home.index('<div class="eyebrow">FAQ</div>')]
 for needle in (
     "top-10 seasonal skin rewards",
-    "accepted-friend slot in your lobby with lobby voice",
+    "invite-friend slot in your lobby with lobby voice",
     "paid-tenure tier badge on your profile and the ladder",
-    "Duo queue is currently paused while solo 5v5 matchmaking is being finalized.",
-    "When Plus is on sale, billing runs through Stripe",
+    "5v5 matchmaking is being finalized",
+    "a paid subscription for Duo queue is live if you want to queue with a friend",
+    "billing runs through Stripe and we never see or store your card details",
 ):
     assert needle in membership, "home Membership missing verified copy: " + needle
 for old in (
     "full match stats",
     "seasonal rewards, and .rip stat links",
     "Duo queue is temporarily disabled",
+    "Duo queue is currently paused",
+    "accepted-friend slot",
+    "When Plus is on sale",
     "Paid through Stripe; we never see or store your card details.",
 ):
     assert old not in membership, "home Membership still has outdated copy: " + old
@@ -278,21 +288,22 @@ for needle in (
     "everyone has 30 seconds to accept",
     "ten-map pool until two maps remain",
     "starts T side",
-    "inviting one accepted friend into your lobby, lobby voice and a paid-tenure tier badge",
-    "when Plus is on sale, billing runs through Stripe",
+    "adds an invite-friend slot in your lobby with lobby voice, duo queue and a paid-tenure tier badge",
+    "billing runs through Stripe and Queued never sees or stores your card details",
     "three queue regions — NA, EU and Asia — and locks you to your best-ping region",
     "The map pool is Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone",
-    "duo queue is currently paused",
     "ELO never drops below 100",
     "draws are 0 ELO",
     "from Recruit at 1,000 to Supreme at 15,000",
-    "same ELO · paused",
+    "Queued as duo <span>same ELO</span>",
     "ELO floor 100",
     "kernel client or separate anti-cheat",
     "Steam, Counter-Strike 2 and a browser",
 ):
     assert needle in faq_sec, "home FAQ missing verified copy: " + needle
 for old in (
+    "duo queue is currently paused",
+    "same ELO · paused",
     "pick NA, EU or Asia as your queue region",
     "Optional Queued Plus is available through Stripe",
     "Card details are handled by Stripe and never stored by Queued.",
@@ -318,11 +329,16 @@ for needle in (
     "at least half the match must have samples",
     "not screenshots",
     "only update after the server confirms them",
-    "duo queue is currently paused",
+    "Solo and duo queue are both live",
+    "matchmaking places the pair together on the same team",
     "ELO never drops below 100",
 ):
     assert needle in hiw, "how-it-works missing verified rule: " + needle
+for bad in ("01 / ", "02 / ", "03 / ", "04 / ", "05 / ", "06 / "):
+    assert bad not in hiw, "how-it-works card titles should not have number prefixes: " + bad
 for old in (
+    "duo queue is currently paused",
+    "Duo queue · Paused",
     "Pick NA, EU or Asia as your queue region and click Queue up",
     "Players choose NA, EU or Asia as their queue region.",
     "Results and player stats are accepted from the game server, not from screenshots.",
@@ -337,7 +353,7 @@ for needle in ("faq-quick-grid", "faq-regions", "elo-chart", "faq-voice-flow", "
 assert faq_html.count('title="Tier ') == 15 and "Matched within 3,000 ELO" in faq_html and "ELO floor 100" in faq_html
 assert "Dallas" in faq_html and "Frankfurt" in faq_html and "Singapore" in faq_html
 assert "All 10 players can talk" in faq_html and "Teammates only — enemies can't connect" in faq_html
-assert "Solo 5v5 · Active" in faq_html and "Duo queue · Paused" in faq_html and "Browser-only" in faq_html
+assert "Solo 5v5 · Active" in faq_html and "Duo queue · Active" in faq_html and "Browser-only" in faq_html
 for needle in (".faq-item {", ".faq-quick-grid {", ".faq-regions {", ".faq-status.on i {", ".faq-voice-flow {", "@media (max-width: 640px) { .faq-regions { grid-template-columns: 1fr; }"):
     assert needle in home_css, "app.css missing how-it-works FAQ visual style " + needle
 lb = (ROOT / "static" / "leaderboard.html").read_text(encoding="utf-8")
@@ -351,6 +367,32 @@ for name in ("signin.html", "lobby.html", "match.html", "account.html", "friends
     html = (ROOT / "static" / name).read_text(encoding="utf-8")
     assert 'name="robots" content="noindex,nofollow"' in html, name + " should be noindex"
 print("content page metadata + app noindex: ok")
+
+# Front-end content audit (final copy pass).
+assert "Frames and backgrounds change how your profile looks" not in (ROOT / "static" / "shop.html").read_text(encoding="utf-8")
+forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
+assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas." in forum_html
+assert "Discuss CS2 solo queue matchmaking, ranked ladder climbs, map veto strategy" not in forum_html
+compare_html = (ROOT / "static" / "compare.html").read_text(encoding="utf-8")
+assert 'id="player-count-pill"' not in compare_html and 'id="player-count"' in compare_html, "only the All players account count pill should remain"
+assert 'id="player-count-pill"' not in (ROOT / "static" / "js" / "compare.js").read_text(encoding="utf-8")
+lobby_html_audit = (ROOT / "static" / "lobby.html").read_text(encoding="utf-8")
+assert "No download or EXE — opens in its own window in any browser.</p>" in lobby_html_audit
+assert "access-code gate" not in lobby_html_audit
+assert 'id="server-addr"' not in lobby_html_audit and "<span>Game server</span>" not in lobby_html_audit
+lobby_js_audit = (ROOT / "static" / "js" / "lobby.js").read_text(encoding="utf-8")
+assert "Closed by host" in lobby_js_audit and "Closed by owner" not in lobby_js_audit
+assert "Duo queue paused" not in lobby_js_audit and "Waiting for friend" in lobby_js_audit
+assert "server-addr" not in lobby_js_audit and "DatHost cloud (NA/EU/ASIA)" not in lobby_js_audit
+assert "access-code gate" not in lobby_js_audit
+assert "CS2 rankings use confirmed Queued matches only" not in lb
+assert "Top 10 overall on the unified ladder hold these rewards" not in lb_js
+assert "Players start at " in lb_js and "players who queue with a duo receive +" in lb_js
+assert "Queued matches players within " in lb_js
+assert "Rank badges glow from Tier 8" not in lb_js and "Win or loss streaks of" not in lb_js
+assert ".scene-bar { display: flex; align-items: center; justify-content: center;" in home_css
+assert ".lobby-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;" in home_css
+print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).
 app.BASE = "https://www.queuedcs.com"

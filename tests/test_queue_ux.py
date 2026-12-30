@@ -38,7 +38,7 @@ for needle in (
     "Array.isArray(cfg.openRegions)", "matchmakingOpen",
     "Queueing is closed until the owner opens servers.",
     "if (!locked && !state.lobby) await ensureLobby();",
-    "return { inQueue: branded, inMatch: inMatch, guestInLobby: guestInLobby };",
+    "return { inQueue: queued, inMatch: inMatch, guestInLobby: guestInLobby };",
     "const leaveBtn = $('leave-btn');",
     "const canLeave = !!l && !qs.inMatch && (qs.inQueue || qs.guestInLobby);",
     "leaveBtn.hidden = !canLeave;",

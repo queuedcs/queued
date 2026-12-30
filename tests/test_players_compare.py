@@ -90,10 +90,12 @@ for needle in (
     'id="a"', 'id="b"', 'id="suggest-a"', 'id="suggest-b"',
     'id="compare-slot-status"', 'id="clear-compare"', 'data-remove="a"', 'data-remove="b"',
     'id="result"', 'id="player-search"', 'id="player-directory"', 'id="player-directory-empty"',
-    'id="player-count"', 'id="player-count-pill"',
+    'id="player-count"',
     "/js/charts.js", "/js/compare.js",
 ):
     assert needle in html, "compare.html missing " + needle
+assert 'id="player-count-pill"' not in html, "account count pill outside All players should be removed"
+assert "player-count-pill" not in text("static/js/compare.js"), "compare.js still updates the removed header count pill"
 for old in ("Head to head", "Compare players", 'id="go"', "Enter two Queued players"):
     assert old not in html, "compare.html still has old design text " + old
 

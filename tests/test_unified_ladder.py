@@ -192,7 +192,8 @@ assert "['/leaderboard', 'Leaderboard']" in app_js and "['/leaderboard', 'Leader
 assert '<a href="/leaderboard">Leaderboard</a>' in app_js and ">Leaderboards</a>" not in app_js
 lb_html = text("static/leaderboard.html")
 assert 'id="mode-seg"' not in lb_html and "data-m=" not in lb_html, "Solo/Duo toggle still in leaderboard page"
-assert "unified ladder" in lb_html and ">Leaderboard</h1>" in lb_html
+assert ">Leaderboard</h1>" in lb_html
+assert "CS2 rankings use confirmed Queued matches only" not in lb_html, "removed leaderboard footer paragraph still present"
 lb_js = text("static/js/leaderboard.js")
 assert "mode-seg" not in lb_js and "mode === 'duo'" not in lb_js and "d.pairs" not in lb_js and "Duo ELO" not in lb_js
 assert "?mode=" not in lb_js and "region=' + region" in lb_js
