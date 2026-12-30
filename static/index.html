@@ -91,9 +91,35 @@
         <a class="btn btn-sm btn-ghost" href="/how-it-works">How Queued works →</a>
       </div>
       <div class="cards-3">
-        <div class="card"><div class="num">VERIFIED</div><h3>Steam-verified players</h3><p>Every account signs in through Steam. Queue will only open after a Queued verified player grants them their access code for matchmaking.</p></div>
+        <div class="card card-visual"><div class="num">VERIFIED</div><h3>Steam-verified players</h3><p>Every account signs in through Steam. Queue will only open after a Queued verified player grants them their access code for matchmaking.</p>
+          <div class="card-figure steam-figure" aria-hidden="true">
+            <div class="sf-id">
+              <span class="sf-steam"><img src="/assets/steam.svg" alt=""></span>
+              <span class="sf-copy"><strong>Steam OpenID</strong><small>identity verified</small></span>
+              <span class="sf-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.6l4.1 4.1L18.7 7.4"/></svg></span>
+            </div>
+            <div class="sf-chain"><span>Steam sign-in</span><i></i><span>Access code</span><i></i><span class="on">Queue unlocked</span></div>
+          </div>
+        </div>
         <div class="card"><div class="num">5V5</div><h3>Solo 5v5 queue and map veto</h3><p>Ten players in the same region form a match, team captains alternate bans from the ten map pool until two remain; the next captain picks the final map and that team starts on the T side. Your queue region locks to your best-ping region (NA, EU or Asia) and ELO, and each match uses the location with the lowest average ping from recent player measurements.</p></div>
-        <div class="card"><div class="num">DATA</div><h3>Stats, ELO and match history</h3><p>Matches are played on real CS2 servers. The game server confirms results and stats, which then update the unified ELO ladder, player profiles, stat radar and match history.</p></div>
+        <div class="card card-visual"><div class="num">DATA</div><h3>Stats, ELO and match history</h3><p>Matches are played on real CS2 servers. The game server confirms results and stats, which then update the unified ELO ladder, player profiles, stat radar and match history.</p>
+          <div class="card-figure data-figure" aria-hidden="true">
+            <div class="df-head"><span class="df-title">Match report</span><span class="df-elo"><svg class="df-spark" viewBox="0 0 46 16" preserveAspectRatio="none"><polyline points="1,13 9,11 17,12 25,8 33,9 45,2"/></svg><b>+35 ELO</b></span></div>
+            <div class="df-body">
+              <svg class="df-radar" viewBox="0 0 64 64">
+                <polygon class="df-ring" points="32,6 54.5,19 54.5,45 32,58 9.5,45 9.5,19"/>
+                <polygon class="df-ring inner" points="32,19 43.3,25.5 43.3,38.5 32,45 20.7,38.5 20.7,25.5"/>
+                <polygon class="df-shape" points="32,13.3 45.96,23.94 44.38,39.15 32,50.2 17.14,40.58 18.94,24.46"/>
+                <circle class="df-dot" cx="32" cy="13.3" r="1.5"/><circle class="df-dot" cx="45.96" cy="23.94" r="1.5"/><circle class="df-dot" cx="44.38" cy="39.15" r="1.5"/><circle class="df-dot" cx="32" cy="50.2" r="1.5"/><circle class="df-dot" cx="17.14" cy="40.58" r="1.5"/><circle class="df-dot" cx="18.94" cy="24.46" r="1.5"/>
+              </svg>
+              <div class="df-stats">
+                <div class="df-stat"><span>K/D</span><i><u style="width:76%"></u></i></div>
+                <div class="df-stat"><span>ADR</span><i><u style="width:66%"></u></i></div>
+                <div class="df-stat"><span>Rating</span><i><u style="width:58%"></u></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>

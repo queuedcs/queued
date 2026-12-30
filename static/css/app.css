@@ -357,6 +357,43 @@ textarea { min-height: 110px; resize: vertical; }
 .card:hover { border-color: var(--line-bright); transform: translateY(-2px); }
 .card .num { font-family: var(--font-display); font-size: 13px; letter-spacing: .2em; color: var(--accent); font-weight: 700; }
 .card h3 { margin-top: 8px; }
+/* ---------- Home CS2 solo queue: compact figures under VERIFIED + DATA text (fit existing card space) ---------- */
+.card.card-visual { display: flex; flex-direction: column; }
+.card-figure { margin-top: auto; padding-top: 16px; }
+.steam-figure { display: flex; flex-direction: column; gap: 8px; }
+.sf-id { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-bright); background: linear-gradient(120deg, rgba(102, 192, 244, .14), var(--bg-2) 62%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.sf-steam { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 9px; background: radial-gradient(circle at 30% 25%, #2b4a63, #16222f 72%); border: 1px solid rgba(102, 192, 244, .5); box-shadow: 0 0 14px rgba(102, 192, 244, .22); }
+.sf-steam img { width: 26px; height: 26px; display: block; }
+.sf-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; line-height: 1.2; }
+.sf-copy strong { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text); }
+.sf-copy small { font-size: 11px; color: var(--text-2); letter-spacing: .02em; }
+.sf-tick { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #0b1a12; background: linear-gradient(135deg, #7ee2a4, #3fbf7f); box-shadow: 0 0 0 3px rgba(61, 220, 132, .16); }
+.sf-tick svg { width: 14px; height: 14px; display: block; }
+.sf-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 0 2px; font-family: var(--font-display); font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.sf-chain span { white-space: nowrap; }
+.sf-chain i { width: 12px; height: 1px; background: var(--line-bright); position: relative; flex: none; }
+.sf-chain i::after { content: ""; position: absolute; right: 0; top: -2px; width: 5px; height: 5px; border-top: 1px solid var(--line-bright); border-right: 1px solid var(--line-bright); transform: rotate(45deg); }
+.sf-chain .on { color: var(--accent); }
+.data-figure { padding: 9px 11px 10px; border-radius: 10px; border: 1px solid var(--line-bright); background: linear-gradient(120deg, rgba(127, 182, 240, .10), var(--bg-2) 58%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.df-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.df-title { font-family: var(--font-display); font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.df-elo { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 48%, var(--line-bright)); background: color-mix(in srgb, var(--gold) 12%, var(--panel-3)); }
+.df-elo b { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: .05em; color: var(--gold); white-space: nowrap; }
+.df-spark { width: 40px; height: 15px; display: block; }
+.df-spark polyline { fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.df-body { display: flex; align-items: center; gap: 12px; }
+.df-radar { width: 48px; height: 48px; flex: none; display: block; }
+.df-ring { fill: none; stroke: var(--line-bright); stroke-width: 1; opacity: .85; }
+.df-ring.inner { opacity: .5; }
+.df-shape { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
+.df-dot { fill: var(--cyan); }
+.df-stats { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.df-stat { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 8px; }
+.df-stat span { font-family: var(--font-display); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
+.df-stat i { display: block; height: 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.df-stat u { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #3989d8, #7fb6f0); }
+.df-stat:nth-child(2) u { background: linear-gradient(90deg, #2f78c8, #4898e6); }
+.df-stat:nth-child(3) u { background: linear-gradient(90deg, #c8a55e, #efd48a); }
 
 /* ---------- Rank badge: 8 tier designs, one per 1,000 ELO (1K..8K) ---------- */
 .rank-badge {

@@ -410,6 +410,14 @@ assert "Season One · awards are gifted at end of season." in home
 assert "awarded at season end by ladder position" not in home and "No skin is shown as owned" not in home
 assert 'class="btn btn-sm ping-test-btn" id="ping-test"' in lobby_html_audit
 assert ".ping-test-btn { display: block; margin: 8px auto 0; }" in home_css
+# Home CS2 solo queue cards: compact visuals under the VERIFIED + DATA text (fit inside the existing row height).
+assert '<div class="card card-visual"><div class="num">VERIFIED</div>' in home
+assert '<div class="card card-visual"><div class="num">DATA</div>' in home
+assert 'class="card-figure steam-figure" aria-hidden="true"' in home and '/assets/steam.svg' in home
+assert 'class="card-figure data-figure" aria-hidden="true"' in home and 'class="df-radar"' in home and 'class="df-elo"' in home and '+35 ELO' in home
+assert home.count('class="card card-visual"') == 2, "only VERIFIED and DATA cards get the compact figures"
+assert '.card-figure { margin-top: auto; padding-top: 16px; }' in home_css
+assert '.sf-steam {' in home_css and '.sf-chain {' in home_css and '.df-radar {' in home_css and '.df-stat u {' in home_css
 print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).
