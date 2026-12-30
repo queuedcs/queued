@@ -297,7 +297,6 @@
           '<span class="official-emblem-orbit"></span>' +
           '<span class="official-emblem-frame"></span>' +
           '<span class="official-emblem-q">Q</span>' +
-          '<span class="official-emblem-label">CS2 // SOLO 5V5</span>' +
         '</div>' +
       '</div>' +
       '<div class="profile-head official-head">' +

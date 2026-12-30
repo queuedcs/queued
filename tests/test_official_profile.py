@@ -122,9 +122,13 @@ try:
     for removed in (".official-story", ".official-pillars", ".official-pillar ", ".official-spec-grid", ".official-spec ",
                     ".official-cta-row .btn-ghost"):
         assert removed not in css, "app.css still has removed official section style " + removed
-    for needle in (".official-cta-row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 22px; }",
-                   ".official-cta-row .official-queue-btn {", "background: #7fb6f0; border-color: #7fb6f0; color: #0b1420;"):
+    for needle in (".official-cta-row { grid-column: 1; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }",
+                   ".official-cta-row .official-queue-btn {", "background: #7fb6f0; border-color: #7fb6f0; color: #0b1420;",
+                   ".official-wordmark span { position: absolute; left: 100%; top: 0; color: #c8a55e; }",
+                   ".official-emblem-q {", "font-size: 174px;"):
         assert needle in css, "app.css missing official hero Queue up style " + needle
+    assert "official-emblem-label" not in official_js and "CS2 // SOLO 5V5" not in official_js, "emblem label should be removed"
+    assert ".official-emblem-label" not in css, "emblem label style should be removed"
     print("official profile flag, permissions, curated content and styling: ok")
     print("OFFICIAL PROFILE TEST: ALL PASS")
 finally:
