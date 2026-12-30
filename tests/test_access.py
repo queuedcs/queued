@@ -301,11 +301,13 @@ for needle in ("Q.accessBox", "data-copy-code", "YOUR ACCESS CODE", "ACCESS CODE
     assert needle in app_js, needle
 for needle in ("Share with players you trust. They enter it to Play &amp; unlock queueing.",
                "Only share your access code with trusted players.",
-               "you are recorded as their voucher.", "access-voucher-note", "Q.accessPreview"):
+               "You are recorded as their voucher.", "access-voucher-note", "Q.accessPreview"):
     assert needle in app_js, needle
 home_js = text("static/js/home.js")
 assert "Q.accessBox(s.user, { home: true })" in home_js
 assert "Q.accessPreview()" in home_js
+assert 'class="btn btn-lg btn-ghost btn-rankings" href="/leaderboard">View rankings' in text("static/index.html")
+assert ".hero-actions .btn-rankings { border-width: 3px; padding: 13px 26px; }" in text("static/css/app.css")
 lobby_html = text("static/lobby.html")
 for needle in ("Queue access locked", "Access code needed", "voucher-list", "Unlock queueing"):
     assert needle in lobby_html, needle

@@ -102,7 +102,7 @@
   Q.accessPreview = function () {
     return '<div class="access-preview">' +
       '<span class="tiny muted">Only share your access code with trusted players.</span>' +
-      '<strong class="access-voucher-note">you are recorded as their voucher.</strong>' +
+      '<strong class="access-voucher-note">You are recorded as their voucher.</strong>' +
     '</div>';
   };
 
@@ -113,7 +113,7 @@
       const shareNote = opts.home
         ? '<div class="access-voucher">' +
             '<span class="tiny muted">Share with players you trust. They enter it to Play &amp; unlock queueing.</span>' +
-            '<strong class="access-voucher-note">you are recorded as their voucher.</strong>' +
+            '<strong class="access-voucher-note">You are recorded as their voucher.</strong>' +
           '</div>'
         : '<span class="tiny muted">Share this with people you trust. They enter it on Play to unlock queueing, and you are recorded as their voucher.</span>';
       return '<div class="invite-box access-box">' +
