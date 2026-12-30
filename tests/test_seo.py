@@ -194,6 +194,11 @@ assert "['/leaderboard', 'Rankings']" not in app_js and "['/compare', 'Compare']
 assert "['/leaderboard', 'Leaderboards']" not in app_js and ">Leaderboards</a>" not in app_js, "Leaderboards plural still in nav/footer"
 print("Leaderboard + Players tab labels: ok")
 
+# Global footer tagline ends with "real rewards".
+assert "Invite-only solo queue ranking platform. Verified Steam identities, real matches, real rewards.</div>" in app_js, "footer tagline missing 'real rewards'"
+assert "real matches, real stats." not in app_js, "old footer 'real stats' tagline still present"
+print("footer tagline: real rewards: ok")
+
 # Friends is account-scoped: not a header tab, lives in the signed-in account dropdown
 # between "Your profile" and "Account & access code".
 assert "['/friends', 'Friends']" not in app_js, "Friends must not be a header nav item"
