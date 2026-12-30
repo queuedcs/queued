@@ -232,6 +232,38 @@ hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
 assert 'property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg"' in hiw
 assert "CS2 solo queue" in hiw and "FAQPage" in hiw
+# How it works content audit: ping-locked region (not manual pick first), real server
+# confirmation, team balance, veto and the 3,000 ELO window match the live code.
+for needle in (
+    "locks your queue region to the best-ping region",
+    "ten solo players in that region",
+    "within 3,000 ELO of one another",
+    "snake draft",
+    "at least half the match must have samples",
+    "not screenshots",
+    "only update after the server confirms them",
+    "duo queue is currently paused",
+    "ELO never drops below 100",
+):
+    assert needle in hiw, "how-it-works missing verified rule: " + needle
+for old in (
+    "Pick NA, EU or Asia as your queue region and click Queue up",
+    "Players choose NA, EU or Asia as their queue region.",
+    "Results and player stats are accepted from the game server, not from screenshots.",
+    "returns players to the queue",
+):
+    assert old not in hiw, "how-it-works still has outdated/confusing copy: " + old
+# CS2 matchmaking FAQ has visual blocks inside the schema FAQ cards.
+faq_html = hiw[hiw.index("CS2 matchmaking FAQ"):hiw.index("</main>")]
+assert faq_html.count('itemprop="mainEntity"') == 6, "FAQ should keep 6 schema questions"
+for needle in ("faq-quick-grid", "faq-regions", "elo-chart", "faq-voice-flow", "faq-status-row"):
+    assert needle in faq_html, "FAQ missing visual block: " + needle
+assert faq_html.count('title="Tier ') == 15 and "Matched within 3,000 ELO" in faq_html and "ELO floor 100" in faq_html
+assert "Dallas" in faq_html and "Frankfurt" in faq_html and "Singapore" in faq_html
+assert "All 10 players can talk" in faq_html and "Teammates only — enemies can't connect" in faq_html
+assert "Solo 5v5 · Active" in faq_html and "Duo queue · Paused" in faq_html and "Browser-only" in faq_html
+for needle in (".faq-item {", ".faq-quick-grid {", ".faq-regions {", ".faq-status.on i {", ".faq-voice-flow {", "@media (max-width: 640px) { .faq-regions { grid-template-columns: 1fr; }"):
+    assert needle in home_css, "app.css missing how-it-works FAQ visual style " + needle
 lb = (ROOT / "static" / "leaderboard.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/leaderboard"' in lb and "CS2 Leaderboard" in lb
 assert ">Leaderboard</h1>" in lb and "CS2 Rankings" not in lb

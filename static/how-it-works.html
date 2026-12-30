@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How Queued Works · Solo Queue Ranked Matchmaking</title>
-  <meta name="description" content="How Queued's solo queue ranked matchmaking system works: verified Steam sign-in, 5v5 queue, captain map veto, server stats, flat ELO and 15 rank tiers.">
+  <meta name="description" content="How Queued works: Steam sign-in, access codes, ping-locked NA/EU/Asia regions, 5v5 solo queue, captain map veto, server stats and the 15-tier ELO ladder.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://www.queuedcs.com/how-it-works">
   <meta property="og:site_name" content="Queued">
   <meta property="og:type" content="article">
   <meta property="og:title" content="How Queued Works — Solo Queue Ranked Matchmaking">
-  <meta property="og:description" content="Verified Steam sign-in, 5v5 solo queue, map veto, server stats and flat ELO tiers.">
+  <meta property="og:description" content="Verified Steam sign-in, ping-locked regions, 5v5 solo queue, captain map veto, server stats and the ELO ladder.">
   <meta property="og:url" content="https://www.queuedcs.com/how-it-works">
   <meta property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -19,7 +19,7 @@
   <meta property="og:image:alt" content="Queued — solo queue ranked matchmaking system">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="How Queued Works — Solo Queue Ranked Matchmaking">
-  <meta name="twitter:description" content="Verified Steam sign-in, 5v5 solo queue, map veto, server stats and flat ELO tiers.">
+  <meta name="twitter:description" content="Verified Steam sign-in, ping-locked regions, 5v5 solo queue, captain map veto, server stats and the ELO ladder.">
   <meta name="twitter:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg">
   <meta name="twitter:image:alt" content="Queued — solo queue ranked matchmaking system">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,7 +43,7 @@
     </div>
 
     <div class="panel" style="margin-bottom:20px">
-      <p style="margin:0">Queued is an invite-only <strong>Counter-Strike 2 solo queue</strong> ranking platform for verified Steam players. This guide explains how access codes, 5v5 matchmaking, map veto, servers, stats and the CS2 ELO ladder fit together.</p>
+      <p style="margin:0">Queued is an invite-only <strong>Counter-Strike 2 solo queue</strong> ranked matchmaking platform for verified Steam players. This guide explains how access codes, ping-locked regions, 5v5 matchmaking, map veto, match servers, stats and the ELO ladder fit together.</p>
     </div>
 
     <div class="cards-2">
@@ -55,69 +55,117 @@
       <div class="card">
         <div class="num">02 / ACCESS CODES</div>
         <h2>Invite-only through a vouch chain</h2>
-        <p>Anyone can sign in and browse. To queue you need an access code from the creator, staff, or a verified player. After you redeem a code and queue up once, your profile carries your own code so you can vouch for the next player.</p>
+        <p>Anyone can sign in and browse. To queue, enter an access code from the creator, staff, or a verified player's profile on the Play page. Once you have queued up once, your own profile shows a code you can pass on to vouch for the next player.</p>
       </div>
       <div class="card">
         <div class="num">03 / SOLO 5V5</div>
         <h2>One player, one queue, ten-player matches</h2>
-        <p>Pick NA, EU or Asia as your queue region and click Queue up while the servers are open. When ten solo players are searching in the same region and within 3,000 ELO of each other, Queued forms a 5v5 match, balances the teams by ELO, and gives everyone 30 seconds to accept.</p>
+        <p>Queued measures your browser ping to available server locations and locks your queue region to the best-ping region — NA, EU or Asia (if the ping test cannot run, you can pick a region manually). Click Queue up while servers are open. When ten solo players in that region — all within 3,000 ELO of one another and without blocked players between them — are searching, Queued forms a 5v5 match, balances the teams by ELO with a snake draft, and gives everyone 30 seconds to accept.</p>
       </div>
       <div class="card">
         <div class="num">04 / MAP VETO</div>
         <h2>Captains decide the map</h2>
-        <p>Once all ten players accept, the match enters the map veto. The highest-ELO player on each team is the captain. Captains alternate bans from the ten-map pool (Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone) until two maps remain, then the next captain picks the final map from those last two. The team that picks the final map starts on the T side. There is no random map and no hidden vote.</p>
+        <p>Once all ten players accept, the match enters the map veto. The highest-ELO player on each team is the captain. Captains alternate bans from the ten-map pool (Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone) until two maps remain, then the next captain picks the final map from those last two. The team that picks the final map starts on the T side. There is no random map and no hidden vote; the veto has a 10-minute limit.</p>
       </div>
       <div class="card">
         <div class="num">05 / SERVER &amp; CONNECT</div>
         <h2>Real match servers and a direct connect link</h2>
-        <p>Queued tests each player's ping from the browser to available DatHost locations in their queue region, then chooses the location with the lowest average ping for the ten players in the match (falling back to the region default if measurements are missing). The match room shows the server address and a Steam connect link for verified participants. On hosted matches a fresh server is prepared at that location; on the self-hosted Linux server the Queued plugin tracks the roster and reports the result.</p>
+        <p>Each player's browser measures ping to available DatHost locations. For every match, Queued chooses the location in that queue region with the lowest average ping from recent player measurements — at least half the match must have samples, otherwise it falls back to the region default (and provisioning falls back to the default if that location cannot be allocated). The match room shows the server address and a Steam connect link to the players in the match. Hosted matches get a fresh server at that location; on the self-hosted Linux server the Queued plugin tracks the roster and reports the result.</p>
       </div>
       <div class="card">
         <div class="num">06 / STATS &amp; ELO</div>
-        <h2>Real server stats, ELO and match history</h2>
-        <p>Results and player stats are accepted from the game server, not from screenshots. Your profile tracks K/D/A, ADR, HS%, KAST and rating where the server reports them, plus ELO history, match history, reputation and CS2 inventory. Solo and duo-queued matches both move the same player ELO: every player starts at 1,000 ELO, solo wins are a flat +35 and losses −35, while players queued as a duo receive +20 for a win and −50 for a loss. Rank designs advance every 1,000 ELO up to 15,000, and a 3+ game win or loss streak shows on the profile with its ELO total. Duo partner records stay user-specific on profiles.</p>
+        <h2>Server-confirmed stats, one ELO ladder</h2>
+        <p>Match results and final stats come from the authenticated game server, not screenshots. Players can submit their own stat claims from the match room, but ELO and finished results only update after the server confirms them. Your profile tracks K/D/A, ADR, HS%, KAST and rating where the server reports them, plus ELO history, match history, reputation and Steam inventory. Solo and duo-queued matches move the same player ELO: everyone starts at 1,000 ELO, solo wins are +35 and losses −35, while players queued as a duo get +20 for a win and −50 for a loss (duo queue is currently paused). Rank designs advance every 1,000 ELO up to 15,000, ELO never drops below 100, and a 3+ game win or loss streak shows on the profile with its ELO total. Duo partner records stay user-specific on profiles.</p>
       </div>
     </div>
 
     <div class="panel" style="margin-top:20px">
       <div class="panel-head"><h2 style="margin:0">The match flow, step by step</h2><span class="pill pill-muted">Solo queue</span></div>
       <ol style="line-height:1.9;padding-left:22px;margin:0">
-        <li><strong>Sign in with Steam</strong> and set your region.</li>
-        <li><strong>Redeem an access code</strong> from a verified player's profile to unlock queueing.</li>
-        <li><strong>Queue up</strong> in your solo lobby while servers are open. Queued measures your browser ping to available server locations in your region so the match can use the best average location. Ten queued players in one region form a match.</li>
-        <li><strong>Accept</strong> within 30 seconds. Declining or timing out cancels the match and returns players to the queue.</li>
-        <li><strong>Veto maps</strong> with your team captain: captains alternate bans until two maps remain, then the next captain picks the final map from those last two. That team starts on the T side. The map veto has a 10-minute limit.</li>
-        <li><strong>Connect</strong> using the match room address, join your team and play the 5v5 match on the CS2 server.</li>
-        <li><strong>Get the result</strong> from the server, then see confirmed stats and ELO on your profile and the CS2 leaderboard.</li>
+        <li><strong>Sign in with Steam.</strong> Queued measures your browser ping to available server locations and locks your queue region to the best-ping region (NA, EU or Asia). If the ping test cannot run, you can pick a region manually.</li>
+        <li><strong>Unlock queueing.</strong> Enter an access code from the creator, staff, or a verified player's profile on the Play page. After you queue up once, your own access code appears on your profile.</li>
+        <li><strong>Queue up</strong> in your solo lobby while servers are open. Ten solo players in the same region — all within 3,000 ELO of one another and without blocked players between them — form a match. Teams are balanced by ELO and everyone has 30 seconds to accept.</li>
+        <li><strong>Accept within 30 seconds.</strong> A decline cancels the match — players still searching keep their spot and the decliner returns to their lobby. If the timer runs out, all ten stay in the queue and search continues.</li>
+        <li><strong>Veto maps</strong> with your team captain: the two captains alternate eight bans from the ten-map pool until two maps remain, then the next captain picks the final map from those last two. That team starts on the T side. The map veto has a 10-minute limit.</li>
+        <li><strong>Connect</strong> using the server address and Steam connect link in the match room, join your team and play the 5v5 match on the CS2 server.</li>
+        <li><strong>Get the result</strong> from the game server, then see confirmed stats and ELO on your profile and the CS2 leaderboard.</li>
       </ol>
     </div>
 
     <div class="panel" style="margin-top:20px" itemscope itemtype="https://schema.org/FAQPage">
-      <div class="panel-head"><h2 style="margin:0">CS2 matchmaking FAQ</h2></div>
+      <div class="panel-head"><h2 style="margin:0">CS2 matchmaking FAQ</h2><span class="pill pill-muted">6 answers</span></div>
       <div class="cards-2">
-        <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <div class="faq-item" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Is Queued a CS2 matchmaking platform?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Queued is an independent, invite-only Counter-Strike 2 matchmaking and ranking platform for solo 5v5 queue with map veto, server-reported stats and ELO rankings.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Queued is an independent, invite-only Counter-Strike 2 ranked matchmaking platform for solo 5v5 queue. Steam sign-in verifies every account, captains veto maps, the game server confirms results and one ELO ladder ranks every player. It runs entirely in your browser.</p></div>
+          <div class="faq-visual faq-quick-grid">
+            <div class="faq-quick"><strong>Solo 5v5</strong><span>Ten players, one queue</span></div>
+            <div class="faq-quick"><strong>10-map veto</strong><span>Captains ban, next captain picks</span></div>
+            <div class="faq-quick"><strong>Server-confirmed</strong><span>Stats and ELO from the game server</span></div>
+            <div class="faq-quick"><strong>One ELO ladder</strong><span>NA, EU and Asia under one rank</span></div>
+          </div>
         </div>
-        <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <div class="faq-item" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Does Queued work in NA, EU and Asia?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Players choose NA, EU or Asia as their queue region. Queued measures browser ping to available DatHost locations in that region and uses the location with the lowest average ping for each match, with the region default as a fallback.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Queued has three queue regions: NA, EU and Asia. Your browser pings available server locations and locks your queue region to your best-ping region; if the ping test cannot run, you can choose a region manually. For each match, Queued uses the location in that region with the lowest average ping from players' recent measurements, falling back to the region default when fewer than half the match have samples.</p></div>
+          <div class="faq-visual">
+            <div class="faq-regions">
+              <div class="faq-region"><strong>NA</strong><span>Dallas · Chicago · New York · Los Angeles + more</span></div>
+              <div class="faq-region"><strong>EU</strong><span>Frankfurt · London · Paris · Stockholm + more</span></div>
+              <div class="faq-region"><strong>ASIA</strong><span>Singapore · Tokyo · Seoul · Sydney + more</span></div>
+            </div>
+            <div class="faq-note">The ping test locks your queue region automatically; each match uses the lowest-ping location in that region.</div>
+          </div>
         </div>
-        <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <div class="faq-item elo-faq-card" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Is there a CS2 rank or level system?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Queued uses one ELO ladder with 15 rank designs — one every 1,000 ELO from Recruit at 1,000 to Supreme at 15,000 — plus a regional and global leaderboard. Solo wins are +35 and losses −35; players queued as a duo receive +20 for a win and −50 for a loss on the same ELO. Your ELO moves only after a confirmed server result.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Queued uses one ELO ladder for every player. You start at 1,000 ELO and climb through 15 rank tiers, one every 1,000 ELO — from Recruit at 1,000 to Supreme at 15,000. Below 1,000 ELO is Unranked, ELO never drops below 100, and draws change nothing. Solo queue is +35 for a win and −35 for a loss; players queued as a duo get +20 for a win and −50 for a loss on the same ELO. ELO only moves after a server-confirmed result.</p></div>
+          <div class="elo-chart" role="img" aria-label="ELO chart: solo queue win +35 and loss −35. Players queued as a duo win +20 and lose −50 on the same ELO. 15 rank tiers from 1,000 Recruit to 15,000 Supreme, one per 1,000 ELO. Matchmaking pairs players within 3,000 ELO. Below 1,000 ELO is Unranked. ELO floor is 100. Draws are 0 ELO.">
+            <div class="elo-moves">
+              <div class="elo-move">
+                <div class="elo-move-mode">Solo queue</div>
+                <div class="elo-move-pills"><span class="streak-chip win">Win +35</span><span class="streak-chip loss">Loss −35</span></div>
+              </div>
+              <div class="elo-move">
+                <div class="elo-move-mode">Queued as duo <span>same ELO</span></div>
+                <div class="elo-move-pills"><span class="streak-chip win">Win +20</span><span class="streak-chip loss">Loss −50</span></div>
+              </div>
+            </div>
+            <div class="elo-ladder">
+              <div class="elo-ladder-top"><span><strong>1,000</strong> · Recruit</span><span>15 tiers · every 1,000 ELO</span><span><strong>15,000</strong> · Supreme</span></div>
+              <div class="elo-ladder-bar" aria-hidden="true"><i style="background:#9aa9bd;--glow:#9aa9bd" title="Tier 1 · 1,000 · Recruit"></i><i style="background:#93a8c6;--glow:#93a8c6" title="Tier 2 · 2,000 · Contender"></i><i style="background:#8ba7cf;--glow:#8ba7cf" title="Tier 3 · 3,000 · Challenger"></i><i style="background:#83a9dc;--glow:#83a9dc" title="Tier 4 · 4,000 · Elite"></i><i style="background:#7fb6f0;--glow:#7fb6f0" title="Tier 5 · 5,000 · Master"></i><i style="background:#6cb4ff;--glow:#6cb4ff" title="Tier 6 · 6,000 · Apex"></i><i style="background:#5aa6f4;--glow:#5aa6f4" title="Tier 7 · 7,000 · Veteran"></i><i class="glow" style="background:#4898e6;--glow:#4898e6" title="Tier 8 · 8,000 · Vanguard"></i><i class="glow" style="background:#3989d8;--glow:#3989d8" title="Tier 9 · 9,000 · Legend"></i><i class="glow" style="background:#2f78c8;--glow:#2f78c8" title="Tier 10 · 10,000 · Mythic"></i><i class="glow" style="background:#2567b0;--glow:#2567b0" title="Tier 11 · 11,000 · Ascendant"></i><i class="glow" style="background:#1e5896;--glow:#1e5896" title="Tier 12 · 12,000 · Immortal"></i><i class="glow" style="background:#a07d38;--glow:#a07d38" title="Tier 13 · 13,000 · Paragon"></i><i class="glow" style="background:#c8a55e;--glow:#c8a55e" title="Tier 14 · 14,000 · Sovereign"></i><i class="glow" style="background:#efd48a;--glow:#efd48a" title="Tier 15 · 15,000 · Supreme"></i></div>
+              <div class="elo-ladder-nums" aria-hidden="true"><span style="--glow:#9aa9bd">1</span><span style="--glow:#93a8c6">2</span><span style="--glow:#8ba7cf">3</span><span style="--glow:#83a9dc">4</span><span style="--glow:#7fb6f0">5</span><span style="--glow:#6cb4ff">6</span><span style="--glow:#5aa6f4">7</span><span class="glow" style="--glow:#4898e6">8</span><span class="glow" style="--glow:#3989d8">9</span><span class="glow" style="--glow:#2f78c8">10</span><span class="glow" style="--glow:#2567b0">11</span><span class="glow" style="--glow:#1e5896">12</span><span class="glow" style="--glow:#a07d38">13</span><span class="glow" style="--glow:#c8a55e">14</span><span class="glow" style="--glow:#efd48a">15</span></div>
+            </div>
+            <div class="elo-chart-foot"><span class="elo-chip">Matched within 3,000 ELO</span><span class="elo-chip">Below 1,000 = Unranked</span><span class="elo-chip">ELO floor 100</span><span class="elo-chip">Draw = 0 ELO</span></div>
+          </div>
         </div>
-        <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
-          <h3 itemprop="name">Can I queue with a friend?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Solo queue is the active mode. Queued Plus unlocks a friend slot in your lobby for lobby voice and social play; duo queue is currently paused while solo 5v5 matchmaking is being finalized.</p></div>
-        </div>
-        <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <div class="faq-item" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Does Queued have voice chat and stats?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Queued has browser voice: the Play tab opens with a microphone, headset and push-to-talk/connection check before the lobby is shown, including a live decibel meter and "We hear you" confirmation so you can verify your microphone is picking up your voice. Then comes lobby voice with your lobby friend, and once a match is found all 10 players can talk together in the pre-game and veto lobby. The moment the game server is created voice switches to teammates only — enemies cannot connect. A small black mic icon appears on a speaking player's avatar (including your own while queued solo) and hides when they stop talking. Microphone and headset selection, push-to-talk, saved volumes and per-player mutes are included. Profiles show real match stats and stats charts.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Before Play opens, Queued runs a browser microphone, headset and push-to-talk check with a live decibel meter and a "We hear you" confirmation. You get lobby voice with a friend in your Plus lobby; when a match forms, all 10 players can talk together in match lobby voice through pre-game and veto, then voice switches to teammates only once the final map is picked and the match goes live — enemies cannot connect. A small black mic icon appears on a speaking player's avatar (including you while queued solo) and hides when they stop talking. Microphone and headset selection, push-to-talk, saved volumes and per-player mutes are included. Profiles show real match stats, ELO history and charts.</p></div>
+          <div class="faq-visual faq-voice-flow">
+            <div class="faq-flow-step"><strong>Pre-game + veto</strong><span>All 10 players can talk</span></div>
+            <span class="faq-flow-arrow" aria-hidden="true">→</span>
+            <div class="faq-flow-step team"><strong>Match live</strong><span>Teammates only — enemies can't connect</span></div>
+          </div>
         </div>
-        <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <div class="faq-item" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <h3 itemprop="name">Can I queue with a friend?</h3>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Solo queue is the active mode. Queued Plus unlocks a friend slot in your lobby for lobby voice and social play, but duo queue is currently paused while solo 5v5 matchmaking is being finalized. When duo is available, both players use the duo ELO rules (+20 win / −50 loss) on the same ladder as solo players.</p></div>
+          <div class="faq-visual faq-status-row">
+            <span class="faq-status on"><i></i>Solo 5v5 · Active</span>
+            <span class="faq-status paused"><i></i>Duo queue · Paused</span>
+            <span class="faq-status"><i></i>Queued Plus · Friend lobby + voice</span>
+          </div>
+        </div>
+        <div class="faq-item" itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
           <h3 itemprop="name">Is there an anti-cheat client to install?</h3>
-          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">No. Queued is browser-only with no EXE, installer or kernel anti-cheat. Access is gated by Steam sign-in, the access-code vouch chain and server-side match verification.</p></div>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text"><strong class="faq-no">NO!</strong> Queued is browser-only — no EXE, installer, kernel driver or separate anti-cheat client. You only need Steam, Counter-Strike 2 and a browser to play. Access is gated by Steam sign-in, the access-code vouch chain, and ranked results confirmed by the authenticated game server.</p></div>
+          <div class="faq-visual faq-status-row">
+            <span class="faq-status on"><i></i>Browser-only</span>
+            <span class="faq-status"><i></i>No EXE or installer</span>
+            <span class="faq-status"><i></i>Steam sign-in</span>
+            <span class="faq-status"><i></i>Server-confirmed ELO</span>
+          </div>
         </div>
       </div>
     </div>
