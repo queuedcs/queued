@@ -226,6 +226,8 @@ for needle in (
     "Queued runs in your browser with no EXE, installer, kernel client or separate anti-cheat.",
     "You only need Steam, Counter-Strike 2 and a browser to play matches, and the site can also be opened in its own browser window.",
     'id="faq-open-webapp"', ">Open web app</button>", 'class="faq-client-action"',
+    'class="faq-webapp" aria-hidden="true"', "www.queuedcs.com",
+    "Small group project. Built for the community.", 'class="btn btn-primary faq-webapp-btn"',
 ):
     assert needle in home_html, "index.html FAQ client card missing " + needle
 assert "No. Queued runs in your browser" not in home_html, "old 'No.' copy should be the big NO!"
@@ -240,7 +242,8 @@ for needle in (
     ".webapp-actions { display: flex; flex-direction: column; align-items: center;",
     '.nav-links a[href="/lobby"].active { font-size: 16px; }',
     ".faq-no { font-family: var(--font-display); font-weight: 700; font-size: 28px;",
-    ".faq-client-action { display: flex; justify-content: center;",
+    ".faq-client-action { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 18px; }",
+    ".faq-webapp { width: 100%; max-width: 430px;", ".faq-webapp-btn { min-height: 62px; padding: 16px 34px;",
 ):
     assert needle in css, "app.css missing " + needle
 

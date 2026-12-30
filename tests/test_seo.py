@@ -282,7 +282,7 @@ faq_sec = home[home.index('<div class="eyebrow">FAQ</div>'):home.index('</sectio
 assert faq_sec.count('itemprop="mainEntity"') == 6, "home FAQ should keep 6 schema questions"
 for needle in (
     "ranked matchmaking platform",
-    "server-confirmed stats and ELO",
+    "stats and ELO confirmed by game servers",
     "locks your queue region to your best-ping region (NA, EU or Asia)",
     "that region (all within 1,000 ELO of one another) are queued",
     "everyone has 30 seconds to accept",
@@ -420,12 +420,22 @@ assert home.count('class="card card-visual"') == 2, "only VERIFIED and DATA card
 assert '.card-figure { margin-top: auto; padding-top: 9px; }' in home_css
 assert '.sf-steam {' in home_css and '.sf-chain {' in home_css and '.df-radar {' in home_css and '.df-stat u {' in home_css
 # Signed-in Membership cards: status pills centered; "Signed in as ..." also nudged down.
-assert "free.classList.add('home-cta-centered', 'home-cta-lowered')" in home_js
+assert "free.classList.add('home-cta-centered', 'home-cta-lowered', 'home-cta-user')" in home_js
 assert "plus.classList.add('home-cta-centered')" in home_js
 assert home_js.count("plus.classList.add('home-cta-centered')") == 3
 assert '<div id="free-cta" class="home-cta-centered home-cta-lowered"><a class="btn btn-ghost" href="/signin?next=/lobby">Sign in with Steam</a></div>' in home
 assert ".home-cta-centered { display: flex; justify-content: center; text-align: center; }" in home_css
 assert ".home-cta-lowered { padding-top: 10px; }" in home_css
+assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
+assert "#free-cta.home-cta-user .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }" in home_css
+# "What is Queued?" FAQ: approved human copy (no hyphens or dashes) + origin tiles.
+origin_p1 = "Queued is a CS2 solo queue ranked matchmaking platform that runs on invite access codes. Players sign in with Steam, unlock queueing with a verified players access code, and play ranked 5v5 matches with stats and ELO confirmed by game servers."
+origin_p2 = "Queued is a small group project. We are a few players who wanted a better and more rewarding place to queue, so we built it ourselves and paid for everything out of pocket. We are people who care about the game and the community around it. Queuedcs is creating better experiences for players: matches that feel fair, honest transparency, a place to connect with similar players, gain rewards grinding and gaining ELO."
+assert origin_p1 in home and origin_p2 in home
+assert "-" not in origin_p1 and "-" not in origin_p2
+assert "faq-origin-grid" in home and "faq-origin-grid" in home_css and "faq-origin-item" in home_css
+for needle in ("Small group project", "Paid out of pocket", "For the community"):
+    assert needle in home, "What is Queued tile missing: " + needle
 print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).

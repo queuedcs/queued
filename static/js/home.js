@@ -28,7 +28,7 @@
       const free = document.getElementById('free-cta');
       if (free) {
         free.innerHTML = '<span class="pill">Signed in as ' + Q.esc(Q.nameOf(s.user)) + '</span>';
-        free.classList.add('home-cta-centered', 'home-cta-lowered');
+        free.classList.add('home-cta-centered', 'home-cta-lowered', 'home-cta-user');
       }
       document.getElementById('home-invite').innerHTML = Q.accessBox(s.user, { home: true });
     } else if (Q.accessPreview) {
