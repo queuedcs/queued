@@ -223,11 +223,12 @@ print("Friends moved from header nav into account dropdown: ok")
 # Home copy edits: community-first How it works heading styled to fit,
 # and card kickers without number prefixes.
 assert "Solo first. Community always." not in home
-assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Honest, Trust, Clarity</h2>' in home
+assert '<div class="eyebrow">How it works</div><h2 class="how-title">Community First. Honesty, Trust, Clarity</h2>' in home
 assert "No 5-stacks required" not in home
-assert '<div class="eyebrow">STEAM VERIFIED • ACCESS CODE • SOLO QUEUE RANKED • FREE SKINS</div>' in home
+assert '<div class="eyebrow">STEAM VERIFIED • GIFTED ACCESS • EARN SKINS</div>' in home
 assert "STEAM VERIFICATION • ACCESS CODE NEEDED" not in home
 assert "SOLO QUEUE RANKED • REWARDS" not in home
+assert "SOLO QUEUE RANKED • FREE SKINS" not in home
 assert "Invite-only · Verified Steam · Solo queue" not in home
 for label in ("SOLO", "VOUCH CHAIN", "PROFILE", "VERIFIED", "5V5", "DATA"):
     assert '<div class="num">' + label + '</div>' in home, "home card kicker missing " + label
@@ -473,7 +474,7 @@ assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
 assert ".home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0; margin-right: auto; }" in home_css
 assert "invite.classList.add('home-invite-preview');" in home_js and "invite.classList.remove('home-invite-preview');" in home_js
 assert "@media (min-width: 501px) { #home-invite.home-invite-preview { min-height: 116.6px; } }" in home_css
-assert "#live-counts { position: relative; top: 10px; margin-top: 26px;" in home_css
+assert "#live-counts { position: relative; top: 5px; margin-top: 26px;" in home_css
 assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -38px; width: calc(100% + 38px); } }" in home_css
 assert "min-height:475px;" in home_css and ".hero-slides { min-height: 335px; }" in home_css
 assert "#home-invite.home-invite-preview .access-preview { top: 22px; }" in home_css
