@@ -299,6 +299,10 @@ def text(rel):
 app_js = text("static/js/app.js")
 for needle in ("Q.accessBox", "data-copy-code", "YOUR ACCESS CODE", "ACCESS CODE LOCKED", "QUEUE ACCESS LOCKED"):
     assert needle in app_js, needle
+for needle in ("Share with players you trust. They enter it to Play &amp; unlock queueing.",
+               "you are recorded as their voucher.", "access-voucher-note"):
+    assert needle in app_js, needle
+assert "Q.accessBox(s.user, { home: true })" in text("static/js/home.js")
 lobby_html = text("static/lobby.html")
 for needle in ("Queue access locked", "Access code needed", "voucher-list", "Unlock queueing"):
     assert needle in lobby_html, needle

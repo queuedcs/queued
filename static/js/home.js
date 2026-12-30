@@ -27,7 +27,7 @@
         '<a class="btn btn-lg btn-ghost" href="/u/' + encodeURIComponent(s.user.vanity || s.user.steamid64) + '">Your profile</a>';
       const free = document.getElementById('free-cta');
       if (free) free.innerHTML = '<span class="pill">Signed in as ' + Q.esc(Q.nameOf(s.user)) + '</span>';
-      document.getElementById('home-invite').innerHTML = Q.accessBox(s.user);
+      document.getElementById('home-invite').innerHTML = Q.accessBox(s.user, { home: true });
     }
 
     const plus = document.getElementById('plus-cta');
