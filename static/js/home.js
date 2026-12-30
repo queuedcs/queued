@@ -87,7 +87,6 @@
           '<div class="reward-weapon-info">' +
             '<strong class="reward-skin">' + Q.esc(r.skin) + '</strong>' +
             '<div class="reward-meta">' +
-              '<span class="tiny muted reward-ladder">Top ' + r.place + ' ladder</span>' +
               (r.value ? '<span class="reward-price">' + Q.esc(String(r.value).replace(/^~\s*/, '')) + '</span>' : '') +
             '</div>' +
           '</div>' +

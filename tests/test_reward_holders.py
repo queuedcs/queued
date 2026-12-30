@@ -168,7 +168,7 @@ for name, js in (("home.js", home_js), ("leaderboard.js", lb_js)):
     assert "(r.place === 1 ? ' top-place' : '')" in js, name + " #1 rank number should get the slightly bigger top-place style"
     assert "pill pill-muted\">' + Q.esc(r.value)" not in js, name + " price still uses the old pill container"
     assert "<span class=\"reward-price\">' + Q.esc(String(r.value).replace(/^~\\s*/, ''))" in js, name + " price should use reward-price with any leading ~ removed"
-assert "reward-ladder" in home_js and "Top ' + r.place + ' ladder" in home_js
+assert "reward-ladder" not in home_js and "Top ' + r.place + ' ladder" not in home_js, "home reward rows should not show the Top N ladder caption"
 assert '"value": "~' not in text("config.py"), "reward price values should not carry a leading tilde"
 assert "width: 150px; height: 104px;" in css, "skin reward images should be bigger (150x104)"
 assert ".reward-row.reward-list-row {\n  display: grid; grid-template-columns: 46px minmax(120px, 220px) minmax(0, 1fr) 150px;" in css, "app.css missing aligned reward grid"
