@@ -111,15 +111,17 @@
     opts = opts || {};
     if (u.canVouch && u.accessCode) {
       if (opts.home) {
-        return '<div class="invite-box access-box home-access-box">' +
+        return '<div class="home-access-wrap">' +
+          '<div class="invite-box access-box home-access-box">' +
             '<span class="access-box-label">YOUR ACCESS CODE</span>' +
             '<span class="code-box">' + Q.esc(u.accessCode) + '</span>' +
             '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(u.accessCode) + '">Copy code</button>' +
           '</div>' +
           '<div class="access-preview home-access-note">' +
-            '<span class="tiny muted">Share with players you trust. They enter it to Play &amp; unlock queueing.</span>' +
+            '<span class="tiny muted">Share with players you trust. They enter it to unlock queueing &amp; play.</span>' +
             '<strong class="access-voucher-note">You are recorded as their voucher.</strong>' +
-          '</div>';
+          '</div>' +
+        '</div>';
       }
       return '<div class="invite-box access-box">' +
         '<span class="tiny muted">YOUR ACCESS CODE</span>' +
