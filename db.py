@@ -278,6 +278,37 @@ CREATE TABLE IF NOT EXISTS stripe_events (
     created_at INTEGER NOT NULL
 );
 
+-- Durable links from Stripe payment objects to the user/subscription they paid for.
+CREATE TABLE IF NOT EXISTS stripe_payment_refs (
+    ref_key TEXT PRIMARY KEY,
+    steamid64 TEXT NOT NULL DEFAULT '',
+    subscription_id TEXT NOT NULL DEFAULT '',
+    product TEXT NOT NULL DEFAULT '',
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
+-- Refunds/disputes are persisted even when they arrive before fulfillment.
+CREATE TABLE IF NOT EXISTS stripe_payment_holds (
+    hold_key TEXT PRIMARY KEY,
+    hold_type TEXT NOT NULL DEFAULT 'refund',
+    charge_id TEXT NOT NULL DEFAULT '',
+    payment_intent TEXT NOT NULL DEFAULT '',
+    invoice_id TEXT NOT NULL DEFAULT '',
+    subscription_id TEXT NOT NULL DEFAULT '',
+    checkout_id TEXT NOT NULL DEFAULT '',
+    steamid64 TEXT NOT NULL DEFAULT '',
+    customer_id TEXT NOT NULL DEFAULT '',
+    product TEXT NOT NULL DEFAULT '',
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    full_refund INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    applied_to TEXT NOT NULL DEFAULT '',
+    event_id TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS subscriptions (
     stripe_subscription_id TEXT PRIMARY KEY,
     steamid64 TEXT NOT NULL REFERENCES users(steamid64) ON DELETE CASCADE,
@@ -415,6 +446,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_stripe_payment_key
     ON stripe_events(payment_key) WHERE payment_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(steamid64);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_customer ON subscriptions(stripe_customer_id);
+CREATE INDEX IF NOT EXISTS idx_stripe_refs_sub ON stripe_payment_refs(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_stripe_holds_charge ON stripe_payment_holds(charge_id);
+CREATE INDEX IF NOT EXISTS idx_stripe_holds_pi ON stripe_payment_holds(payment_intent);
+CREATE INDEX IF NOT EXISTS idx_stripe_holds_invoice ON stripe_payment_holds(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_stripe_holds_sub ON stripe_payment_holds(subscription_id);
+CREATE INDEX IF NOT EXISTS idx_stripe_holds_steamid ON stripe_payment_holds(steamid64);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_lobbies_state ON lobbies(state, region, mode);
 CREATE INDEX IF NOT EXISTS idx_elo_history_user ON elo_history(steamid64, recorded_at);

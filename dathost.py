@@ -890,12 +890,30 @@ def worker_loop() -> None:
 # ---------- webhook entry ----------
 
 def is_webhook(data) -> bool:
+    """True only for DatHost match objects (full webhook payloads), not server plugin events."""
     if not isinstance(data, dict):
         return False
     if data.get("matchId") or data.get("match_id"):
         return False
-    keys = ("game_server_id", "events", "webhooks", "rounds_played", "team1", "team2", "cancel_reason")
-    return any(k in data for k in keys) or bool(str(data.get("id") or "").strip())
+    if not str(data.get("id") or "").strip():
+        return False
+    markers = 0
+    if isinstance(data.get("team1"), dict) and isinstance(data.get("team2"), dict):
+        markers += 1
+    if isinstance(data.get("players"), list):
+        markers += 1
+    if isinstance(data.get("events"), list):
+        markers += 1
+    if isinstance(data.get("webhooks"), dict):
+        markers += 1
+    rounds = data.get("rounds_played")
+    if isinstance(rounds, int) and not isinstance(rounds, bool):
+        markers += 1
+    if str(data.get("game_server_id") or "").strip():
+        markers += 1
+    if str(data.get("cancel_reason") or "").strip():
+        markers += 1
+    return markers >= 2
 
 
 def handle_webhook(conn, data: dict) -> str:

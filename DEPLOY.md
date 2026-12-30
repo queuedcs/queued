@@ -58,8 +58,11 @@ Also set `PUBLIC_BASE` in `~/queued/owner/queued.env` to the exact public HTTPS 
 - `STRIPE_WEBHOOK_SECRET`: `whsec_...` from a Stripe webhook endpoint pointed at
   `https://<your-queued-url>/webhook/stripe` with events
   `checkout.session.completed, checkout.session.async_payment_succeeded, invoice.paid, payment_intent.succeeded,
-   customer.subscription.updated, customer.subscription.deleted, charge.refunded`.
+   customer.subscription.updated, customer.subscription.deleted, charge.refunded`,
+  plus dispute events `charge.dispute.created, charge.dispute.funds_withdrawn,
+   charge.dispute.updated, charge.dispute.closed, charge.dispute.funds_reinstated`.
   Checkout metadata must include `steamid64` and `product` (`duo` or `cosmetic:<id>`).
+  Refund, partial-refund and chargeback policy is documented in `docs/payment_policy.md`.
 - `STRIPE_PAYMENT_LINK_PLUS` / `STRIPE_PAYMENT_LINK_DUO` / `STRIPE_PAYMENT_LINK_COSMETICS`: public Stripe Payment Link URLs created by the owner in Stripe Dashboard.
 
 - `owner/rewards.json` (optional): edit the season reward catalog, e.g.
@@ -90,6 +93,17 @@ Queueing is disabled until the owner configures a real CS2 server (DatHost pools
 - `/match/<id>` scoreboard, server connect link, match stat confirmation & ELO
 - `/account` Steam identity, QID, access code + Stripe membership status
 - `/support` real ticket storage with optional photo/screenshot attachments
+
+## Database backups (owner-only, mode 600)
+Before every deploy or manual schema change, take a consistent backup:
+```
+python3 ~/queued/tools/backup_db.py            # keeps newest 14, or --keep N
+```
+The helper uses SQLite's online backup API, writes `data/queued.db.bak-YYYYmmdd-HHMMSS`
+with mode 600, prunes older dated backups, and keeps `data/` at mode 700.
+Host directories `data/`, `data/attachments/`, `data/backgrounds/`, `data/avatars/`
+and `owner/` are owner-only (700), and their files (queues DB/WAL/SHM, backups,
+rate-limit DB, uploads, helper scripts, env/secrets/config JSON) are mode 600.
 
 ## Rules
 No auto-login, no auto-sending, no auto-posting, no auto-payments. Owner performs all

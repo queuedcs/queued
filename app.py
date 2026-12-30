@@ -47,6 +47,7 @@ init_db()
 
 BASE = CFG["PUBLIC_BASE"].rstrip("/")
 SECURE_COOKIE = BASE.startswith("https://")
+HSTS_HEADER = "max-age=31536000; includeSubDomains"
 STATIC = Path(__file__).resolve().parent / "static"
 ATTACH_DIR = DATA / "attachments"
 ATTACH_DIR.mkdir(parents=True, exist_ok=True)
@@ -1558,6 +1559,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Strict-Transport-Security", HSTS_HEADER)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -1579,6 +1581,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_header(k, v)
         self.end_headers()
+        if getattr(self, "_head_only", False):
+            return
         try:
             self.wfile.write(body)
         except BrokenPipeError:
@@ -1632,6 +1636,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Location", location)
         self.send_header("Content-Length", "0")
+        self.send_header("Strict-Transport-Security", HSTS_HEADER)
         for k, v in (headers or {}).items():
             self.send_header(re.sub(r"[\x00-\x1f\x7f]", "", str(k)), re.sub(r"[\x00-\x1f\x7f]", "", str(v)))
         self.end_headers()
@@ -1781,12 +1786,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(size))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Strict-Transport-Security", HSTS_HEADER)
         self.end_headers()
+        if getattr(self, "_head_only", False):
+            return
         try:
             with open(path, "rb") as f:
                 shutil.copyfileobj(f, self.wfile, 64 * 1024)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def content_length(self, limit: int) -> int | None:
+        """Strict non-negative integer Content-Length within limit; None if invalid."""
+        raw = self.headers.get("Content-Length")
+        if raw is None or str(raw).strip() == "":
+            return 0
+        try:
+            n = int(str(raw).strip())
+        except (TypeError, ValueError):
+            return None
+        if n < 0 or n > limit:
+            return None
+        return n
 
     def read_json(self, limit: int = MAX_JSON_BODY) -> dict | None:
         """Parse a JSON object body. None means invalid/oversized; {} is valid."""
@@ -1956,7 +1977,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_gate(403, bool(given), next_path)
 
-    # ---------- GET ----------
+    # ---------- HEAD / GET ----------
+    def do_HEAD(self):
+        self._head_only = True
+        try:
+            self.do_GET()
+        finally:
+            self._head_only = False
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
@@ -2218,11 +2246,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not row:
                     self.send_json({"error": "background not found"}, 404)
                     return
+                owner = conn.execute(
+                    "SELECT background FROM users WHERE steamid64=?", (row["steamid64"],)
+                ).fetchone()
+                active = bool(owner and owner["background"] == "upload:" + row["id"])
+                if not active and not (sid and (row["steamid64"] == sid or has_full_access(sid))):
+                    self.send_json({"error": "background not found"}, 404)
+                    return
                 fp = BG_DIR / row["filename"]
                 if not fp.is_file():
                     self.send_json({"error": "file unavailable"}, 404)
                     return
-                self.send_bytes(fp.read_bytes(), 200, row["mime"], {"Cache-Control": "public, max-age=86400"})
+                cache = "public, max-age=86400" if active else "private, no-store"
+                self.send_bytes(fp.read_bytes(), 200, row["mime"], {"Cache-Control": cache})
                 return
             if path.startswith("/api/avatar/"):
                 target = urllib.parse.unquote(path.rsplit("/", 1)[-1])
@@ -2842,15 +2878,22 @@ class Handler(BaseHTTPRequestHandler):
             self.server_event()
             return
         if self.path == "/enter":
+            length = self.content_length(4096)
+            if length is None:
+                self.send_json({"error": "invalid content length"}, 400)
+                return
             try:
-                length = int(self.headers.get("Content-Length", "0") or 0)
-                body = self.rfile.read(min(length, 4096)).decode("utf-8", "ignore")
+                body = self.rfile.read(length).decode("utf-8", "ignore") if length else ""
             except Exception:
                 body = ""
             self.enter_site(urllib.parse.parse_qs(body))
             return
         if self.path == "/webhook/stripe":
-            payload = self.rfile.read(min(int(self.headers.get("Content-Length", "0") or 0), 1024 * 1024))
+            length = self.content_length(1024 * 1024)
+            if length is None:
+                self.send_json({"error": "invalid content length"}, 400)
+                return
+            payload = self.rfile.read(length) if length else b""
             sig = self.headers.get("Stripe-Signature", "")
             if not verify_signature(payload, sig):
                 self.send_json({"error": "invalid signature"}, 400)
@@ -3911,11 +3954,8 @@ class Handler(BaseHTTPRequestHandler):
         if not secrets.compare_digest(given, key):
             self.send_json({"error": "bad server key"}, 401)
             return
-        try:
-            length = int(self.headers.get("Content-Length", "0") or 0)
-        except ValueError:
-            length = 0
-        if length <= 0 or length > 1024 * 1024:
+        length = self.content_length(1024 * 1024)
+        if not length:
             self.send_json({"error": "bad body"}, 400)
             return
         raw = self.rfile.read(length)

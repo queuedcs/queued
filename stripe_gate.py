@@ -231,18 +231,276 @@ def sync_membership(conn, steamid: str) -> None:
     )
 
 
+GUARDED_SUB_STATUSES = ("canceled", "incomplete_expired", "inactive")
+HOLD_MATCH_WINDOW = 30 * 86400
+
+
+def audit(conn, action: str, detail: str) -> None:
+    conn.execute(
+        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+        ("stripe", action, detail, now()),
+    )
+
+
+def record_ref(conn, ref_key: str, steamid: str, subscription_id: str, product: str, amount: int) -> None:
+    """Persist a durable link from a Stripe object ID to the payer/subscription."""
+    if not ref_key or not steamid:
+        return
+    conn.execute(
+        """INSERT INTO stripe_payment_refs
+           (ref_key, steamid64, subscription_id, product, amount_cents, created_at)
+           VALUES (?,?,?,?,?,?)
+           ON CONFLICT(ref_key) DO UPDATE SET
+             steamid64=excluded.steamid64,
+             subscription_id=CASE WHEN excluded.subscription_id<>'' THEN excluded.subscription_id
+                                  ELSE stripe_payment_refs.subscription_id END,
+             product=CASE WHEN excluded.product<>'' THEN excluded.product
+                          ELSE stripe_payment_refs.product END,
+             amount_cents=excluded.amount_cents,
+             created_at=excluded.created_at""",
+        (ref_key, steamid, subscription_id or "", product or "", int(amount or 0), now()),
+    )
+
+
+def record_fulfillment_refs(conn, etype: str, data: dict, steamid: str, product: str, amount: int, sub_key: str) -> None:
+    """Record payment-object links only after a grant has been validated."""
+    if not steamid:
+        return
+    checkout_id = object_id(data.get("checkout_session")) or (
+        str(data.get("id") or "")
+        if etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded") else ""
+    )
+    invoice_id = object_id(data.get("invoice")) or (
+        str(data.get("id") or "") if etype == "invoice.paid" else ""
+    )
+    pi_id = object_id(data.get("payment_intent")) or (
+        str(data.get("id") or "") if etype == "payment_intent.succeeded" else ""
+    )
+    charge_id = object_id(data.get("latest_charge")) or object_id(data.get("charge"))
+    stored_sub = sub_key if sub_key and not sub_key.startswith(("cus:", "checkout:")) else ""
+    for prefix, value in (
+        ("checkout:", checkout_id),
+        ("invoice:", invoice_id),
+        ("pi:", pi_id),
+        ("charge:", charge_id),
+        ("sub:", stored_sub),
+    ):
+        if value:
+            record_ref(conn, prefix + value, steamid, sub_key, product, amount)
+
+
+def save_hold(conn, *, hold_key: str, hold_type: str, charge_id: str = "", payment_intent: str = "",
+              invoice_id: str = "", subscription_id: str = "", checkout_id: str = "", steamid: str = "",
+              customer_id: str = "", product: str = "", amount_cents: int = 0,
+              full_refund: bool = False, status: str = "open", applied_to: str = "",
+              event_id: str = "") -> None:
+    """Insert/merge a refund or dispute hold without ever weakening an active block."""
+    st = now()
+    existing = conn.execute(
+        "SELECT * FROM stripe_payment_holds WHERE hold_key=?", (hold_key,)
+    ).fetchone()
+    if existing:
+        new_status = status
+        prev_status = str(existing["status"] or "open")
+        if status == "open" and prev_status in ("applied", "blocked", "closed"):
+            new_status = prev_status
+        elif status == "applied" and prev_status == "blocked":
+            new_status = "blocked"
+        conn.execute(
+            """UPDATE stripe_payment_holds SET
+                 hold_type=?, charge_id=?, payment_intent=?, invoice_id=?, subscription_id=?,
+                 checkout_id=?, steamid64=?, customer_id=?, product=?, amount_cents=?,
+                 full_refund=?, status=?, applied_to=?, event_id=?, updated_at=?
+               WHERE hold_key=?""",
+            (
+                hold_type or existing["hold_type"],
+                charge_id or existing["charge_id"],
+                payment_intent or existing["payment_intent"],
+                invoice_id or existing["invoice_id"],
+                subscription_id or existing["subscription_id"],
+                checkout_id or existing["checkout_id"],
+                steamid or existing["steamid64"],
+                customer_id or existing["customer_id"],
+                product or existing["product"],
+                int(amount_cents or existing["amount_cents"] or 0),
+                1 if (full_refund or existing["full_refund"]) else 0,
+                new_status,
+                applied_to or existing["applied_to"] or "",
+                event_id or existing["event_id"] or "",
+                st,
+                hold_key,
+            ),
+        )
+    else:
+        conn.execute(
+            """INSERT INTO stripe_payment_holds
+               (hold_key, hold_type, charge_id, payment_intent, invoice_id, subscription_id, checkout_id,
+                steamid64, customer_id, product, amount_cents, full_refund, status, applied_to, event_id,
+                created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                hold_key, hold_type, charge_id, payment_intent, invoice_id, subscription_id, checkout_id,
+                steamid, customer_id, product, int(amount_cents or 0), 1 if full_refund else 0,
+                status, applied_to, event_id, st, st,
+            ),
+        )
+
+
+def event_object_ids(data: dict, etype: str) -> dict:
+    """Collect the Stripe object IDs carried by a fulfillment event."""
+    return {
+        "checkout_id": object_id(data.get("checkout_session")) or (
+            str(data.get("id") or "")
+            if etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded") else ""
+        ),
+        "invoice_id": object_id(data.get("invoice")) or (
+            str(data.get("id") or "") if etype == "invoice.paid" else ""
+        ),
+        "payment_intent": object_id(data.get("payment_intent")) or (
+            str(data.get("id") or "") if etype == "payment_intent.succeeded" else ""
+        ),
+        "charge_id": object_id(data.get("latest_charge")) or object_id(data.get("charge")),
+        "subscription_id": "",
+    }
+
+
+def find_matching_hold(conn, *, steamid: str, product: str, customer_id: str, ids: dict):
+    """Return an open/blocked refund or dispute hold that covers this payment."""
+    cols = ("charge_id", "payment_intent", "invoice_id", "subscription_id", "checkout_id")
+    clauses, params = [], []
+    for col in cols:
+        val = ids.get(col) or ""
+        if val:
+            clauses.append(col + "=?")
+            params.append(val)
+    if clauses:
+        row = conn.execute(
+            "SELECT * FROM stripe_payment_holds WHERE status IN ('open','blocked') AND ("
+            + " OR ".join(clauses) + ") ORDER BY updated_at DESC LIMIT 1",
+            tuple(params),
+        ).fetchone()
+        if row:
+            return row
+    # Out-of-order refunds/disputes can arrive before the checkout that would
+    # create the subscription, leaving no shared Stripe object ID yet. Match on
+    # payer + known product inside a bounded window. Holds with no product never
+    # fall back, so an unlinked refund cannot block unrelated purchases.
+    if not steamid or not product:
+        return None
+    rows = conn.execute(
+        "SELECT * FROM stripe_payment_holds WHERE status IN ('open','blocked') "
+        "AND steamid64=? AND updated_at>=? ORDER BY updated_at DESC LIMIT 25",
+        (steamid, now() - HOLD_MATCH_WINDOW),
+    ).fetchall()
+    for r in rows:
+        if not r["product"] or r["product"] != product:
+            continue
+        if r["customer_id"] and customer_id and r["customer_id"] != customer_id:
+            continue
+        return r
+    return None
+
+
+def mark_hold_blocked(conn, hold, ids: dict, applied_to: str) -> None:
+    """Keep a hold active after blocking a late fulfillment, learning its IDs."""
+    sets = ["status='blocked'", "applied_to=?", "updated_at=?"]
+    params: list = [applied_to, now()]
+    for col in ("charge_id", "payment_intent", "invoice_id", "subscription_id", "checkout_id"):
+        val = ids.get(col) or ""
+        if val and not (hold[col] or ""):
+            sets.append(col + "=?")
+            params.append(val)
+    params.append(hold["hold_key"])
+    conn.execute(
+        "UPDATE stripe_payment_holds SET " + ", ".join(sets) + " WHERE hold_key=?",
+        tuple(params),
+    )
+
+
+def has_payment_ref(conn, charge_id: str = "", payment_intent: str = "", invoice_id: str = "",
+                    checkout_id: str = "", subscription_id: str = "") -> bool:
+    keys = []
+    if charge_id:
+        keys.append("charge:" + charge_id)
+    if payment_intent:
+        keys.append("pi:" + payment_intent)
+    if invoice_id:
+        keys.append("invoice:" + invoice_id)
+    if checkout_id:
+        keys.append("checkout:" + checkout_id)
+    if subscription_id:
+        keys.append("sub:" + subscription_id)
+    for key in keys:
+        if conn.execute("SELECT 1 FROM stripe_payment_refs WHERE ref_key=?", (key,)).fetchone():
+            return True
+    return False
+
+
+def resolve_sub_ref(conn, *, charge_id: str = "", payment_intent: str = "", invoice_id: str = "",
+                    subscription_id: str = "") -> str:
+    """Best-effort subscription ID linked to a payment object."""
+    if subscription_id:
+        return subscription_id
+    if invoice_id:
+        row = conn.execute(
+            "SELECT subscription_id FROM subscription_invoices WHERE invoice_id=?", (invoice_id,)
+        ).fetchone()
+        if row and row["subscription_id"]:
+            return row["subscription_id"]
+    for prefix, value in (("invoice:", invoice_id), ("charge:", charge_id), ("pi:", payment_intent)):
+        if not value:
+            continue
+        row = conn.execute(
+            "SELECT subscription_id FROM stripe_payment_refs WHERE ref_key=? AND subscription_id<>''",
+            (prefix + value,),
+        ).fetchone()
+        if row:
+            return row["subscription_id"]
+    for col, value in (("charge_id", charge_id), ("payment_intent", payment_intent), ("invoice_id", invoice_id)):
+        if not value:
+            continue
+        row = conn.execute(
+            "SELECT subscription_id FROM stripe_payment_holds WHERE " + col
+            + "=? AND subscription_id<>'' ORDER BY updated_at DESC LIMIT 1",
+            (value,),
+        ).fetchone()
+        if row and row["subscription_id"]:
+            return row["subscription_id"]
+    return ""
+
+
+def single_active_sub(conn, steamid: str, customer_id: str) -> str:
+    if not steamid and not customer_id:
+        return ""
+    rows = conn.execute(
+        "SELECT stripe_subscription_id FROM subscriptions WHERE status='active' "
+        "AND (steamid64=? OR (?<>'' AND stripe_customer_id=?))",
+        (steamid, customer_id, customer_id),
+    ).fetchall()
+    return rows[0]["stripe_subscription_id"] if len(rows) == 1 else ""
+
+
 def resolve_steamid(conn, data: dict, custom: str, subscription_id: str, customer_id: str) -> str:
-    """Resolve a real SteamID64 via metadata, subscription history/rows, or linked events."""
+    """Resolve a real SteamID64 via metadata, subscriptions, refs, holds, or linked events."""
     if custom and conn.execute("SELECT 1 FROM users WHERE steamid64=?", (custom,)).fetchone():
         return custom
     if subscription_id:
+        for table in ("subscription_history", "subscriptions"):
+            row = conn.execute(
+                "SELECT steamid64 FROM " + table + " WHERE stripe_subscription_id=?", (subscription_id,)
+            ).fetchone()
+            if row:
+                return row["steamid64"]
         row = conn.execute(
-            "SELECT steamid64 FROM subscription_history WHERE stripe_subscription_id=?", (subscription_id,)
+            "SELECT steamid64 FROM stripe_payment_refs WHERE ref_key=? AND steamid64<>''",
+            ("sub:" + subscription_id,),
         ).fetchone()
         if row:
             return row["steamid64"]
         row = conn.execute(
-            "SELECT steamid64 FROM subscriptions WHERE stripe_subscription_id=?", (subscription_id,)
+            "SELECT steamid64 FROM stripe_payment_holds WHERE subscription_id=? AND steamid64<>'' "
+            "ORDER BY updated_at DESC LIMIT 1",
+            (subscription_id,),
         ).fetchone()
         if row:
             return row["steamid64"]
@@ -253,16 +511,171 @@ def resolve_steamid(conn, data: dict, custom: str, subscription_id: str, custome
         ).fetchone()
         if row:
             return row["steamid64"]
-    for prefix, field in (("checkout:", "checkout_session"), ("invoice:", "invoice"), ("pi:", "payment_intent")):
-        linked = str(data.get(field, ""))
-        if linked:
-            row = conn.execute(
-                "SELECT steamid64 FROM stripe_events WHERE payment_key=? AND steamid64!=''",
-                (prefix + linked,),
-            ).fetchone()
-            if row:
-                return row["steamid64"]
+    candidates = (
+        ("checkout:", "checkout_id", "checkout_session"),
+        ("invoice:", "invoice_id", "invoice"),
+        ("pi:", "payment_intent", "payment_intent"),
+        ("charge:", "charge_id", "charge"),
+        ("charge:", "charge_id", "latest_charge"),
+    )
+    for prefix, hold_col, field in candidates:
+        linked = object_id(data.get(field))
+        if not linked:
+            continue
+        row = conn.execute(
+            "SELECT steamid64 FROM stripe_events WHERE payment_key=? AND steamid64!=''",
+            (prefix + linked,),
+        ).fetchone()
+        if row:
+            return row["steamid64"]
+        row = conn.execute(
+            "SELECT steamid64 FROM stripe_payment_refs WHERE ref_key=? AND steamid64<>''",
+            (prefix + linked,),
+        ).fetchone()
+        if row:
+            return row["steamid64"]
+        row = conn.execute(
+            "SELECT steamid64 FROM stripe_payment_holds WHERE " + hold_col
+            + "=? AND steamid64<>'' ORDER BY updated_at DESC LIMIT 1",
+            (linked,),
+        ).fetchone()
+        if row:
+            return row["steamid64"]
     return ""
+
+
+def process_refund(conn, *, data: dict, event_id: str, steamid: str, product: str, customer_id: str,
+                   amount: int, charge_id: str, payment_intent: str, invoice_id: str,
+                   subscription_id: str, metadata: dict) -> str:
+    """Apply refund policy (#8) and persist holds so late grants cannot slip through (#12)."""
+    amt, refunded = data.get("amount"), data.get("amount_refunded")
+    full = bool(data.get("refunded")) or (
+        isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
+    )
+    sd = data.get("subscription_details") if isinstance(data.get("subscription_details"), dict) else {}
+    parent_sub = ((data.get("parent") or {}).get("subscription_details") or {}) if isinstance(data.get("parent"), dict) else {}
+    explicit_sub = (
+        subscription_id
+        or object_id(data.get("subscription"))
+        or object_id(sd.get("subscription"))
+        or object_id(sd)
+        or object_id(parent_sub.get("subscription"))
+    )
+    target_sub = resolve_sub_ref(
+        conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id,
+        subscription_id=explicit_sub,
+    )
+    if not target_sub and (invoice_id or explicit_sub or product == "duo") and steamid:
+        target_sub = single_active_sub(conn, steamid, customer_id)
+    sub_row = conn.execute(
+        "SELECT stripe_subscription_id, steamid64, status FROM subscriptions WHERE stripe_subscription_id=?",
+        (target_sub,),
+    ).fetchone() if target_sub else None
+    hold_key = "refund:" + (charge_id or event_id)
+    cosmetic_refund = product.startswith("cosmetic:") or bool(metadata.get("cosmetic_id"))
+    sid = steamid or (sub_row["steamid64"] if sub_row else "") or "unknown"
+    base_hold = dict(
+        hold_key=hold_key, hold_type="refund", charge_id=charge_id, payment_intent=payment_intent,
+        invoice_id=invoice_id, subscription_id=target_sub or "", steamid=steamid or (sub_row["steamid64"] if sub_row else ""),
+        customer_id=customer_id, product=product, amount_cents=amount, event_id=event_id,
+    )
+    if not full:
+        # Policy (#8): partial refunds never revoke Plus; record only.
+        audit(conn, "partial-refund", sid + " " + charge_id)
+        linked = bool(sub_row) or has_payment_ref(
+            conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id
+        )
+        save_hold(
+            conn, **base_hold, full_refund=False,
+            status="applied" if linked else "open",
+            applied_to=(target_sub or "recorded") if linked else "",
+        )
+        return "ok"
+    if cosmetic_refund:
+        # Policy (#8): delivered cosmetics stay after a full refund; owner review only.
+        audit(conn, "refund-kept-cosmetics", sid + " " + charge_id + " " + product)
+        save_hold(conn, **base_hold, full_refund=True, status="applied", applied_to="cosmetic-kept")
+        return "ok"
+    if invoice_id or explicit_sub or product == "duo":
+        if sub_row and sub_row["status"] == "active":
+            accrue_tenure(conn, sub_row["steamid64"], False, target_sub)
+            sync_membership(conn, sub_row["steamid64"])
+            audit(conn, "subscription-refund", sub_row["steamid64"] + " " + target_sub + " " + charge_id)
+            save_hold(conn, **base_hold, full_refund=True, status="applied", applied_to=target_sub)
+        else:
+            # Ambiguous or not yet fulfilled: never blanket-revoke other subscriptions.
+            # Keep an open hold so a late fulfillment for this payment is blocked.
+            audit(conn, "refund-review", sid + " " + charge_id + " sub=" + (target_sub or "?"))
+            save_hold(
+                conn, **base_hold, full_refund=True,
+                status="applied" if sub_row else "open",
+                applied_to=target_sub if sub_row else "",
+            )
+    else:
+        audit(conn, "refund-review", sid + " " + charge_id + " unlinked")
+        save_hold(conn, **base_hold, full_refund=True, status="open")
+    return "ok"
+
+
+def process_dispute(conn, *, data: dict, event_id: str, etype: str, steamid: str, product: str,
+                    customer_id: str, amount: int, charge_id: str, payment_intent: str,
+                    invoice_id: str, subscription_id: str) -> str:
+    """Chargeback handling (#13): revoke linked Plus, alert owner, and hold late grants."""
+    dispute_id = str(data.get("id") or "") or event_id
+    status = str(data.get("status") or "").strip().lower()
+    reason = str(data.get("reason") or "").strip()
+    currency = str(data.get("currency") or "").lower()
+    cosmetic = product.startswith("cosmetic:")
+    target_sub = resolve_sub_ref(
+        conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id,
+        subscription_id=subscription_id,
+    )
+    if not target_sub and steamid and not cosmetic:
+        target_sub = single_active_sub(conn, steamid, customer_id)
+    sub_row = conn.execute(
+        "SELECT stripe_subscription_id, steamid64, status FROM subscriptions WHERE stripe_subscription_id=?",
+        (target_sub,),
+    ).fetchone() if target_sub else None
+    owner_sid = steamid or (sub_row["steamid64"] if sub_row else "")
+    hold_key = "dispute:" + dispute_id
+    favorable = etype == "charge.dispute.funds_reinstated" or (
+        etype == "charge.dispute.closed" and (status == "won" or status.startswith("warning"))
+    )
+    base_hold = dict(
+        hold_key=hold_key, hold_type="dispute", charge_id=charge_id, payment_intent=payment_intent,
+        invoice_id=invoice_id, subscription_id=target_sub or "", steamid=owner_sid,
+        customer_id=customer_id, product=product, amount_cents=amount, full_refund=True,
+        event_id=event_id,
+    )
+    detail = (
+        f"{owner_sid or 'unknown'} {dispute_id} {charge_id or '?'} sub={target_sub or '?'} "
+        f"status={status or etype} {reason} {amount}{currency} {etype}"
+    )
+    if favorable:
+        # Merchants won / funds reinstated: never auto-restore; owner reviews.
+        save_hold(conn, **base_hold, status="closed", applied_to="resolved " + etype + " " + event_id)
+        audit(conn, "stripe-dispute-review", detail + " resolved=1 restored=0")
+        return "dispute resolved"
+    if cosmetic:
+        # Policy (#8): keep delivered cosmetics; alert owner for review.
+        save_hold(conn, **base_hold, status="applied", applied_to="cosmetic-kept-review")
+        audit(conn, "stripe-dispute-review", detail + " revoked=0 cosmetic=1")
+        return "dispute review"
+    revoked = False
+    if sub_row and sub_row["status"] == "active":
+        accrue_tenure(conn, sub_row["steamid64"], False, target_sub)
+        sync_membership(conn, sub_row["steamid64"])
+        revoked = True
+    linked = bool(sub_row) or has_payment_ref(
+        conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id,
+        subscription_id=subscription_id,
+    )
+    save_hold(
+        conn, **base_hold, status="applied" if linked else "open",
+        applied_to=(target_sub or "reviewed") if linked else "",
+    )
+    audit(conn, "stripe-dispute-review", detail + " revoked=" + ("1" if revoked else "0"))
+    return "ok"
 
 
 def handle_event(event: dict) -> tuple[str, int]:
@@ -271,6 +684,9 @@ def handle_event(event: dict) -> tuple[str, int]:
     data = event.get("data", {}).get("object", {}) or {}
     if not event_id or not etype:
         return "bad event", 400
+    charge_obj = data.get("charge") if isinstance(data.get("charge"), dict) else {}
+    is_refund = etype == "charge.refunded"
+    is_dispute = etype.startswith("charge.dispute.")
 
     # Deduplicate by event id and by stable payment key.
     payment_key = None
@@ -278,8 +694,12 @@ def handle_event(event: dict) -> tuple[str, int]:
         payment_key = "checkout:" + str(data.get("id", ""))
     elif etype == "invoice.paid":
         payment_key = "invoice:" + str(data.get("id", ""))
-    elif etype == "charge.refunded":
-        payment_key = "refund:" + str(data.get("id", ""))
+    elif is_refund:
+        # A charge can be refunded in several steps; key by the cumulative
+        # refunded amount so a later full refund is not dropped as a duplicate.
+        refunded_amt = data.get("amount_refunded")
+        suffix = str(refunded_amt) if isinstance(refunded_amt, int) else str(data.get("refunded", ""))
+        payment_key = "refund:" + str(data.get("id", "")) + ":" + suffix
     elif etype == "payment_intent.succeeded":
         payment_key = "pi:" + str(data.get("id", ""))
     if etype == "checkout.session.completed" and "payment_status" in data:
@@ -305,6 +725,8 @@ def handle_event(event: dict) -> tuple[str, int]:
         metadata.update(sub_details["metadata"])
     if isinstance(parent_sub.get("metadata"), dict):
         metadata.update(parent_sub["metadata"])
+    if isinstance(charge_obj.get("metadata"), dict):
+        metadata.update(charge_obj["metadata"])
     if isinstance(data.get("metadata"), dict):
         metadata.update(data["metadata"])
     custom = metadata.get("steamid64") or ""
@@ -323,12 +745,22 @@ def handle_event(event: dict) -> tuple[str, int]:
         custom = link_steamid
     if not str(custom).isdigit() or len(str(custom)) != 17:
         custom = ""
-    customer_id = object_id(data.get("customer"))
+    customer_id = object_id(data.get("customer")) or object_id(charge_obj.get("customer"))
     subscription_id = invoice_subscription_id(data, sub_details, parent_sub) if etype.startswith("invoice.") else (
         object_id(data.get("subscription"))
         or object_id(sub_details.get("subscription") if isinstance(sub_details, dict) else "")
         or object_id(data.get("subscription_details"))
+        or object_id(charge_obj.get("subscription"))
     )
+    charge_id = ""
+    dispute_pi = ""
+    dispute_invoice = ""
+    if is_refund or is_dispute:
+        charge_id = str(data.get("id") or "") if is_refund else object_id(data.get("charge"))
+        dispute_pi = object_id(data.get("payment_intent")) or object_id(charge_obj.get("payment_intent"))
+        dispute_invoice = object_id(data.get("invoice")) or object_id(charge_obj.get("invoice"))
+        if is_dispute:
+            customer_id = customer_id or object_id(charge_obj.get("customer"))
 
     with connect() as conn:
         try:
@@ -362,25 +794,45 @@ def handle_event(event: dict) -> tuple[str, int]:
                 return "payment not paid", 200
 
         steamid = resolve_steamid(conn, data, custom, subscription_id, customer_id)
-        if not steamid:
+        if not steamid and not (is_refund or is_dispute):
             conn.execute(
                 "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
                 ("stripe", "unknown-steamid", etype + " " + event_id, now()),
             )
             conn.commit()
             return "unknown steamid", 200
-        conn.execute("UPDATE stripe_events SET steamid64=? WHERE event_id=?", (steamid, event_id))
+        if steamid:
+            conn.execute("UPDATE stripe_events SET steamid64=? WHERE event_id=?", (steamid, event_id))
+
+        if is_dispute:
+            msg = process_dispute(
+                conn, data=data, event_id=event_id, etype=etype, steamid=steamid,
+                product=str(metadata.get("product", "")).strip(), customer_id=customer_id, amount=amount,
+                charge_id=charge_id, payment_intent=dispute_pi, invoice_id=dispute_invoice,
+                subscription_id=subscription_id,
+            )
+            conn.commit()
+            return msg, 200
+        if is_refund:
+            msg = process_refund(
+                conn, data=data, event_id=event_id, steamid=steamid,
+                product=str(metadata.get("product", "")).strip(), customer_id=customer_id, amount=amount,
+                charge_id=charge_id, payment_intent=dispute_pi, invoice_id=dispute_invoice,
+                subscription_id=subscription_id, metadata=metadata,
+            )
+            conn.commit()
+            return msg, 200
 
         if etype in ("checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "payment_intent.succeeded"):
             product = str(metadata.get("product", "")).strip()
             known_sub = False
+            existing_sub = conn.execute(
+                "SELECT status, current_period_end FROM subscriptions WHERE stripe_subscription_id=?",
+                (subscription_id,),
+            ).fetchone() if subscription_id else None
             if etype == "invoice.paid" and subscription_id:
-                existing_sub = conn.execute(
-                    "SELECT status, current_period_end FROM subscriptions WHERE stripe_subscription_id=?",
-                    (subscription_id,),
-                ).fetchone()
-                if existing_sub and str(existing_sub["status"] or "") in ("canceled", "incomplete_expired"):
-                    # A late/out-of-order invoice event must never reactivate a canceled subscription.
+                if existing_sub and str(existing_sub["status"] or "") in GUARDED_SUB_STATUSES:
+                    # A late/out-of-order invoice event must never reactivate a canceled/inactive subscription.
                     conn.execute(
                         "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
                         ("stripe", "inactive-subscription-ignored", subscription_id + " " + event_id, now()),
@@ -391,6 +843,34 @@ def handle_event(event: dict) -> tuple[str, int]:
                     # Renewal invoice for a subscription already created by our checkout/checkout link.
                     product = "duo"
                     known_sub = True
+            if subscription_id and existing_sub and str(existing_sub["status"] or "") in GUARDED_SUB_STATUSES:
+                # Refund/dispute-revoked or canceled subscriptions cannot be reactivated by a late checkout.
+                conn.execute(
+                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                    ("stripe", "inactive-subscription-ignored", subscription_id + " " + event_id, now()),
+                )
+                conn.commit()
+                return "subscription inactive", 200
+            # A refund or dispute that arrived before fulfillment blocks the late grant
+            # and raises an owner review alert instead of activating Plus/cosmetics.
+            hold_ids = event_object_ids(data, etype)
+            hold_ids["subscription_id"] = subscription_id or ""
+            hold = find_matching_hold(
+                conn, steamid=steamid, product=product, customer_id=customer_id, ids=hold_ids,
+            )
+            if hold:
+                mark_hold_blocked(
+                    conn, hold, hold_ids,
+                    "blocked " + etype + " " + event_id,
+                )
+                action = "stripe-dispute-review" if hold["hold_type"] == "dispute" else "refund-review"
+                audit(
+                    conn, action,
+                    f"{steamid} hold={hold['hold_key']} blocked {etype} {event_id} "
+                    f"product={product or '?'} sub={subscription_id or '?'}",
+                )
+                conn.commit()
+                return "refund hold", 200
             if product and str(metadata.get("product", "")) != product:
                 conn.execute("UPDATE stripe_events SET product=? WHERE event_id=?", (product, event_id))
             currency = str(data.get("currency", "")).lower()
@@ -453,8 +933,10 @@ def handle_event(event: dict) -> tuple[str, int]:
                     return "zero amount ignored", 200
             # 0 means "no period supplied by Stripe". Never invent an expiry date,
             # and never erase a known paid period with a later period-less event.
+            duo_sub_key = ""
             if product == "duo":
                 sub_key = subscription_id or (("cus:" + customer_id) if customer_id else ("checkout:" + str(data.get("id", ""))))
+                duo_sub_key = sub_key
                 prior_period = conn.execute(
                     "SELECT current_period_end FROM subscriptions WHERE stripe_subscription_id=?", (sub_key,)
                 ).fetchone()
@@ -500,16 +982,25 @@ def handle_event(event: dict) -> tuple[str, int]:
                            VALUES (?,?,?,'stripe',?)""",
                         (steamid, cosmetic_id, now(), event_id),
                     )
+            if product in ("duo",) or product.startswith("cosmetic:"):
+                record_fulfillment_refs(
+                    conn, etype, data, steamid, product, amount, duo_sub_key or subscription_id,
+                )
         elif etype in ("customer.subscription.deleted", "customer.subscription.updated"):
             status = str(data.get("status", ""))
             sub_id = str(data.get("id", ""))
             period_end = subscription_period_end(data)
             existing = conn.execute(
-                "SELECT current_period_end FROM subscriptions WHERE stripe_subscription_id=?", (sub_id,)
+                "SELECT status, current_period_end FROM subscriptions WHERE stripe_subscription_id=?", (sub_id,)
             ).fetchone() if sub_id else None
             # Never replace a known paid period with 0 when an event omits it.
             if period_end <= 0 and existing and existing["current_period_end"]:
                 period_end = int(existing["current_period_end"] or 0)
+            if existing and str(existing["status"] or "") == "inactive" and status == "active":
+                # A refund/dispute-revoked subscription must not be revived by a stale update.
+                audit(conn, "inactive-subscription-ignored", sub_id + " " + event_id)
+                conn.commit()
+                return "subscription inactive", 200
             target = resolve_steamid(conn, data, custom, sub_id, customer_id)
             if target:
                 accrue_tenure(conn, target, status == "active", sub_id)
@@ -531,73 +1022,5 @@ def handle_event(event: dict) -> tuple[str, int]:
                 )
             if target:
                 sync_membership(conn, target)
-        elif etype == "charge.refunded":
-            amt, refunded = data.get("amount"), data.get("amount_refunded")
-            full = bool(data.get("refunded")) or (
-                isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
-            )
-            charge_id = str(data.get("id") or "")
-            charge_product = str(metadata.get("product", "")).strip()
-            invoice_ref = object_id(data.get("invoice"))
-            explicit_sub = subscription_id or object_id(
-                data.get("subscription_details") if isinstance(data.get("subscription_details"), dict) else ""
-            ) or object_id(parent_sub.get("subscription"))
-            cosmetic_refund = charge_product.startswith("cosmetic:") or bool(metadata.get("cosmetic_id"))
-            if not full:
-                conn.execute(
-                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "partial-refund", steamid + " " + charge_id, now()),
-                )
-            elif cosmetic_refund:
-                # Policy (unchanged): purchased cosmetics stay after a refund and are
-                # logged for owner review. Never touch subscription state for these.
-                conn.execute(
-                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "refund-kept-cosmetics", steamid + " " + charge_id + " " + charge_product, now()),
-                )
-            elif invoice_ref or explicit_sub or charge_product == "duo":
-                target_sub = ""
-                if invoice_ref:
-                    inv = conn.execute(
-                        "SELECT subscription_id FROM subscription_invoices WHERE invoice_id=?", (invoice_ref,)
-                    ).fetchone()
-                    if inv:
-                        target_sub = inv["subscription_id"]
-                if not target_sub and explicit_sub:
-                    target_sub = explicit_sub
-                if not target_sub:
-                    # Only fall back when exactly one active subscription belongs to
-                    # this payer; with multiple subscriptions we cannot safely guess.
-                    active_rows = conn.execute(
-                        "SELECT stripe_subscription_id FROM subscriptions WHERE status='active' "
-                        "AND (steamid64=? OR (? != '' AND stripe_customer_id=?))",
-                        (steamid, customer_id, customer_id),
-                    ).fetchall()
-                    if len(active_rows) == 1:
-                        target_sub = active_rows[0]["stripe_subscription_id"]
-                sub_row = conn.execute(
-                    "SELECT stripe_subscription_id, steamid64, status FROM subscriptions WHERE stripe_subscription_id=?",
-                    (target_sub,),
-                ).fetchone() if target_sub else None
-                if sub_row and sub_row["status"] == "active":
-                    accrue_tenure(conn, sub_row["steamid64"], False, target_sub)
-                    sync_membership(conn, sub_row["steamid64"])
-                    conn.execute(
-                        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                        ("stripe", "subscription-refund", sub_row["steamid64"] + " " + target_sub + " " + charge_id, now()),
-                    )
-                else:
-                    # Ambiguous or already-inactive: never blanket-revoke other subscriptions.
-                    conn.execute(
-                        "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                        ("stripe", "refund-review", steamid + " " + charge_id + " sub=" + (target_sub or "?"), now()),
-                    )
-            else:
-                # No reliable subscription link (for example a Payment Link charge
-                # without metadata). Leave subscriptions untouched for owner review.
-                conn.execute(
-                    "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                    ("stripe", "refund-review", steamid + " " + charge_id + " unlinked", now()),
-                )
         conn.commit()
     return "ok", 200
