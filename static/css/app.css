@@ -178,8 +178,6 @@ td { vertical-align: middle; }
 }
 .panel-plain { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-.panel-title-group { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; min-width: 0; }
-.panel-title-sub { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: .03em; color: var(--text); }
 .eyebrow { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--accent); }
 h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; letter-spacing: .03em; line-height: 1.15; margin: 0 0 12px; }
 h1 { font-size: clamp(38px, 6vw, 74px); text-transform: uppercase; letter-spacing: .04em; }
@@ -1097,6 +1095,7 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 /* Home rewards: centered season awards ribbon with gold trophy accent */
 .season-awards-note { display: flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; max-width: 100%; margin: 18px auto 0; text-align: center; }
+.panel > .season-awards-note { margin: 0 auto 18px; }
 .season-awards-note::before, .season-awards-note::after { content: ""; flex: 0 1 64px; width: 64px; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 65%, transparent)); }
 .season-awards-note::after { background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 65%, transparent), transparent); }
 .season-awards-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 50%; background: color-mix(in srgb, var(--gold) 12%, var(--panel)); color: var(--gold); box-shadow: 0 0 16px color-mix(in srgb, var(--gold) 14%, transparent); }

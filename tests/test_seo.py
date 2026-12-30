@@ -411,8 +411,11 @@ assert '<span class="season-awards-text">Season awards are gifted at end of seas
 assert "season-awards-icon" in home and ".season-awards-note { display: flex; align-items: center; justify-content: center;" in home_css
 assert "Season One · awards are gifted at end of season." not in home
 lb_js_rewards = (ROOT / "static" / "js" / "leaderboard.js").read_text(encoding="utf-8")
-assert '<div class="panel-title-group"><h3>Season rank rewards</h3><span class="panel-title-sub">Season awards are gifted at end of season.</span></div>' in lb_js_rewards
-assert ".panel-title-sub { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: .03em; color: var(--text); }" in home_css
+assert '<div class="panel-head"><h3>Season rank rewards</h3><span class="pill">' in lb_js_rewards
+assert '<div class="season-awards-note"><span class="season-awards-icon" aria-hidden="true">' in lb_js_rewards
+assert '<span class="season-awards-text">Season awards are gifted at end of season.</span></div>' in lb_js_rewards
+assert "panel-title-sub" not in lb_js_rewards and "panel-title-sub" not in home_css
+assert ".panel > .season-awards-note { margin: 0 auto 18px; }" in home_css
 assert "awarded at season end by ladder position" not in home and "No skin is shown as owned" not in home
 assert 'class="btn btn-sm ping-test-btn" id="ping-test"' in lobby_html_audit
 assert ".ping-test-btn { display: block; margin: 8px auto 0; }" in home_css

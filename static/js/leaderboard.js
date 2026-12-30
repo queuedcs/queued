@@ -37,7 +37,8 @@
     const el = document.getElementById('reward-strip');
     if (!rewards.length) { el.innerHTML = ''; return; }
     const seasonName = (((Q.session && Q.session.config) || {}).season || {}).name || '';
-    el.innerHTML = '<div class="panel"><div class="panel-head"><div class="panel-title-group"><h3>Season rank rewards</h3><span class="panel-title-sub">Season awards are gifted at end of season.</span></div><span class="pill">' + Q.esc(seasonName || 'Season') + ' · Top 10</span></div>' +
+    el.innerHTML = '<div class="panel"><div class="panel-head"><h3>Season rank rewards</h3><span class="pill">' + Q.esc(seasonName || 'Season') + ' · Top 10</span></div>' +
+      '<div class="season-awards-note"><span class="season-awards-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 5H4.5v1A3.5 3.5 0 0 0 8 9.5"/><path d="M16 5h3.5v1A3.5 3.5 0 0 1 16 9.5"/><path d="M12 12v4"/><path d="M9 20h6"/><path d="M10 16h4v4h-4z"/></svg></span><span class="season-awards-text">Season awards are gifted at end of season.</span></div>' +
       rewards.map(function (r) {
         return '<div class="reward-row reward-list-row"><span class="reward-place' + (r.place === 1 ? ' top-place' : '') + '">#' + r.place + '</span>' +
           Q.rewardHolder(r) +
