@@ -483,6 +483,8 @@ assert ".home-queue-locked .hero { padding-bottom: 37px; }" in home_css
 assert ".home-access-notice { display: flex; flex-direction: column; align-items: center; justify-content: center;" in home_css
 assert "@media (min-width: 501px) { .home-access-notice { min-height: 116.6px; } }" in home_css
 assert ".home-access-copy a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }" in home_css
+assert ".home-access-head { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }" in home_css
+assert ".home-lock-badge { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px;" in home_css
 assert "document.body.classList.add('home-signed-in');" in home_js
 assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -38px; width: calc(100% + 38px); } }" in home_css
 assert "min-height:475px;" in home_css and ".hero-slides { min-height: 335px; }" in home_css

@@ -160,7 +160,10 @@
     }
     if (opts.home) {
       return '<div class="home-access-notice">' +
-        '<span class="home-access-kicker">QUEUE ACCESS LOCKED</span>' +
+        '<div class="home-access-head">' +
+          '<span class="home-lock-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><circle cx="12" cy="15.3" r="1.3" fill="currentColor" stroke="none"/><path d="M12 16.6v1.7"/></svg></span>' +
+          '<span class="home-access-kicker">QUEUE ACCESS LOCKED</span>' +
+        '</div>' +
         '<strong class="home-access-title">Access code needed</strong>' +
         '<p class="home-access-copy">Enter an access code from a verified player\'s profile.</p>' +
       '</div>';

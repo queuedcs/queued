@@ -1056,6 +1056,9 @@ tbody tr:hover { background: var(--accent-soft); }
 .home-access-box { width: auto; max-width: 100%; }
 /* Signed-in home, no access code yet: plain centered notice (no box) that keeps the signed-out hero footprint. */
 .home-access-notice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; max-width: 620px; margin: 0 auto; text-align: center; }
+.home-access-head { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.home-lock-badge { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); }
+.home-lock-badge svg { display: block; width: 14px; height: 14px; }
 .home-access-kicker { font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
 .home-access-title { font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: .03em; color: var(--text); }
 .home-access-copy { margin: 0; max-width: 520px; font-size: 16px; line-height: 1.5; color: var(--text-2); }
