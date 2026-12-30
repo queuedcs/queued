@@ -126,31 +126,37 @@ with db.connect() as conn:
     assert hist == 8, hist  # 4 players (win) + 2 (low loss) + 2 (draw)
     print("solo flat +35/-35, floor 100, draw 0: ok")
 
-    # ---------- 3. Duo-queued ELO: flat +20 win / -50 loss on the pair ladder ----------
+    # ---------- 3. Duo-queued players: flat +20 win / -50 loss on the SAME player ELO ----------
     DA, DBB = "76561198001000011", "76561198001000012"
     for sid, name in ((DA, "DuoA"), (DBB, "DuoB")):
         add_user(conn, sid, name, elo=1000, peak=1000)
     conn.commit()
     finalize_duo(conn, h, "duo-w", DA, DBB, "W")
     pk = ":".join(sorted([DA, DBB]))
-    pair = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()
-    assert pair["elo"] == 1020 and pair["peak_elo"] == 1020, dict(pair)
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 1000
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DBB,)).fetchone()["elo"] == 1000
+    for sid in (DA, DBB):
+        row = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)).fetchone()
+        assert row["elo"] == 1020 and row["peak_elo"] == 1020, (sid, dict(row))
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0, "no separate duo-pair ELO ladder"
     finalize_duo(conn, h, "duo-l1", DA, DBB, "L")
-    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()["elo"] == 970
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 970
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DBB,)).fetchone()["elo"] == 970
     finalize_duo(conn, h, "duo-l2", DA, DBB, "L")
-    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()["elo"] == 920
-    # Duo floor: 120 - 50 = 70 -> 100 floor.
-    conn.execute("UPDATE duo_pairs SET elo=120 WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB)))
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 920
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DBB,)).fetchone()["elo"] == 920
+    # Duo floor: 120 - 50 = 70 -> 100 floor on the same player ELO.
+    conn.execute("UPDATE users SET elo=120 WHERE steamid64 IN (?,?)", (DA, DBB))
     conn.commit()
     finalize_duo(conn, h, "duo-floor", DA, DBB, "L")
-    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (min(DA, DBB), max(DA, DBB))).fetchone()["elo"] == 100
-    # Users' solo ELO remains untouched by duo matches.
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 1000
+    for sid in (DA, DBB):
+        row = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)).fetchone()
+        assert row["elo"] == 100 and row["peak_elo"] == 1020, (sid, dict(row))
     duo_hist = conn.execute("SELECT COUNT(*) FROM elo_history WHERE mode='duo' AND pair_key=?", (pk,)).fetchone()[0]
-    assert duo_hist == 8, duo_hist  # 4 matches, one history row per pair member
-    print("duo-queued +20/-50 on pair ladder, solo ELO separate, floor 100: ok")
+    assert duo_hist == 8, duo_hist  # 4 matches, one history row per duo player, all on users.elo
+    # Solo + duo both move the same users.elo: from the 100 floor a solo win (+35) makes 135.
+    finalize_solo(conn, h, "duo-solo-mix", [DA], [DBB])
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DA,)).fetchone()["elo"] == 135
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (DBB,)).fetchone()["elo"] == 100
+    print("duo-queued +20/-50 on the same player ELO, no duo-pairs ladder, floor 100: ok")
 
     # ---------- 4. Streak computation (3+ consecutive wins/losses) ----------
     def add_finished_solo(conn, sid, results, start_ts, prefix):
@@ -186,7 +192,7 @@ with db.connect() as conn:
     conn.commit()
 
     def stats_of(sid):
-        return app.player_stats(conn, sid, "solo")
+        return app.player_stats(conn, sid)
 
     s = stats_of(STREAK_WIN)
     assert s["streak"] == 3 and s["streakDelta"] == 105, (s["streak"], s["streakDelta"])
@@ -207,6 +213,28 @@ with db.connect() as conn:
         up = app.user_public(conn, sid)
         assert up["streak"] == want_streak and up["streakDelta"] == want_delta, (sid, up["streak"], up["streakDelta"])
     assert app.user_public(conn, STREAK_HIDDEN)["show_stats"] == 0
+    # Mixed queue streak: two solo wins (+35 each) then a duo-queued win (+20) = 3W, +90.
+    STREAK_MIX = "76561198001000029"
+    add_user(conn, STREAK_MIX, "Mixed Streak")
+    for mid, mmode, pkx, qm, res, ts in (
+        ("sm-1", "solo", "", "solo", "W", base + 7000),
+        ("sm-2", "solo", "", "solo", "W", base + 7060),
+        ("sm-3", "duo", "x:y", "duo", "W", base + 7120),
+    ):
+        conn.execute(
+            "INSERT INTO matches (id,region,mode,pair_key,map,state,created_at,ended_at) VALUES (?, 'NA',?,?,'Mirage','finished',?,?)",
+            (mid, mmode, pkx, ts - 50, ts),
+        )
+        conn.execute(
+            "INSERT INTO match_players (match_id,steamid64,team,result,elo_before,elo_after,confirmed,queue_mode,pair_key) VALUES (?,?,'T1',?,1000,1000,1,?,?)",
+            (mid, STREAK_MIX, res, qm, pkx),
+        )
+    conn.commit()
+    mix = app.player_stats(conn, STREAK_MIX)
+    assert mix["matches"] == 3 and mix["wins"] == 3 and mix["duoMatches"] == 1 and mix["soloMatches"] == 2, mix
+    assert mix["duoPct"] == 33.3 and mix["streak"] == 3 and mix["streakDelta"] == 90, (mix["duoPct"], mix["streak"], mix["streakDelta"])
+    mix_pub = app.user_public(conn, STREAK_MIX)
+    assert mix_pub["streak"] == 3 and mix_pub["streakDelta"] == 90
     # Current tier is exposed with every profile/agent payload.
     up15000 = add_user(conn, "76561198001000027", "Top Tier", elo=15000, peak=15000)
     conn.commit()
@@ -216,7 +244,7 @@ with db.connect() as conn:
     assert mid_public["rank"] == "Recruit" and mid_public["rankTier"] == 1 and mid_public["rankColor"] == "#9aa9bd"
     print("profile streak (3+ wins/losses, ELO total, draws break, private stats): ok")
 
-    # ---------- 5. Duo partnership streak uses +20/-50 ----------
+    # ---------- 5. Unified duo-queued streak deltas (+20/-50) + most-played partner records ----------
     DS = [f"765611980010001{i:02d}" for i in range(1, 5)]
     for i, sid in enumerate(DS):
         add_user(conn, sid, f"DuoStreak{i}", elo=1000)
@@ -243,14 +271,20 @@ with db.connect() as conn:
     conn.commit()
     partners = app.duo_partnerships(conn, dsa)
     partner_b = [p for p in partners if p["partner"]["steamid64"] == dsb][0]
-    assert partner_b["streak"] == -3 and partner_b["streakDelta"] == -150, (partner_b["streak"], partner_b["streakDelta"])
-    # A winning duo run: 3 wins = +60.
+    assert partner_b["matches"] == 6 and partner_b["wins"] == 3 and partner_b["losses"] == 3 and partner_b["winrate"] == 50.0
+    assert "elo" not in partner_b and "streak" not in partner_b, "no separate duo ELO on partner records"
+    # Last 3 are duo losses: streak -3, ELO delta -150 (3 × -50) on the unified ladder stats.
+    ds = app.player_stats(conn, dsa)
+    assert ds["matches"] == 6 and ds["duoMatches"] == 6 and ds["duoPct"] == 100.0
+    assert ds["streak"] == -3 and ds["streakDelta"] == -150, (ds["streak"], ds["streakDelta"])
     dsc, dsd = DS[2], DS[3]
     add_finished_duo(conn, dsc, dsd, ["W", "W", "W"], now - 10000, "dsw")
     conn.commit()
     partner_d = [p for p in app.duo_partnerships(conn, dsc) if p["partner"]["steamid64"] == dsd][0]
-    assert partner_d["streak"] == 3 and partner_d["streakDelta"] == 60, (partner_d["streak"], partner_d["streakDelta"])
-    print("duo partnership streak with +20/-50 totals: ok")
+    assert partner_d["matches"] == 3 and partner_d["wins"] == 3
+    dd = app.player_stats(conn, dsc)
+    assert dd["streak"] == 3 and dd["streakDelta"] == 60 and dd["duoPct"] == 100.0, (dd["streak"], dd["streakDelta"], dd["duoPct"])
+    print("unified duo-queued streak deltas (+20/-50) + most-played partner records: ok")
 
     # ---------- 6. Badges follow the new 1K..15K rank milestones ----------
     badge_ids = [b["id"] for b in badges.BADGES]
@@ -397,12 +431,17 @@ def text(rel):
 
 
 app_py = text("app.py")
-for needle in ('match_player_deltas(members[0], "duo")', 'match_player_deltas(r, "solo")',
-               "def match_player_elo_mode", "def match_player_deltas", "ELO_FLOOR", "rank_index(",
-               '"ranks": rank_ladder()', '"streakDelta": streak_delta', "def current_streak", "def solo_streak",
-               "solo_streak(conn, steamid64)"):
+for needle in ('match_player_deltas(r, qm)', "def match_player_elo_mode", "def match_player_deltas",
+               "def current_streak_rows", "def elo_streak", "def top_elo_holders", "def ladder_place_for",
+               "elo_streak(conn, steamid64)", 'def player_stats(conn, steamid64: str, mode: str = "all")',
+               '"mode": "all"', '"duoPct": round(duo_matches / n * 100, 1)',
+               '"duoMatches": duo_matches', '"soloMatches": n - duo_matches', "ELO_FLOOR", "rank_index(",
+               '"ranks": rank_ladder()', '"streakDelta": streak_delta'):
     assert needle in app_py, "app.py missing ELO wiring " + needle
 assert "18 if result" not in app_py and "-16 if" not in app_py, "old variable ELO deltas still in app.py"
+assert "duo_pairs" not in app_py, "app.py must not use the old separate duo-pair ELO ladder"
+for needle in ("AND m.mode IN ('solo','duo')", "ONE unified leaderboard", "same ELO"):
+    assert needle in app_py, "app.py missing unified ladder wiring " + needle
 mm_py = text("matchmaker.py")
 for needle in ("from config import ELO_RANGE", "host_elo", "nhi - nlo > elo_range", "max(elos) - min(elos) > ELO_RANGE",
                "pick_compatible(candidates, blocked_pairs(conn), 10, ELO_RANGE)"):
@@ -416,13 +455,21 @@ for needle in ("Q.rankBadge = function", "Q.eloStreak = function", "rank-badge r
                "eloRules", "streakMin", "W' : 'L') + ' streak'"):
     assert needle in app_js, "app.js missing rank/streak helper " + needle
 profile_js = text("static/js/profile.js")
-for needle in ("Q.rankBadge(p)", "Q.eloStreak(p.streak, p.streakDelta)", "Q.eloStreak(d.streak, d.streakDelta)"):
+for needle in ("Q.rankBadge(p)", "Q.eloStreak(p.streak, p.streakDelta)", "Duo queue games", "duo-share", "st.duoPct",
+               "Most played duo partners", "Overall record", "Rank #", "Solo + duo-queued", "duo games together"):
     assert needle in profile_js, "profile.js missing " + needle
+assert ".duo-share {" in text("static/css/app.css") and ".duo-share-head strong {" in text("static/css/app.css"), "app.css missing duo queue share styles"
+assert "Q.eloStreak(d.streak, d.streakDelta)" not in profile_js and "duo ELO" not in profile_js
 lb_js = text("static/js/leaderboard.js")
-for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({ rank: r.name", "Below 1,000 ELO"):
+for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({ rank: r.name", "Below 1,000 ELO",
+               "unified ladder", "/api/leaderboard?region="):
     assert needle in lb_js, "leaderboard.js missing " + needle
 assert "ELO rank designs" not in lb_js, "old 'ELO rank designs' heading still present"
-assert 'id="rank-ladder"' in text("static/leaderboard.html")
+assert "mode-seg" not in lb_js and "d.pairs" not in lb_js and "Duo ELO" not in lb_js and "No duo pairs" not in lb_js, "duo leaderboard remnants in leaderboard.js"
+lb_html = text("static/leaderboard.html")
+assert 'id="rank-ladder"' in lb_html
+assert "mode-seg" not in lb_html and "data-m=" not in lb_html and "unified ladder" in lb_html, "mode toggle still on leaderboard page"
+assert "kept separate" not in text("static/how-it-works.html"), "how-it-works still says solo/duo kept separate"
 for rel in ("static/js/home.js", "static/js/compare.js"):
     assert "Q.rankBadge(p)" in text(rel), rel + " should use Q.rankBadge"
 css = text("static/css/app.css")
@@ -456,7 +503,8 @@ for needle in (".elo-ladder-bar i.glow", ".elo-ladder-nums span.glow", "text-sha
                ".faq-no {", ".faq-client-action {"):
     assert needle in css, "app.css missing chart/FAQ style " + needle
 badges_py = text("badges.py")
-for needle in ('"elo-2000"', '"elo-4000"', '"elo-8000"', '"elo-12000"', '"elo-15000"', "15,000 peak ELO"):
+for needle in ('"elo-2000"', '"elo-4000"', '"elo-8000"', '"elo-12000"', '"elo-15000"', "15,000 peak ELO",
+               "AND m.mode IN ('solo','duo')"):
     assert needle in badges_py, "badges.py missing " + needle
 print("ELO static wiring (ui, copy, matchmaker, badges): ok")
 print("ELO RULES TEST: ALL PASS")

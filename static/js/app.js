@@ -137,7 +137,7 @@
     const url = '/u/' + encodeURIComponent(h.vanity || h.steamid64 || '');
     const name = Q.nameOf(h);
     const av = Q.avatarOf(h, 26) || '<span class="reward-holder-initial">' + Q.esc(String(name).slice(0, 1).toUpperCase() || '?') + '</span>';
-    const title = 'Solo #' + (h.place || '') + ' · ' + Q.fmt(h.elo) + ' ELO';
+    const title = 'Rank #' + (h.place || '') + ' · ' + Q.fmt(h.elo) + ' ELO';
     return '<a class="reward-holder" href="' + Q.esc(url) + '" title="' + Q.esc(title) + '"' +
       (h.steamid64 ? ' data-player-id="' + Q.esc(h.steamid64) + '" data-player-name="' + Q.esc(name) + '"' : '') + '>' +
       av + '<span class="reward-holder-name">' + Q.esc(name) + '</span></a>';
@@ -569,7 +569,7 @@
     const items = [
       ['/', 'Home'],
       ['/lobby', 'Play'],
-      ['/leaderboard', 'Leaderboards'],
+      ['/leaderboard', 'Leaderboard'],
       ['/compare', 'Players'],
       ['/forum', 'Forum'],
       ['/support', 'Support'],
@@ -623,7 +623,7 @@
     footer.className = 'site-footer';
     footer.innerHTML = '<div class="wrap footer-row">' +
       '<div><strong style="color:var(--text);letter-spacing:.1em">QUEUED</strong> · Invite-only solo queue ranking platform. Verified Steam identities, real matches, real stats.</div>' +
-      '<div class="footer-links"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/lobby">Play</a><a href="/leaderboard">Leaderboards</a><a href="/compare">Players</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a></div>' +
+      '<div class="footer-links"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/lobby">Play</a><a href="/leaderboard">Leaderboard</a><a href="/compare">Players</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a></div>' +
       '</div>';
     document.body.appendChild(footer);
 

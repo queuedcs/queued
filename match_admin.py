@@ -13,9 +13,10 @@ def create_manual_match(conn, team1: list[str], team2: list[str], region: str = 
     """Create an owner match with pre-match ELO registration.
 
     pair_key names duo-queued pairs ("steamidA:steamidB", comma separated for
-    several pairs). Those players are registered duo (+20/-50 on their pair
-    ladder only); every other player in the match is registered solo (+35/-35).
-    Invalid duo registration raises ValueError before anything is written.
+    several pairs). Those players are registered duo (+20 win / -50 loss on the
+    same player ELO); every other player in the match is registered solo
+    (+35 win / -35 loss). Invalid duo registration raises ValueError before
+    anything is written.
     """
     ids = team1 + team2
     if not team1 or not team2:

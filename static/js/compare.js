@@ -43,7 +43,7 @@
       (p.isCreator ? ' <span class="pill creator-chip">Creator</span>' : '') +
       '</h3>' + Q.rankBadge(p) + '</div>' +
       '<div class="stat-grid">' +
-      '<div class="stat"><div class="k">Solo ELO</div><div class="v">' + Q.fmt(p.elo) + '</div></div>' +
+      '<div class="stat"><div class="k">ELO</div><div class="v">' + Q.fmt(p.elo) + '</div></div>' +
       '<div class="stat"><div class="k">Matches</div><div class="v">' + Q.fmt(s.matches) + '</div></div>' +
       '<div class="stat"><div class="k">Win rate</div><div class="v">' + (s.matches ? s.winrate + '%' : 'n/a') + '</div></div>' +
       '<div class="stat"><div class="k">K/D</div><div class="v">' + (s.matches ? s.kd : 'n/a') + '</div></div>' +

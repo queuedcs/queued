@@ -174,15 +174,16 @@ assert "cs2" not in hero_lead.lower(), "hero lead should stay brand-first (no CS
 assert "<h2>Frequently Asked Questions</h2>" in home and "CS2 solo queue questions" not in home
 print("home hero lead copy + FAQ title: ok")
 
-# Nav labels: Leaderboards tab and Players tab (plus footer links follow).
+# Nav labels: singular "Leaderboard" tab and "Players" tab (plus footer links follow).
 app_js = (ROOT / "static" / "js" / "app.js").read_text(encoding="utf-8")
 for needle in (
-    "['/leaderboard', 'Leaderboards']", "['/compare', 'Players']",
-    '<a href="/leaderboard">Leaderboards</a>', '<a href="/compare">Players</a>',
+    "['/leaderboard', 'Leaderboard']", "['/compare', 'Players']",
+    '<a href="/leaderboard">Leaderboard</a>', '<a href="/compare">Players</a>',
 ):
     assert needle in app_js, "app.js missing updated nav/footer label " + needle
 assert "['/leaderboard', 'Rankings']" not in app_js and "['/compare', 'Compare']" not in app_js
-print("Leaderboards + Players tab labels: ok")
+assert "['/leaderboard', 'Leaderboards']" not in app_js and ">Leaderboards</a>" not in app_js, "Leaderboards plural still in nav/footer"
+print("Leaderboard + Players tab labels: ok")
 
 # Friends is account-scoped: not a header tab, lives in the signed-in account dropdown
 # between "Your profile" and "Account & access code".

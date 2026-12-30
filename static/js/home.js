@@ -66,7 +66,7 @@
           (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="">' : '') +
           '<strong>' + Q.esc(r.skin) + '</strong>' +
           (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') +
-          '<span class="tiny muted">Top ' + r.place + ' solo ladder</span>' +
+          '<span class="tiny muted">Top ' + r.place + ' ladder</span>' +
           Q.rewardHolder(r) + '</div>';
       }).join('') +
         (entries.length >= (cfg.rewardSlots || 10) ? '' :

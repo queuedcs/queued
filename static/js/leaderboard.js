@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const Q = window.Q;
-  let region = 'NA', mode = 'solo', rows = [], pairs = [], rewards = [];
+  let region = 'NA', rows = [], rewards = [];
 
   function empty(title, body) {
     return '<div class="empty"><strong>' + Q.esc(title) + '</strong>' + Q.esc(body) + '</div>';
@@ -10,28 +10,6 @@
   function render() {
     const q = document.getElementById('filter').value.trim().toLowerCase();
     const box = document.getElementById('ladder');
-    if (mode === 'duo') {
-      const list = pairs.filter(function (p) {
-        const an = ((p.a && p.a.display_name) || '').toLowerCase();
-        const bn = ((p.b && p.b.display_name) || '').toLowerCase();
-        return !q || an.indexOf(q) >= 0 || bn.indexOf(q) >= 0;
-      });
-      if (!list.length) {
-        box.innerHTML = empty(q ? 'No matching pairs' : 'No duo pairs in ' + region,
-          q ? 'Try a different player name.' : 'A pair appears here after a confirmed duo match.');
-        return;
-      }
-      box.innerHTML = '<table><thead><tr><th>#</th><th>Pair</th><th>Rank</th><th>Duo ELO</th><th>Peak</th><th>Matches</th><th>Wins</th><th>Win %</th></tr></thead><tbody>' +
-        list.map(function (p, i) {
-          const a = p.a || {}, b = p.b || {};
-          return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
-            '<td><span class="lb-agent" data-player-id="' + Q.esc(a.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(a)) + '">' + Q.avatarOf(a, 24) + '<a href="/u/' + encodeURIComponent(a.vanity || a.steamid64) + '">' + Q.esc(Q.nameOf(a)) + '</a>' +
-            '<span class="tiny muted">+</span>' + Q.avatarOf(b, 24) + '<a href="/u/' + encodeURIComponent(b.vanity || b.steamid64) + '" data-player-id="' + Q.esc(b.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(b)) + '">' + Q.esc(Q.nameOf(b)) + '</a></span></td>' +
-            '<td>' + Q.rankBadge(p) + '</td>' +
-            '<td>' + Q.fmt(p.elo) + '</td><td>' + Q.fmt(p.peak_elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '</td><td>' + p.winrate + '%</td></tr>';
-        }).join('') + '</tbody></table>';
-      return;
-    }
     const list = rows.filter(function (p) {
       return !q || (p.display_name || '').toLowerCase().indexOf(q) >= 0 ||
         (p.qidLabel || '').toLowerCase().indexOf(q) >= 0 ||
@@ -57,7 +35,7 @@
 
   function renderRewards() {
     const el = document.getElementById('reward-strip');
-    if (mode !== 'solo' || !rewards.length) { el.innerHTML = ''; return; }
+    if (!rewards.length) { el.innerHTML = ''; return; }
     const seasonName = (((Q.session && Q.session.config) || {}).season || {}).name || '';
     el.innerHTML = '<div class="panel"><div class="panel-head"><h3>Season rank rewards</h3><span class="pill">' + Q.esc(seasonName || 'Season') + ' · Top 10</span></div>' +
       rewards.map(function (r) {
@@ -67,7 +45,7 @@
           (r.value ? '<span class="pill pill-muted">' + Q.esc(r.value) + '</span>' : '') +
           Q.rewardHolder(r) + '</div>';
       }).join('') +
-      '<p class="tiny muted" style="margin:10px 0 0">Top 10 overall on the All-regions solo ladder hold these rewards. Duo pairs have their own ladder and are not mixed in.</p></div>';
+      '<p class="tiny muted" style="margin:10px 0 0">Top 10 overall on the unified ladder hold these rewards — solo and duo-queued matches count toward the same ELO.</p></div>';
   }
 
   function renderRankLadder() {
@@ -82,7 +60,7 @@
       '<span class="pill pill-muted">1,000 → 15,000 · every 1,000 ELO</span></div>' +
       '<p class="tiny muted" style="margin:0 0 12px">Every player starts at ' + Q.fmt(isFinite(Number(rules.start)) ? Number(rules.start) : 1000) +
       ' ELO. Solo wins are +' + abs(rules.soloWin, 35) + ' and losses −' + abs(rules.soloLoss, 35) +
-      '; players queued as a duo receive +' + abs(rules.duoWin, 20) + ' for a win and −' + abs(rules.duoLoss, 50) + ' for a loss' +
+      '; players queued as a duo receive +' + abs(rules.duoWin, 20) + ' for a win and −' + abs(rules.duoLoss, 50) + ' for a loss on the same ELO ladder' +
       '. Queue only matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 3000) +
       ' ELO of each other. Rank badges glow from Tier 8 up to Supreme. Win or loss streaks of ' + (Number(rules.streakMin) || 3) +
       '+ games show on the player profile with the streak\'s ELO total.</p>' +
@@ -93,9 +71,8 @@
   }
 
   async function load() {
-    const d = await Q.get('/api/leaderboard?region=' + region + '&mode=' + mode);
+    const d = await Q.get('/api/leaderboard?region=' + region);
     rows = d.players || [];
-    pairs = d.pairs || [];
     rewards = d.rewards || [];
     renderRewards();
     render();
@@ -105,13 +82,6 @@
     b.addEventListener('click', function () {
       region = b.dataset.v;
       document.querySelectorAll('#region-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
-      load();
-    });
-  });
-  document.querySelectorAll('#mode-seg button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      mode = b.dataset.m;
-      document.querySelectorAll('#mode-seg button').forEach(function (x) { x.classList.toggle('active', x === b); });
       load();
     });
   });

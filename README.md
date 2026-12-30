@@ -2,7 +2,8 @@
 
 Invite-only Counter-Strike 2 solo queue ranking platform. Muted tactical blue
 identity with a cream light theme, a dark tactical theme, Steam OpenID sign-in, and
-strictly separated solo and per-partner duo ladders (duo matchmaking is currently paused).
+ONE unified ELO leaderboard: solo and duo-queued matches both move the same player
+ELO (duo queue is currently paused; per-partner duo records stay on profiles).
 
 **Real data only.** No seeded players, fake matches, sample stats, mock revenue or
 simulated queues. Zero means zero and says so.
@@ -10,8 +11,8 @@ simulated queues. Zero means zero and says so.
 ## Features
 - Steam OpenID sign-in for anyone; queueing needs an access code from the creator, staff, or a player who has already queued up (code is on eligible profiles; queueing up once activates your own code); queueing itself is gated by the owner's matchmaking trigger and a live server in your region
 - Solo 5v5 queue and a one-friend Plus lobby for lobby voice/social play (duo matchmaking is paused), NA/EU/Asia regions, match room with captain map veto (ban to last two, next captain picks final map and starts T side) and per-match lowest-average-ping DatHost location selection
-- Solo ELO plus separate duo-pair ELO, records and leaderboards — flat movement: solo +35 win / −35 loss, duo-queued +20 / −50; accounts start at 1,000 ELO (100 floor); queue only matches players within 3,000 ELO of each other; 15 rank designs advance every 1,000 ELO up to 15,000; a 3+ game win or loss streak shows on the profile with the streak's ELO total
-- Pre-match ELO registration (`match_elo.py`): at match creation every player is locked as solo or duo-queued with their win/loss deltas on `match_players` (`queue_mode`, `pair_key`, `elo_win`, `elo_loss`) and verified before finalization. A duo pair moves only its own `duo_pairs` ELO (+20 / −50); solo players in the same lobby move only their own `users.elo` (+35 / −35), so a duo result never touches the rest of the lobby
+- ONE unified ELO leaderboard — every confirmed match moves the player's own ELO: solo-queued players get flat +35 win / −35 loss, players queued as a duo get +20 win / −50 loss on the same ELO; accounts start at 1,000 ELO (100 floor); queue only matches players within 3,000 ELO of each other; 15 rank designs advance every 1,000 ELO up to 15,000; a 3+ game win or loss streak shows on the profile with the streak's ELO total; profiles show a Duo queue % stat and most-played duo partners (per-partner records stay user-specific)
+- Pre-match ELO registration (`match_elo.py`): at match creation every player is locked as solo or duo-queued with their win/loss deltas on `match_players` (`queue_mode`, `pair_key`, `elo_win`, `elo_loss`) and verified before finalization. Each player's delta applies only to their own `users.elo` (duo +20 / −50, solo +35 / −35); no separate duo ladder is ranked
 - Player profiles with badges, reputation, friends list, `.rip` stats and public CS2 inventory
 - Friends, direct messages, forum, support tickets with screenshots
 - Cosmetics (free and paid), paid-tenure tiers and Stripe Payment Links for Plus; optional server-side Stripe Checkout when a restricted key is set

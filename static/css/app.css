@@ -947,6 +947,12 @@ tbody tr:hover { background: var(--accent-soft); }
 .reward-holder-initial { width: 26px; height: 26px; border-radius: 4px; display: grid; place-items: center; background: var(--panel-3); border: 1px solid var(--line-bright); color: var(--accent); font-family: var(--font-display); font-weight: 700; font-size: 13px; flex: none; }
 .reward-holder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reward-holder.empty { padding: 4px 10px; color: var(--muted); font-weight: 500; border-style: dashed; background: transparent; }
+/* Profile: duo queue share under the overall stats grid */
+.duo-share { margin-top: 14px; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); }
+.duo-share-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.duo-share-head .k { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
+.duo-share-head strong { font-family: var(--font-display); font-size: 21px; font-weight: 700; color: var(--accent); line-height: 1; }
+.duo-share-head .tiny { margin-left: auto; }
 
 
 /* ---------- Friends & messages ---------- */

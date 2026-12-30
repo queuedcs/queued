@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CS2 Leaderboard · Solo Queue Rankings & ELO · Queued</title>
-  <meta name="description" content="Queued's CS2 leaderboard: real solo queue rankings and ELO across NA, EU and Asia. Search players, filter by region and view the top of the ranked ladder.">
+  <title>CS2 Leaderboard · Ranked ELO Ladder · Queued</title>
+  <meta name="description" content="Queued's CS2 leaderboard: one ranked ELO ladder across NA, EU and Asia. Solo and duo-queued matches both count toward the same ELO.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://www.queuedcs.com/leaderboard">
   <meta property="og:site_name" content="Queued">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Queued Leaderboard — Solo Queue Rankings & ELO">
-  <meta property="og:description" content="Real solo queue ELO rankings across NA, EU and Asia.">
+  <meta property="og:title" content="Queued Leaderboard — Ranked ELO Ladder">
+  <meta property="og:description" content="One ranked ELO ladder across NA, EU and Asia. Solo and duo-queued matches count toward the same ELO.">
   <meta property="og:url" content="https://www.queuedcs.com/leaderboard">
   <meta property="og:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -18,8 +18,8 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Queued — solo queue ranked matchmaking system">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Queued Leaderboard — Solo Queue Rankings & ELO">
-  <meta name="twitter:description" content="Real solo queue ELO rankings across NA, EU and Asia.">
+  <meta name="twitter:title" content="Queued Leaderboard — Ranked ELO Ladder">
+  <meta name="twitter:description" content="One ranked ELO ladder across NA, EU and Asia. Solo and duo-queued matches count toward the same ELO.">
   <meta name="twitter:image" content="https://www.queuedcs.com/assets/og-card-v2.jpg">
   <meta name="twitter:image:alt" content="Queued — solo queue ranked matchmaking system">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +34,6 @@
     <div class="section-head">
       <div><div class="eyebrow">CS2 ranked ladder</div><h1 style="font-size:clamp(32px,5vw,52px)">Leaderboard</h1></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <div class="seg" id="mode-seg"><button data-m="solo" class="active">Solo</button><button data-m="duo">Duo</button></div>
         <div class="seg" id="region-seg"><button data-v="NA" class="active">NA</button><button data-v="EU">EU</button><button data-v="ASIA">Asia</button><button data-v="ALL">All</button></div>
       </div>
     </div>
@@ -43,7 +42,7 @@
     <div id="ladder" class="table-wrap"></div>
     <div id="reward-strip" style="margin-top:20px"></div>
     <div id="rank-ladder" style="margin-top:20px"></div>
-    <p class="tiny muted" style="margin-top:14px">CS2 rankings use confirmed Queued matches only. NA, EU and Asia are queue regions under one account and ELO. Season rewards apply to the All ladder. Every listed player is a real Steam-verified account.</p>
+    <p class="tiny muted" style="margin-top:14px">CS2 rankings use confirmed Queued matches only — one unified ladder where solo and duo-queued matches both move the same ELO. NA, EU and Asia are queue regions under one account and ELO. Season rewards apply to the All ladder. Every listed player is a real Steam-verified account.</p>
   </main>
 </div>
 <script src="/js/api.js"></script>

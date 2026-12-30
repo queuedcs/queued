@@ -77,7 +77,7 @@ with db.connect() as conn:
     expected_outside = rest[7:]  # p11, p12 -> places 11-12
 
     st, obj = api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["solo"]})
-    assert st == 200 and obj and obj["mode"] == "solo"
+    assert st == 200 and obj and obj["mode"] == "all"
     rewards, players = obj["rewards"], obj["players"]
     print("all-ladder order:", [(p["place"], p["display_name"], p["elo"], p["matches"]) for p in players[:4]])
     print("reward holders:", [(r["place"], r["holder"]["display_name"] if r["holder"] else None) for r in rewards])
@@ -126,9 +126,11 @@ with db.connect() as conn:
     assert obj["players"][0]["steamid64"] == p1
     print("empty slots stay null until filled (" + str(ranked_count) + " ranked): ok")
 
-    # Duo leaderboard returns no season rewards (solo ladder only).
+    # Unified ladder: legacy mode=duo query returns the same single ladder + rewards (no separate duo ladder).
     st, obj = api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["duo"]})
-    assert st == 200 and obj["mode"] == "duo" and obj["rewards"] == []
+    assert st == 200 and obj["mode"] == "all" and "pairs" not in obj and len(obj["rewards"]) == 10
+    assert [r["holder"]["steamid64"] for r in obj["rewards"][:ranked_count]] == [p["steamid64"] for p in obj["players"]]
+    assert all(r["holder"] is None for r in obj["rewards"][ranked_count:])
     conn.commit()
 
 # Static wiring: API enrichment + shared frontend holder renderer on Home and Leaderboard reward rows.
@@ -137,8 +139,8 @@ def text(rel):
 
 
 app_py = text("app.py")
-for needle in ("def top_solo_holders(conn, limit: int)", "ORDER BY u.elo DESC, matches DESC, u.created_at ASC",
-               "holders = top_solo_holders(conn, len(rewards))", 'rw["holder"] = holders[i] if i < len(holders) else None'):
+for needle in ("def top_elo_holders(conn, limit: int)", "ORDER BY u.elo DESC, matches DESC, u.created_at ASC, u.steamid64 ASC",
+               "holders = top_elo_holders(conn, len(rewards))", 'rw["holder"] = holders[i] if i < len(holders) else None'):
     assert needle in app_py, "app.py missing reward holder wiring " + needle
 app_js = text("static/js/app.js")
 for needle in ("Q.rewardHolder = function (r)", "No ranked player holds this slot yet", "reward-holder-name", "reward-holder-initial"):
@@ -147,7 +149,7 @@ home_js = text("static/js/home.js")
 for needle in ("Q.rewardHolder(r)", "renderRewards((data.rewards && data.rewards.length) ? data.rewards : list)", "function renderRewards(entries)"):
     assert needle in home_js, "home.js missing reward holders " + needle
 lb_js = text("static/js/leaderboard.js")
-for needle in ("Q.rewardHolder(r)", "Top 10 overall on the All-regions solo ladder hold these rewards"):
+for needle in ("Q.rewardHolder(r)", "Top 10 overall on the unified ladder hold these rewards"):
     assert needle in lb_js, "leaderboard.js missing reward holders " + needle
 css = text("static/css/app.css")
 for needle in (".reward-holder {", ".reward-holder img {", ".reward-holder-name {", ".reward-holder.empty {"):

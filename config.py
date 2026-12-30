@@ -204,9 +204,9 @@ def rank_rewards() -> list[dict]:
 ELO_START = 1000            # every account starts at 1,000 ELO (Tier 1)
 ELO_FLOOR = 100             # ELO can never drop below 100
 ELO_RANGE = 3000            # queue only matches individuals within 3,000 ELO of each other
-SOLO_WIN = 35               # solo queue: flat +35 win / -35 loss, regardless of opponent ELO
+SOLO_WIN = 35               # solo-queued player: flat +35 win / -35 loss on their ELO
 SOLO_LOSS = -35
-DUO_WIN = 20                # duo-queued matches: flat +20 win / -50 loss
+DUO_WIN = 20                # players queued as a duo: +20 win / -50 loss on the same player ELO
 DUO_LOSS = -50
 STREAK_MIN = 3              # wins or losses in a row before a profile streak is shown
 RANK_STEP = 1000            # rank design advances every 1,000 ELO

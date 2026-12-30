@@ -1,7 +1,8 @@
 """Pre-match ELO registration: queue type (solo/duo) + locked +/- deltas are recorded
-at match creation and verified before finalization. Duo pairs only move their own
-duo_pairs ladder (+20/-50); solos in the same lobby move only their own users.elo
-(+35/-35). Invalid/tampered registration cannot spill ELO onto other players."""
+at match creation and verified before finalization. All matches move the same
+users.elo: solo-queued players ±35, players queued as a duo +20/-50. Invalid or
+tampered registration is flagged and falls back to canonical values; no separate
+duo-pair ladder exists."""
 import shutil
 import sys
 from pathlib import Path
@@ -163,55 +164,52 @@ with db.connect() as conn:
     assert match_elo.verify_registration(conn, mid) == []
     print("manual mixed lobby: duo pair locked +20/-50, other 8 locked solo +35/-35: ok")
 
-    # ---------- 4. Finalizing the mixed lobby: duo pair moves ONLY its duo ladder ----------
+    # ---------- 4. Finalizing the mixed lobby: duo players get +20 on their OWN ELO; solos ±35 ----------
     team_of = {sid: ("T1" if sid in t1 else "T2") for sid in g}
     server_result(conn, h, mid, {"T1": 16, "T2": 11}, team_of)
     assert conn.execute("SELECT state FROM matches WHERE id=?", (mid,)).fetchone()["state"] == "finished"
-    a_s, b_s = sorted([da, dbb])
-    pair = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (a_s, b_s)).fetchone()
-    assert pair["elo"] == 1020 and pair["peak_elo"] == 1020, dict(pair)
-    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0, "no separate duo-pair ladder rows"
     rows = reg_rows(conn, mid)
     for sid in g:
         u = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)).fetchone()
         hist = conn.execute("SELECT mode, pair_key, elo FROM elo_history WHERE match_id=? AND steamid64=?", (mid, sid)).fetchall()
         if sid in (da, dbb):
-            # Duo players: pair ladder +20; their solo ELO and peak are untouched.
-            assert u["elo"] == 1000 and u["peak_elo"] == 1000, (sid, dict(u))
+            # Duo-queued winners: +20 on the same player ELO; no separate duo ladder.
+            assert u["elo"] == 1020 and u["peak_elo"] == 1020, (sid, dict(u))
             assert len(hist) == 1 and hist[0]["mode"] == "duo" and hist[0]["pair_key"] == mrow["pair_key"] and hist[0]["elo"] == 1020
             assert rows[sid]["elo_before"] == 1000 and rows[sid]["elo_after"] == 1020
         else:
-            # Solo players: only their own solo ELO moves +35 / -35; no duo history.
+            # Solo players: +35 / -35 on their own ELO only; no duo history.
             want = 1035 if sid in t1 else 965
             assert u["elo"] == want and u["peak_elo"] == (want if sid in t1 else 1000), (sid, dict(u), want)
             assert len(hist) == 1 and hist[0]["mode"] == "solo" and hist[0]["pair_key"] == "" and hist[0]["elo"] == want
             assert rows[sid]["elo_before"] == 1000 and rows[sid]["elo_after"] == want
-            assert not conn.execute("SELECT 1 FROM duo_pairs WHERE a=? OR b=?", (sid, sid)).fetchone()
-    print("mixed lobby finalized: duo A:B = 1020 only; solos ±35; no spill onto lobby or solo ELO: ok")
+    print("mixed lobby finalized: duo A:B +20 = 1020 each; solos ±35; all on users.elo, no duo-pairs ladder: ok")
 
-    # ---------- 5. Losing duo pair: -50 on the pair only, solo ELO untouched ----------
+    # ---------- 5. Losing duo pair: -50 on each duo player's own ELO; solos ±35 ----------
     # Second lobby: pair g[2]:g[3] on the losing T2 side; solos win/lose normally.
     t1b, t2b = [g[0], g[1], g[4], g[5], g[6]], [g[2], g[3], g[7], g[8], g[9]]
-    before_solo = {sid: rowdict(conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)).fetchone()) for sid in g}
+    before = {sid: rowdict(conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)).fetchone()) for sid in g}
     mid2 = match_admin.create_manual_match(conn, t1b, t2b, mode="duo", pair_key=g[3] + ":" + g[2], state="active")
     assert match_elo.verify_registration(conn, mid2) == []
     team_of2 = {sid: ("T1" if sid in t1b else "T2") for sid in g}
     server_result(conn, h, mid2, {"T1": 16, "T2": 13}, team_of2)
-    c_s, d_s = sorted([g[2], g[3]])
-    pair2 = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (c_s, d_s)).fetchone()
-    assert pair2["elo"] == 950 and pair2["peak_elo"] == 1000, dict(pair2)
-    assert conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", (a_s, b_s)).fetchone()["elo"] == 1020
     for sid in g:
         u = conn.execute("SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)).fetchone()
         if sid in (g[2], g[3]):
-            assert u["elo"] == before_solo[sid]["elo"] and u["peak_elo"] == before_solo[sid]["peak_elo"], (sid, dict(u), before_solo[sid])
+            # duo-queued losers: -50 on their own ELO (1035 -> 985); peak stays 1035.
+            assert u["elo"] == before[sid]["elo"] - 50 and u["peak_elo"] == before[sid]["peak_elo"], (sid, dict(u), before[sid])
         elif sid in t1b:
-            assert u["elo"] == before_solo[sid]["elo"] + 35, (sid, dict(u), before_solo[sid])
+            # solo-queued winners in this lobby (including U1/U2 who queued solo now): +35
+            assert u["elo"] == before[sid]["elo"] + 35, (sid, dict(u), before[sid])
         else:
-            assert u["elo"] == before_solo[sid]["elo"] - 35, (sid, dict(u), before_solo[sid])
-    print("losing duo pair: -50 on duo_pairs only; solo ELO of duo members untouched; lobby solos ±35: ok")
+            assert u["elo"] == before[sid]["elo"] - 35, (sid, dict(u), before[sid])
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (g[2],)).fetchone()["elo"] == 985
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (g[3],)).fetchone()["elo"] == 985
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0
+    print("losing duo pair: -50 each on own ELO; lobby solos ±35: ok")
 
-    # ---------- 6. Two duo pairs in one lobby: each pair moves independently ----------
+    # ---------- 6. Two duo pairs in one lobby: each player moves their own ELO with their queue delta ----------
     h10 = add_group(conn, 10, "TWO")
     ht1, ht2 = h10[:5], h10[5:]
     mid3 = match_admin.create_manual_match(
@@ -223,20 +221,20 @@ with db.connect() as conn:
     assert match_elo.verify_registration(conn, mid3) == []
     team_of3 = {sid: ("T1" if sid in ht1 else "T2") for sid in h10}
     server_result(conn, h, mid3, {"T1": 16, "T2": 8}, team_of3)
-    win_pair = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([ht1[0], ht1[1]]))).fetchone()
-    lose_pair = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([ht2[0], ht2[1]]))).fetchone()
-    assert win_pair["elo"] == 1020 and lose_pair["elo"] == 950, (win_pair["elo"], lose_pair["elo"])
     for sid in h10:
         u = conn.execute("SELECT elo FROM users WHERE steamid64=?", (sid,)).fetchone()["elo"]
-        if sid in (ht1[0], ht1[1], ht2[0], ht2[1]):
-            assert u == 1000, (sid, u)
+        if sid in (ht1[0], ht1[1]):
+            assert u == 1020, (sid, u)       # duo-queued winners +20
+        elif sid in (ht2[0], ht2[1]):
+            assert u == 950, (sid, u)        # duo-queued losers -50
         elif sid in ht1[2:]:
-            assert u == 1035, (sid, u)
+            assert u == 1035, (sid, u)       # solo winners +35
         else:
-            assert u == 965, (sid, u)
-    print("two duo pairs in one lobby: each pair moves its own ladder; solos ±35; no crosstalk: ok")
+            assert u == 965, (sid, u)        # solo losers -35
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0
+    print("two duo pairs in one lobby: duo ELO uses +20/-50 on same ELO; solos ±35: ok")
 
-    # ---------- 7. Draw: no ELO movement for duo pair or solos, history still recorded ----------
+    # ---------- 7. Draw: no ELO movement for duo players or solos, history still recorded ----------
     d10 = add_group(conn, 10, "DRW")
     dt1, dt2 = d10[:5], d10[5:]
     mid4 = match_admin.create_manual_match(conn, dt1, dt2, mode="duo", pair_key=dt1[0] + ":" + dt1[1], state="active")
@@ -247,12 +245,12 @@ with db.connect() as conn:
             "UPDATE match_players SET result='D', confirmed=1 WHERE match_id=? AND steamid64=?", (mid4, sid))
     conn.commit()
     h.finalize_match(conn, mid4)
-    dp = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([dt1[0], dt1[1]]))).fetchone()
-    assert dp and dp["elo"] == 1000
     assert all(conn.execute("SELECT elo FROM users WHERE steamid64=?", (sid,)).fetchone()["elo"] == 1000 for sid in d10)
     hist4 = conn.execute("SELECT mode, COUNT(*) c FROM elo_history WHERE match_id=? GROUP BY mode ORDER BY mode", (mid4,)).fetchall()
     assert {r["mode"]: r["c"] for r in hist4} == {"duo": 2, "solo": 8}, [dict(r) for r in hist4]
-    print("draw: duo pair 0 and solo 0, history recorded for all: ok")
+    dp_hist = conn.execute("SELECT elo FROM elo_history WHERE match_id=? AND steamid64=?", (mid4, dt1[0])).fetchone()
+    assert dp_hist["elo"] == 1000
+    print("draw: duo-queued 0 and solo 0, history recorded for all: ok")
 
     # ---------- 8. Tampered / incomplete registration is caught and cannot misapply ELO ----------
     v10 = add_group(conn, 10, "TMP")
@@ -265,10 +263,8 @@ with db.connect() as conn:
     assert any(vt1[0] in x for x in bad) and any(vt1[2] in x for x in bad), bad
     team_ofv = {sid: ("T1" if sid in vt1 else "T2") for sid in v10}
     server_result(conn, h, vmid, {"T1": 16, "T2": 10}, team_ofv)
-    vpair = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([vt1[0], vt1[1]]))).fetchone()
-    assert vpair["elo"] == 1020, "tampered duo delta 999 must fall back to +20: " + str(vpair["elo"])
     v_users = {sid: conn.execute("SELECT elo FROM users WHERE steamid64=?", (sid,)).fetchone()["elo"] for sid in v10}
-    assert v_users[vt1[0]] == 1000 and v_users[vt1[1]] == 1000
+    assert v_users[vt1[0]] == 1020 and v_users[vt1[1]] == 1020, "tampered duo delta 999 must fall back to +20"
     assert v_users[vt1[2]] == 1035, "tampered loss delta must fall back to +35 win: " + str(v_users[vt1[2]])
     assert all(v_users[s] == 1035 for s in vt1[2:]) and all(v_users[s] == 965 for s in vt2)
     print("tampered deltas flagged by verify_registration and ignored at finalization: ok")
@@ -282,15 +278,14 @@ with db.connect() as conn:
     assert any("duo partner" in x for x in bad), bad
     team_ofw = {sid: ("T1" if sid in wt1 else "T2") for sid in w10}
     server_result(conn, h, wmid, {"T1": 16, "T2": 10}, team_ofw)
-    # No duo_pairs row may be created for the broken pair; the lone duo-tagged player gets nothing.
-    assert conn.execute("SELECT 1 FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([wt1[0], wt1[1]]))).fetchone() is None
     w_users = {sid: conn.execute("SELECT elo FROM users WHERE steamid64=?", (sid,)).fetchone()["elo"] for sid in w10}
-    assert w_users[wt1[0]] == 1000, "lone duo-tagged player must not move solo or duo ELO: " + str(w_users[wt1[0]])
+    # Each player moves their own ELO with their own registered queue rule; no separate duo ladder exists.
+    assert w_users[wt1[0]] == 1020, "duo-tagged player uses the duo +20 rule on their own ELO: " + str(w_users[wt1[0]])
     assert w_users[wt1[1]] == 1035, "re-labelled solo player moves solo +35"
     assert all(w_users[s] == 1035 for s in wt1[2:]) and all(w_users[s] == 965 for s in wt2)
     w_hist_duo = conn.execute("SELECT COUNT(*) FROM elo_history WHERE match_id=? AND mode='duo'", (wmid,)).fetchone()[0]
-    assert w_hist_duo == 0
-    print("incomplete duo registration: flagged pre-finalize, no duo ELO, no spill to lobby: ok")
+    assert w_hist_duo == 1, w_hist_duo
+    print("incomplete duo registration: flagged by verify; each player still moves own ELO only: ok")
 
     # ---------- 9. Legacy unregistered matches still finalize by old match-level rules ----------
     l_a, l_b = "76561198100090001", "76561198100090002"
@@ -302,10 +297,11 @@ with db.connect() as conn:
     conn.execute("INSERT INTO match_results (match_id,team,result,reported_by,created_at) VALUES ('legacy-reg-duo',?,'W','server',?)", (":".join(sorted([l_a, l_b])), now))
     conn.commit()
     h.finalize_match(conn, "legacy-reg-duo")
-    lp = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([l_a, l_b]))).fetchone()
-    assert lp and lp["elo"] == 1020, dict(lp) if lp else None
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (l_a,)).fetchone()["elo"] == 1000
-    print("legacy unregistered duo pair still falls back to pair-only +20: ok")
+    lp_a = conn.execute("SELECT elo FROM users WHERE steamid64=?", (l_a,)).fetchone()["elo"]
+    lp_b = conn.execute("SELECT elo FROM users WHERE steamid64=?", (l_b,)).fetchone()["elo"]
+    assert lp_a == 1020 and lp_b == 1020, (lp_a, lp_b)
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0
+    print("legacy unregistered duo pair also falls back to +20 each on users.elo: ok")
     conn.commit()
 
 # ---------- 10. Static wiring ----------
@@ -314,11 +310,12 @@ def text(rel):
 
 
 app_py = text("app.py")
-for needle in ("def match_player_elo_mode", "def match_player_deltas", "duo_members_done", "match_player_elo_mode(r, match)",
-               "match_player_deltas(members[0], \"duo\")", "match_player_deltas(r, \"solo\")", "Only a complete, registered two-player duo pair",
-               "mp[\"pair_key\"] or \"\""):
+for needle in ("def match_player_elo_mode", "def match_player_deltas", "match_player_elo_mode(r, match)",
+               "match_player_deltas(r, qm)", "ONE unified ELO per player", "mp[\"pair_key\"] or \"\"",
+               "UPDATE users SET elo=?, peak_elo=?, last_seen_at=?"):
     assert needle in app_py, "app.py missing registration wiring " + needle
 assert 'if match["mode"] == "duo" and match["pair_key"] and ":" in match["pair_key"]:\n            a, b =' not in app_py, "old match-level duo ELO block still present"
+assert "duo_pairs" not in app_py, "finalize must not touch a separate duo-pairs ladder"
 mm_py = text("matchmaker.py")
 for needle in ("from match_elo import register_match", 'register_match(conn, mid, "solo", "", [p["steamid64"] for p in players])'):
     assert needle in mm_py, "matchmaker.py missing " + needle

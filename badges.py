@@ -100,7 +100,7 @@ def compute_badges(conn, steamid64: str, user: dict | None = None) -> list[dict]
     rows = conn.execute(
         """SELECT mp.result, mp.kills FROM match_players mp
            JOIN matches m ON m.id=mp.match_id
-           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode='solo'
+           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode IN ('solo','duo')
            ORDER BY m.ended_at DESC""",
         (steamid64,),
     ).fetchall()

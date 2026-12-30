@@ -3,12 +3,14 @@
 Every player in a match is registered on `match_players` at match creation:
 
   queue_mode='solo', pair_key=''    elo_win=+35, elo_loss=-35  -> moves that player's users.elo
-  queue_mode='duo',  pair_key=a:b   elo_win=+20, elo_loss=-50  -> moves only that duo's duo_pairs.elo
+  queue_mode='duo',  pair_key=a:b   elo_win=+20, elo_loss=-50  -> also moves that player's users.elo
 
-Duo registration comes from the match/lobby pair keys (one pair "a:b" or a
-comma-separated list "a:b,c:d"); every other player in the same lobby is
-registered solo. Finalization verifies and uses these locked values, so a duo
-pair's ELO never touches the rest of the lobby and solos never move a duo ladder.
+There is ONE ELO per player: solo and duo-queued matches both move the same
+users.elo; duo queuing simply uses the harder +20/-50 delta. pair_key keeps the
+duo partner identity for profiles/partner stats. Duo registration comes from the
+match/lobby pair keys (one pair "a:b" or comma-separated "a:b,c:d"); everyone
+else in the same lobby is registered solo. Finalization verifies and uses these
+locked values per player.
 """
 from __future__ import annotations
 

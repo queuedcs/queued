@@ -451,11 +451,11 @@ def steam_verified_accounts(conn) -> int:
     ).fetchone()[0]
 
 
-def top_solo_holders(conn, limit: int) -> list[dict]:
-    """Top players overall on the All-regions solo ladder (confirmed finished solo match required).
+def top_elo_holders(conn, limit: int) -> list[dict]:
+    """Top players overall on the single unified ladder (solo + duo-queued matches).
 
-    Ordering matches the All-regions solo leaderboard exactly, so reward place #N
-    in the catalog belongs to the player shown at #N in the ladder table.
+    Ordering matches the All-regions leaderboard exactly, so reward place #N in
+    the catalog belongs to the player shown at #N in the ladder table.
     """
     rows = conn.execute(
         """SELECT u.steamid64, u.qid, u.display_name, u.avatar, u.vanity, u.elo, u.peak_elo, u.region, u.membership,
@@ -463,10 +463,10 @@ def top_solo_holders(conn, limit: int) -> list[dict]:
                   SUM(CASE WHEN m.id IS NOT NULL AND mp.result='W' THEN 1 ELSE 0 END) AS wins
            FROM users u
            LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
-           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode='solo' AND m.state='finished'
+           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode IN ('solo','duo') AND m.state='finished'
            GROUP BY u.steamid64
            HAVING COUNT(m.id) > 0
-           ORDER BY u.elo DESC, matches DESC, u.created_at ASC
+           ORDER BY u.elo DESC, matches DESC, u.created_at ASC, u.steamid64 ASC
            LIMIT ?""",
         (max(0, int(limit)),),
     ).fetchall()
@@ -482,6 +482,33 @@ def top_solo_holders(conn, limit: int) -> list[dict]:
         d["place"] = i + 1
         out.append(d)
     return out
+
+
+def ladder_place_for(conn, steamid64: str) -> int | None:
+    """1-based place on the single unified ladder (same ordering as the leaderboard)."""
+    me = conn.execute(
+        """SELECT COUNT(m.id) AS matches, u.elo, u.created_at
+           FROM users u
+           LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
+           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode IN ('solo','duo') AND m.state='finished'
+           WHERE u.steamid64=? GROUP BY u.steamid64""",
+        (steamid64,),
+    ).fetchone()
+    if not me or not me["matches"]:
+        return None
+    ahead = conn.execute(
+        """SELECT COUNT(*) FROM (
+             SELECT u.steamid64, u.elo, u.created_at, COUNT(m.id) AS matches
+             FROM users u
+             LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
+             LEFT JOIN matches m ON m.id=mp.match_id AND m.mode IN ('solo','duo') AND m.state='finished'
+             GROUP BY u.steamid64 HAVING COUNT(m.id) > 0
+           ) lb
+           WHERE lb.elo > ? OR (lb.elo = ? AND (lb.matches > ? OR (lb.matches = ? AND
+                 (lb.created_at < ? OR (lb.created_at = ? AND lb.steamid64 < ?)))))""",
+        (me["elo"], me["elo"], me["matches"], me["matches"], me["created_at"], me["created_at"], steamid64),
+    ).fetchone()[0]
+    return ahead + 1
 
 
 def public_config(conn, private: bool = False) -> dict:
@@ -566,7 +593,7 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
             u["backgroundUrl"] = "/api/backgrounds/" + bid
     u["rank"], u["rankColor"] = rank_for(u["elo"])
     u["rankTier"] = rank_index(u["elo"])
-    u["streak"], u["streakDelta"] = solo_streak(conn, steamid64)
+    u["streak"], u["streakDelta"] = elo_streak(conn, steamid64)
     u["qidLabel"] = qid_label(u.get("qid"))
     u["isCreator"] = is_creator(steamid64)
     u["isStaff"] = is_staff(steamid64)
@@ -595,24 +622,12 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
                 "vanity": r["vanity"] or "",
                 "steamid64": r["steamid64"],
             }
-    confirmed = conn.execute(
-        """SELECT COUNT(*) FROM match_players mp JOIN matches m ON m.id=mp.match_id
-           WHERE mp.steamid64=? AND mp.confirmed=1 AND m.mode='solo' AND m.state='finished'""",
-        (steamid64,),
-    ).fetchone()[0]
-    if confirmed > 0:
-        reward = conn.execute(
-            """SELECT COUNT(*) AS place FROM users u
-               WHERE (u.elo > ? OR (u.elo = ? AND u.steamid64 < ?))
-                 AND EXISTS (SELECT 1 FROM match_players x JOIN matches m ON m.id=x.match_id
-                             WHERE x.steamid64=u.steamid64 AND x.confirmed=1
-                               AND m.mode='solo' AND m.state='finished')""",
-            (u["elo"], u["elo"], steamid64),
-        ).fetchone()["place"] + 1
-        u["ladderPlace"] = reward
-        eligible = reward <= CFG.get("REWARD_SLOTS", 10)
-        reward_skin = next((r["skin"] for r in rank_rewards() if r["place"] == reward), "")
-        u["rankReward"] = {"place": reward, "skin": reward_skin, "qualified": eligible} if eligible else None
+    place = ladder_place_for(conn, steamid64)
+    if place is not None:
+        u["ladderPlace"] = place
+        eligible = place <= CFG.get("REWARD_SLOTS", 10)
+        reward_skin = next((r["skin"] for r in rank_rewards() if r["place"] == place), "")
+        u["rankReward"] = {"place": place, "skin": reward_skin, "qualified": eligible} if eligible else None
     else:
         u["ladderPlace"] = None
         u["rankReward"] = None
@@ -655,36 +670,47 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     return u
 
 
-def current_streak(results_desc: list[str], win_step: int, loss_step: int) -> tuple[int, int]:
-    """Consecutive W/L run from the most recent result plus its net ELO swing.
+def queue_mode_of_row(row) -> str:
+    """Queue type for a finished match row: pre-match registration, else legacy match mode."""
+    qm = str(_row_val(row, "queue_mode", "") or "").strip()
+    if qm in ("solo", "duo"):
+        return qm
+    return "duo" if str(_row_val(row, "match_mode", "") or "") == "duo" else "solo"
 
-    Positive streak = wins in a row, negative = losses in a row. Draws or the other
-    result end the run. ELO movement is flat, so the streak's ELO total is exact.
+
+def current_streak_rows(rows) -> tuple[int, int]:
+    """Consecutive W/L run from the most recent rows plus its actual ELO swing.
+
+    Positive streak = wins in a row, negative = losses in a row. Each game uses
+    its queue type's flat delta (solo +35/-35, duo-queued +20/-50), so a mixed
+    streak's ELO total is exact. Draws or the other result end the run.
     """
     streak = 0
-    for res in results_desc:
+    delta_total = 0
+    for r in rows:
+        res = str(_row_val(r, "result", "") or "")
+        duo = queue_mode_of_row(r) == "duo"
         if res == "W" and streak >= 0:
             streak += 1
+            delta_total += DUO_WIN if duo else SOLO_WIN
         elif res == "L" and streak <= 0:
             streak -= 1
+            delta_total += DUO_LOSS if duo else SOLO_LOSS
         else:
             break
-    if streak > 0:
-        return streak, streak * win_step
-    if streak < 0:
-        return streak, streak * abs(loss_step)
-    return 0, 0
+    return streak, delta_total
 
 
-def solo_streak(conn, steamid64: str) -> tuple[int, int]:
-    """Current run of confirmed finished solo matches (win/loss streak + ELO swing)."""
+def elo_streak(conn, steamid64: str) -> tuple[int, int]:
+    """Current run across all confirmed finished matches (solo and duo-queued), with ELO swing."""
     rows = conn.execute(
-        """SELECT mp.result FROM match_players mp JOIN matches m ON m.id=mp.match_id
-           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode='solo'
+        """SELECT mp.result, mp.queue_mode, m.mode AS match_mode
+           FROM match_players mp JOIN matches m ON m.id=mp.match_id
+           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode IN ('solo','duo')
            ORDER BY m.ended_at DESC, m.created_at DESC, mp.rowid DESC""",
         (steamid64,),
     ).fetchall()
-    return current_streak([r["result"] for r in rows], SOLO_WIN, SOLO_LOSS)
+    return current_streak_rows(rows)
 
 
 def _row_val(row, key: str, default=None):
@@ -735,15 +761,27 @@ def match_player_deltas(row, queue_mode: str) -> tuple[int, int]:
     return want_win, want_loss
 
 
-def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
+def player_stats(conn, steamid64: str, mode: str = "all") -> dict:
+    """Confirmed finished match stats for the unified ladder.
+
+    mode='all' (default) counts solo and duo-queued matches together; 'solo' or
+    'duo' filters by queue type for breakdowns. All matches move the same ELO.
+    """
     rows = conn.execute(
-        """SELECT mp.*, m.map, m.mode, m.region, m.ended_at
+        """SELECT mp.*, m.map, m.mode AS match_mode, m.region, m.ended_at
            FROM match_players mp JOIN matches m ON m.id=mp.match_id
-           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode=?
+           WHERE mp.steamid64=? AND m.state='finished' AND mp.confirmed=1 AND m.mode IN ('solo','duo')
            ORDER BY m.ended_at DESC, m.created_at DESC, mp.rowid DESC""",
-        (steamid64, mode),
+        (steamid64,),
     ).fetchall()
-    matches = [rowdict(r) for r in rows]
+    matches = []
+    for r in rows:
+        d = rowdict(r)
+        d["queue_mode"] = queue_mode_of_row(d)
+        d["mode"] = d["queue_mode"]
+        if mode in ("solo", "duo") and d["queue_mode"] != mode:
+            continue
+        matches.append(d)
     n = len(matches)
     if n == 0:
         return {
@@ -751,6 +789,7 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
             "kills": 0, "deaths": 0, "assists": 0, "kd": 0, "adr": 0,
             "hs_pct": 0, "kast": 0, "rating": 0, "kastKnown": False, "ratingKnown": False,
             "kastMatches": 0, "ratingMatches": 0, "streak": 0, "streakDelta": 0,
+            "duoMatches": 0, "soloMatches": 0, "duoPct": 0,
             "bestMap": "", "recent": [],
         }
     wins = sum(1 for m in matches if m["result"] == "W")
@@ -758,7 +797,8 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
     draws = n - wins - losses
     kills = sum(m["kills"] for m in matches)
     deaths = sum(m["deaths"] for m in matches)
-    streak, streak_delta = current_streak([m["result"] for m in matches], SOLO_WIN, SOLO_LOSS)
+    streak, streak_delta = current_streak_rows(matches)
+    duo_matches = sum(1 for m in matches if m["queue_mode"] == "duo")
     map_counts: dict[str, int] = {}
     for m in matches:
         if m["map"]:
@@ -787,13 +827,20 @@ def player_stats(conn, steamid64: str, mode: str = "solo") -> dict:
         "ratingMatches": len(rating_vals),
         "streak": streak,
         "streakDelta": streak_delta,
+        "duoMatches": duo_matches,
+        "soloMatches": n - duo_matches,
+        "duoPct": round(duo_matches / n * 100, 1),
         "bestMap": best_map,
         "recent": matches[:25],
     }
 
 
 def duo_partnerships(conn, steamid64: str) -> list[dict]:
-    """Per-partner duo records. Never merged into solo stats or into each other."""
+    """User-specific duo partner records on the profile, ordered by most duo games together.
+
+    Duo matches now move the same player ELO ladder; this breakdown keeps the
+    per-partner history/stat line separate and sorted by most duo games played.
+    """
     rows = conn.execute(
         """SELECT m.id AS match_id, m.ended_at, m.pair_key
            FROM matches m JOIN match_players mp ON mp.match_id=m.id AND mp.steamid64=?
@@ -834,12 +881,10 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
         d = pairs.setdefault(partner, {
             "matches": 0, "wins": 0, "losses": 0, "kills": 0, "deaths": 0, "assists": 0,
             "adr": 0.0, "hs": 0.0, "kast": 0.0, "rating": 0.0, "kast_n": 0, "rating_n": 0, "lastPlayed": 0,
-            "results": [],
         })
         d["matches"] += 1
         pair_team = me.get("team") or r["pair_key"]
         pair_result = agreed.get((r["match_id"], pair_team), me["result"])
-        d["results"].append(pair_result)
         if pair_result == "W":
             d["wins"] += 1
         elif pair_result == "L":
@@ -860,12 +905,6 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
     out = []
     for partner, d in pairs.items():
         n = d["matches"]
-        a, b = pair(steamid64, partner)
-        pr = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (a, b)).fetchone()
-        elo = pr["elo"] if pr else 1000
-        peak = pr["peak_elo"] if pr else 1000
-        rank, color = rank_for(elo)
-        duo_streak, duo_streak_delta = current_streak(d["results"], DUO_WIN, DUO_LOSS)
         ag = agent_of(conn, partner)
         if not ag:
             continue
@@ -885,16 +924,9 @@ def duo_partnerships(conn, steamid64: str) -> list[dict]:
             "rating": round(d["rating"] / d["rating_n"], 2) if d["rating_n"] else None,
             "kastKnown": bool(d["kast_n"]),
             "ratingKnown": bool(d["rating_n"]),
-            "elo": elo,
-            "peak_elo": peak,
-            "rank": rank,
-            "rankColor": color,
-            "rankTier": rank_index(elo),
-            "streak": duo_streak,
-            "streakDelta": duo_streak_delta,
             "lastPlayed": d["lastPlayed"],
         })
-    out.sort(key=lambda x: (x["matches"], x["elo"]), reverse=True)
+    out.sort(key=lambda x: (x["matches"], x["lastPlayed"]), reverse=True)
     return out
 
 
@@ -2279,44 +2311,7 @@ class Handler(BaseHTTPRequestHandler):
                 region = (q.get("region") or ["NA"])[0].upper()
                 if region not in REGIONS:
                     region = "NA"
-                mode = (q.get("mode") or ["solo"])[0].lower()
-                if mode not in ("solo", "duo"):
-                    mode = "solo"
-                if mode == "duo":
-                    pairs = conn.execute(
-                        """SELECT dp.a, dp.b, dp.elo, dp.peak_elo FROM duo_pairs dp
-                           JOIN users ua ON ua.steamid64=dp.a JOIN users ub ON ub.steamid64=dp.b
-                           WHERE (?='ALL' OR ua.region=? OR ub.region=?)
-                           ORDER BY dp.elo DESC, dp.updated_at ASC LIMIT 100""",
-                        (region, region, region),
-                    ).fetchall()
-                    out = []
-                    for i, r in enumerate(pairs):
-                        agg = conn.execute(
-                            """SELECT COUNT(DISTINCT m.id) AS matches,
-                                      SUM(CASE WHEN COALESCE(mr.result, mp.result)='W' THEN 1 ELSE 0 END) AS wins
-                               FROM matches m JOIN match_players mp
-                                 ON mp.match_id=m.id AND mp.steamid64=?
-                               LEFT JOIN match_results mr ON mr.match_id=m.id
-                                 AND mr.team=COALESCE(NULLIF(mp.team, ''), m.pair_key)
-                               WHERE m.mode='duo' AND m.state='finished' AND m.pair_key=?""",
-                            (r["a"], r["a"] + ":" + r["b"]),
-                        ).fetchone()
-                        matches = agg["matches"] or 0
-                        wins = agg["wins"] or 0
-                        d = {
-                            "place": i + 1,
-                            "a": agent_of(conn, r["a"]),
-                            "b": agent_of(conn, r["b"]),
-                            "elo": r["elo"], "peak_elo": r["peak_elo"],
-                            "matches": matches, "wins": wins,
-                            "winrate": round(wins / matches * 100, 1) if matches else 0,
-                        }
-                        d["rank"], d["rankColor"] = rank_for(d["elo"])
-                        d["rankTier"] = rank_index(d["elo"])
-                        out.append(d)
-                    self.send_json({"region": region, "mode": "duo", "pairs": out, "rewards": []})
-                    return
+                # ONE unified leaderboard: solo and duo-queued matches both move the same users.elo.
                 if region == "ALL":
                     rows = conn.execute(
                         """SELECT u.steamid64, u.qid, u.display_name, u.avatar, u.elo, u.peak_elo,
@@ -2325,10 +2320,10 @@ class Handler(BaseHTTPRequestHandler):
                                   SUM(CASE WHEN m.id IS NOT NULL AND mp.result='W' THEN 1 ELSE 0 END) AS wins
                            FROM users u
                            LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
-                           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode='solo' AND m.state='finished'
+                           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode IN ('solo','duo') AND m.state='finished'
                            GROUP BY u.steamid64
                            HAVING COUNT(m.id) > 0
-                           ORDER BY u.elo DESC, matches DESC, u.created_at ASC
+                           ORDER BY u.elo DESC, matches DESC, u.created_at ASC, u.steamid64 ASC
                            LIMIT 100"""
                     ).fetchall()
                 else:
@@ -2339,17 +2334,17 @@ class Handler(BaseHTTPRequestHandler):
                                   SUM(CASE WHEN m.id IS NOT NULL AND mp.result='W' THEN 1 ELSE 0 END) AS wins
                            FROM users u
                            LEFT JOIN match_players mp ON mp.steamid64=u.steamid64 AND mp.confirmed=1
-                           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode='solo' AND m.state='finished'
+                           LEFT JOIN matches m ON m.id=mp.match_id AND m.mode IN ('solo','duo') AND m.state='finished'
                            WHERE u.region=?
                            GROUP BY u.steamid64
                            HAVING COUNT(m.id) > 0
-                           ORDER BY u.elo DESC, matches DESC, u.created_at ASC
+                           ORDER BY u.elo DESC, matches DESC, u.created_at ASC, u.steamid64 ASC
                            LIMIT 100""",
                         (region,),
                     ).fetchall()
                 rewards = rank_rewards()
-                # Top 10 overall (All solo ladder) hold the reward slots; empty slots stay null.
-                holders = top_solo_holders(conn, len(rewards))
+                # Top 10 overall on the unified ladder hold the reward slots; empty slots stay null.
+                holders = top_elo_holders(conn, len(rewards))
                 for i, rw in enumerate(rewards):
                     rw["holder"] = holders[i] if i < len(holders) else None
                 out = []
@@ -2369,7 +2364,7 @@ class Handler(BaseHTTPRequestHandler):
                     rskin = next((x["skin"] for x in rewards if x["place"] == d["place"]), "")
                     d["reward"] = rskin if (region == "ALL" and d["matches"] > 0 and rskin) else ""
                     out.append(d)
-                self.send_json({"region": region, "mode": "solo", "players": out, "rewards": rewards})
+                self.send_json({"region": region, "mode": "all", "players": out, "rewards": rewards})
                 return
             if path == "/api/players":
                 if not sid:
@@ -2408,11 +2403,11 @@ class Handler(BaseHTTPRequestHandler):
                     sid == target or has_full_access(sid or "") or profile.get("show_stats")
                 )
                 if can_see_stats:
-                    profile["stats"] = player_stats(conn, target, "solo")
+                    profile["stats"] = player_stats(conn, target, "all")
                     profile["duoPartners"] = duo_partnerships(conn, target)
                     profile["eloHistory"] = [
                         rowdict(r) for r in conn.execute(
-                            "SELECT elo, recorded_at, match_id FROM elo_history WHERE steamid64=? AND mode='solo' ORDER BY recorded_at DESC LIMIT 60",
+                            "SELECT elo, recorded_at, match_id FROM elo_history WHERE steamid64=? ORDER BY recorded_at DESC LIMIT 60",
                             (target,),
                         )
                     ]
@@ -4753,74 +4748,26 @@ class Handler(BaseHTTPRequestHandler):
         import matchmaker
         matchmaker.release_lobbies(conn, mid)
 
-        # Pre-match registration decides which ladder each player moves:
-        #   duo-registered pair -> duo_pairs.elo only (+20 / -50), never users.elo
-        #   solo-registered player -> that player's users.elo only (+35 / -35)
-        # A duo pair's movement never touches the rest of the lobby, and other
-        # lobby players never touch the duo ladder.
-        modes = {r["steamid64"]: match_player_elo_mode(r, match) for r in rows}
-        duo_groups: dict[str, list] = {}
-        for r in rows:
-            qm, pk = modes[r["steamid64"]]
-            if qm == "duo" and pk:
-                duo_groups.setdefault(pk, []).append(r)
-        duo_members_done: set[str] = set()
-        for pk, members in sorted(duo_groups.items()):
-            parts = pk.split(":")
-            sids = {m["steamid64"] for m in members}
-            # Only a complete, registered two-player duo pair moves its duo ladder.
-            if len(parts) != 2 or parts[0] == parts[1] or sids != set(parts):
-                continue
-            if len({m["result"] for m in members}) != 1:
-                continue
-            result = members[0]["result"]
-            if result not in ("W", "L", "D"):
-                continue
-            a, b = sorted(parts)
-            pr = conn.execute("SELECT elo, peak_elo FROM duo_pairs WHERE a=? AND b=?", (a, b)).fetchone()
-            before = pr["elo"] if pr else 1000
-            peak = pr["peak_elo"] if pr else 1000
-            win_delta, loss_delta = match_player_deltas(members[0], "duo")
-            delta = win_delta if result == "W" else (loss_delta if result == "L" else 0)
-            after = max(ELO_FLOOR, before + delta)
-            if pr:
-                conn.execute(
-                    "UPDATE duo_pairs SET elo=?, peak_elo=?, updated_at=? WHERE a=? AND b=?",
-                    (after, max(peak, after), st, a, b),
-                )
-            else:
-                conn.execute(
-                    "INSERT INTO duo_pairs (a,b,elo,peak_elo,created_at,updated_at) VALUES (?,?,?,?,?,?)",
-                    (a, b, after, max(peak, after), st, st),
-                )
-            for m in members:
-                sid = m["steamid64"]
-                conn.execute(
-                    "UPDATE match_players SET elo_before=?, elo_after=? WHERE match_id=? AND steamid64=?",
-                    (before, after, mid, sid),
-                )
-                conn.execute(
-                    "INSERT INTO elo_history (steamid64, match_id, mode, pair_key, elo, recorded_at) "
-                    "VALUES (?,?,'duo',?,?,?)",
-                    (sid, mid, pk, after, st),
-                )
-                duo_members_done.add(sid)
+        # Pre-match registration decides each player's queue type and locked delta.
+        # ONE unified ELO per player: every confirmed match moves users.elo.
+        #   solo-registered -> +35 win / -35 loss
+        #   duo-registered  -> +20 win / -50 loss
+        # Each player only moves their own ELO; other lobby players use their own rule.
         for r in rows:
             sid = r["steamid64"]
-            if sid in duo_members_done:
+            qm, pk = match_player_elo_mode(r, match)
+            if qm == "":
+                # Legacy unregistered mode='duo' match without a pair key stays unrated.
                 continue
-            qm, _pk = modes[sid]
-            if qm != "solo":
-                # Unregistered legacy duo matches stay unrated; an invalid duo
-                # registration never spills onto solo ELO or another pair.
+            result = r["result"]
+            if result not in ("W", "L", "D"):
                 continue
             before = conn.execute(
                 "SELECT elo, peak_elo FROM users WHERE steamid64=?", (sid,)
             ).fetchone()
             if not before:
                 continue
-            win_delta, loss_delta = match_player_deltas(r, "solo")
-            result = r["result"]
+            win_delta, loss_delta = match_player_deltas(r, qm)
             delta = win_delta if result == "W" else (loss_delta if result == "L" else 0)
             after = max(ELO_FLOOR, before["elo"] + delta)
             conn.execute(
@@ -4832,8 +4779,8 @@ class Handler(BaseHTTPRequestHandler):
                 (before["elo"], after, mid, sid),
             )
             conn.execute(
-                "INSERT INTO elo_history (steamid64, match_id, mode, elo, recorded_at) VALUES (?,?,'solo',?,?)",
-                (sid, mid, after, st),
+                "INSERT INTO elo_history (steamid64, match_id, mode, pair_key, elo, recorded_at) VALUES (?,?,?,?,?,?)",
+                (sid, mid, qm, (pk if qm == "duo" else ""), after, st),
             )
         conn.execute(
             "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",

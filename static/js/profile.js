@@ -69,12 +69,10 @@
       const kv = function (k, v) {
         return '<div class="duo-stat"><div class="k">' + Q.esc(k) + '</div><div class="v">' + Q.esc(v) + '</div></div>';
       };
-      const duoStreak = Q.eloStreak(d.streak, d.streakDelta);
       return '<div class="duo-card" data-player-id="' + Q.esc(pt.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(pt)) + '">' +
         '<div class="duo-head">' + Q.avatarOf(pt, 40) +
           '<div style="flex:1;min-width:0"><a href="' + Q.esc(url) + '"><strong>' + Q.esc(Q.nameOf(pt)) + '</strong></a>' +
-          '<div class="tiny muted">' + Q.esc(d.rank) + ' · ' + Q.fmt(d.elo) + ' duo ELO · ' + d.matches + ' matches together</div>' +
-          (duoStreak ? '<div style="margin-top:5px">' + duoStreak + '</div>' : '') + '</div>' +
+          '<div class="tiny muted">' + d.matches + ' duo games together · ' + d.wins + 'W ' + d.losses + 'L</div></div>' +
           '<span class="pill">' + Q.esc(d.winrate) + '% win</span>' +
         '</div>' +
         '<div class="duo-grid">' +
@@ -87,10 +85,10 @@
         '</div></div>';
     };
     return '<div class="panel" style="margin-top:20px">' +
-      '<div class="panel-head"><h3>Duo partnerships</h3>' +
+      '<div class="panel-head"><h3>Most played duo partners</h3>' +
       '<span class="pill pill-muted">' + list.length + ' partner' + (list.length === 1 ? '' : 's') + '</span></div>' +
       (list.length ? list.map(card).join('')
-        : '<div class="empty"><strong>No duo matches yet</strong>Duo stats are tracked separately for each partner and never mixed into your solo stats.</div>') +
+        : '<div class="empty"><strong>No duo matches yet</strong>Duo games are tracked per partner and count toward your ELO with the duo win/loss values.</div>') +
       '</div>';
   }
 
@@ -256,7 +254,7 @@
         '<div class="profile-meta">' +
           '<h1>' + Q.esc(name) +
             (p.title ? ' <span class="eyebrow" style="font-size:14px">· ' + Q.esc(p.title) + '</span>' : '') + '</h1>' +
-          '<div class="profile-subline">Solo ELO <strong>' + Q.fmt(p.elo) + '</strong>' + (streakChip ? ' ' + streakChip : '') +
+          '<div class="profile-subline">ELO <strong>' + Q.fmt(p.elo) + '</strong>' + (streakChip ? ' ' + streakChip : '') +
             ' · Peak ' + Q.fmt(p.peak_elo) +
             ' · SteamID <span class="mono">' + Q.esc(p.steamid64) + '</span> · Joined ' + Q.timeAgo(p.created_at) + '</div>' +
           '<div class="socials">' + socialHtml(p.socials) +
@@ -281,9 +279,9 @@
       '<div class="profile-layout">' +
         '<div id="tab-stats">' +
           '<div class="panel" style="margin-bottom:20px">' +
-            '<div class="panel-head"><h3>Solo queue</h3><div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<span class="pill">Solo #' + Q.esc(p.ladderPlace || 'n/a') + '</span>' +
-              '<span class="pill pill-muted">Solo matches only</span></div></div>' +
+            '<div class="panel-head"><h3>Overall record</h3><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<span class="pill">Rank #' + Q.esc(p.ladderPlace || 'n/a') + '</span>' +
+              '<span class="pill pill-muted">Solo + duo-queued</span></div></div>' +
             '<div class="stat-grid">' +
               statCard('Matches', Q.fmt(st.matches)) +
               statCard('Wins', Q.fmt(st.wins), st.matches ? st.winrate + '% win rate' : 'n/a') +
@@ -294,6 +292,12 @@
               statCard('Rating', st.matches ? (st.ratingKnown ? st.rating : '—') : 'n/a') +
               statCard('Streak', st.matches ? (st.streak > 0 ? 'W' + st.streak : st.streak < 0 ? 'L' + Math.abs(st.streak) : '0') : 'n/a') +
             '</div>' +
+            (st.matches
+              ? '<div class="duo-share"><div class="duo-share-head"><span class="k">Duo queue games</span><strong>' +
+                Q.esc(String(st.duoPct == null ? 0 : st.duoPct)) + '%</strong><span class="tiny muted">' +
+                Q.fmt(st.duoMatches || 0) + ' of ' + Q.fmt(st.matches) + ' games</span></div>' +
+                '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, Number(st.duoPct) || 0)) + '%"></i></div></div>'
+              : '') +
           '</div>' +
           '<div class="panel" style="margin-bottom:20px"' + (showStats ? '' : ' hidden') + '>' +
             '<div class="panel-head"><h3>ELO &amp; radar</h3><span class="tiny muted">Ranked matches</span></div>' +
@@ -303,7 +307,7 @@
             '</div>' +
           '</div>' +
           '<div class="panel"' + (showStats ? '' : ' hidden') + '>' +
-            '<div class="panel-head"><h3>Solo match history</h3><span class="pill pill-muted">' + Q.fmt(st.matches) + ' total</span></div>' +
+            '<div class="panel-head"><h3>Match history</h3><span class="pill pill-muted">' + Q.fmt(st.matches) + ' total</span></div>' +
             (st.recent && st.recent.length
               ? '<div class="table-wrap"><table><thead><tr><th>Result</th><th>Map</th><th>Mode</th><th>Region</th><th>K / D / A</th><th>ADR</th><th>HS%</th><th>Rating</th><th>ELO</th><th>When</th></tr></thead><tbody>' +
                 st.recent.map(function (m) {
@@ -313,7 +317,7 @@
                     '<td>' + m.kills + ' / ' + m.deaths + ' / ' + m.assists + '</td><td>' + m.adr + '</td><td>' + m.hs_pct + '%</td>' +
                     '<td>' + (m.rating_known === 0 ? '—' : m.rating) + '</td><td>' + (delta > 0 ? '+' : '') + delta + '</td><td>' + Q.timeAgo(m.ended_at) + '</td></tr>';
                 }).join('') + '</tbody></table></div>'
-              : '<div class="empty"><strong>No completed matches yet</strong>Zero solo matches recorded on Queued for this player. Match stats appear here after real matches are confirmed.</div>') +
+              : '<div class="empty"><strong>No completed matches yet</strong>Zero matches recorded on Queued for this player. Match stats appear here after real matches are confirmed.</div>') +
           '</div>' +
           duoSection(p) +
         '</div>' +

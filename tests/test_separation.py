@@ -36,7 +36,8 @@ def match(conn, mid, mode, pair, players):
 with db.connect() as conn:
     conn.executescript(db.SCHEMA)
     db.migrate(conn)
-    for i, (sid, name) in enumerate([(A, "Alpha"), (B, "Bravo"), (C, "Charlie"), (D, "Opponent")], 1):
+    for i, (sid, name) in enumerate([(A, "Alpha"), (B, "Bravo"), (C, "Charlie"), (D, "Opponent"),
+                                     ("76561198000000005", "Echo Zero")], 1):
         conn.execute(
             "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) VALUES (?,?,?,?,?,?, 'NA')",
             (sid, i, "CODE000" + str(i), name, now, now),
@@ -49,19 +50,25 @@ with db.connect() as conn:
     conn.commit()
 
     solo = app.player_stats(conn, A, "solo")
-    print("solo stats:", {k: solo[k] for k in ("matches", "wins", "losses", "winrate")})
-    assert solo["matches"] == 2, solo["matches"]
+    print("solo-only breakdown:", {k: solo[k] for k in ("matches", "wins", "losses", "winrate", "duoPct")})
+    assert solo["matches"] == 2 and solo["duoPct"] == 0
+    overall = app.player_stats(conn, A)
+    print("overall unified stats:", {k: overall[k] for k in ("matches", "wins", "losses", "winrate", "duoPct", "duoMatches", "soloMatches")})
+    assert overall["matches"] == 5 and overall["wins"] == 3 and overall["losses"] == 2
+    assert overall["soloMatches"] == 2 and overall["duoMatches"] == 3 and overall["duoPct"] == 60.0
 
     duos = app.duo_partnerships(conn, A)
-    print("duo partners:", [(d["partner"]["display_name"], d["matches"], d["wins"], d["winrate"], d["kd"]) for d in duos])
+    print("duo partners (most played first):", [(d["partner"]["display_name"], d["matches"], d["wins"], d["winrate"], d["kd"]) for d in duos])
     assert len(duos) == 2, duos
+    assert duos[0]["partner"]["steamid64"] == B, "most played duo partner must be first"
     by = {d["partner"]["steamid64"]: d for d in duos}
     assert by[B]["matches"] == 2 and by[B]["wins"] == 1
     assert by[C]["matches"] == 1 and by[C]["wins"] == 1
+    assert "elo" not in by[B] and "rank" not in by[B], "duo partner records must not carry a separate duo ELO"
 
     ua = conn.execute("SELECT * FROM users WHERE steamid64=?", (A,)).fetchone()
     earned = {b["id"]: b["earned"] for b in badges.compute_badges(conn, A, ua)}
-    print("badges from solo only:", {k: earned[k] for k in ("first-match", "matches-10", "first-100")})
+    print("badges from unified matches:", {k: earned[k] for k in ("first-match", "matches-10", "first-100")})
     assert earned["first-match"] is True
     assert earned["matches-10"] is False
 
@@ -85,34 +92,45 @@ with db.connect() as conn:
     print("after solo finalize:", dict(elo_after_solo))
     assert elo_after_solo["elo"] == 1035
     h.finalize_match(conn, "duo1")
-    elo_after_duo = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
-    pair = conn.execute("SELECT * FROM duo_pairs").fetchone()
-    print("after duo finalize: user elo", elo_after_duo, "pair", dict(pair))
-    assert elo_after_duo == 1035
-    assert pair["elo"] == 1020
+    elo_a_duo = conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"]
+    elo_b_duo = conn.execute("SELECT elo FROM users WHERE steamid64=?", (B,)).fetchone()["elo"]
+    print("after duo finalize on the SAME ELO ladder: A =", elo_a_duo, "B =", elo_b_duo)
+    assert elo_a_duo == 1055 and elo_b_duo == 1020, "duo win = +20 on each duo player's own ELO"
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0, "no separate duo-pair ELO rows"
+    mp_duo = {r["steamid64"]: dict(r) for r in conn.execute("SELECT * FROM match_players WHERE match_id='duo1'")}
+    assert mp_duo[A]["elo_before"] == 1035 and mp_duo[A]["elo_after"] == 1055
+    assert mp_duo[B]["elo_before"] == 1000 and mp_duo[B]["elo_after"] == 1020
 
     # Double-finalize is a no-op: ELO and history do not move twice.
     hist_before = conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0]
     h.finalize_match(conn, "solo1")
     h.finalize_match(conn, "duo1")
     assert conn.execute("SELECT COUNT(*) FROM elo_history").fetchone()[0] == hist_before
-    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1035
-    assert conn.execute("SELECT elo FROM duo_pairs").fetchone()["elo"] == 1020
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (A,)).fetchone()["elo"] == 1055
+    assert conn.execute("SELECT elo FROM users WHERE steamid64=?", (B,)).fetchone()["elo"] == 1020
     print("double finalize: no extra ELO")
 
+    # One unified leaderboard: no solo/duo toggle; mode param is ignored for compatibility.
     h.api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["duo"]})
-    print("duo ladder:", [(p["a"]["display_name"], p["b"]["display_name"], p["elo"], p["matches"], p["wins"]) for p in captured["obj"]["pairs"]])
-    assert len(captured["obj"]["pairs"]) == 1
+    assert captured["obj"]["mode"] == "all" and "pairs" not in captured["obj"]
+    assert len(captured["obj"]["players"]) >= 4
 
     captured.clear()
-    h.api_get("/api/leaderboard", {"region": ["ALL"], "mode": ["solo"]})
-    alpha = [p for p in captured["obj"]["players"] if p["steamid64"] == A][0]
-    print("solo ladder Alpha:", {k: alpha[k] for k in ("elo", "matches", "wins")})
-    assert alpha["matches"] == 2, alpha["matches"]
-    ladder_names = [p["display_name"] for p in captured["obj"]["players"]]
-    print("zero-match players excluded:", "Bravo" not in ladder_names, ladder_names)
-    assert "Bravo" not in ladder_names
-    assert all(p["matches"] > 0 for p in captured["obj"]["players"])
+    h.api_get("/api/leaderboard", {"region": ["ALL"]})
+    ladder = captured["obj"]
+    assert ladder["mode"] == "all" and "pairs" not in ladder and len(ladder["rewards"]) == 10
+    by_sid = {p["steamid64"]: p for p in ladder["players"]}
+    alpha = by_sid[A]
+    print("unified ladder Alpha:", {k: alpha[k] for k in ("elo", "matches", "wins", "winrate", "reward")})
+    assert alpha["elo"] == 1055 and alpha["matches"] == 5 and alpha["wins"] == 3, alpha
+    assert alpha["reward"] == "Glock-18 | Water Elemental (FT)"
+    bravo = by_sid[B]
+    assert bravo["elo"] == 1020 and bravo["matches"] == 2 and bravo["wins"] == 1, bravo
+    ladder_names = [p["display_name"] for p in ladder["players"]]
+    print("zero-match players excluded:", "Echo Zero" not in ladder_names, ladder_names)
+    assert "Echo Zero" not in ladder_names
+    assert all(p["matches"] > 0 for p in ladder["players"])
+    assert [r["holder"]["display_name"] for r in ladder["rewards"][:2]] == ["Alpha", "Bravo"]
 
     hist = conn.execute("SELECT mode, COUNT(*) c FROM elo_history GROUP BY mode ORDER BY mode").fetchall()
     print("elo history by mode:", [dict(r) for r in hist])
@@ -245,7 +263,7 @@ with db.connect() as conn:
     state = conn.execute("SELECT state FROM matches WHERE id='M1'").fetchone()["state"]
     print("server result:", msg, status, "state", state, "elo", elo_a, elo_b)
     assert status == 200 and state == "finished"
-    assert elo_a == elo_before_report + 35 and elo_b == 965
+    assert elo_a == elo_before_report + 35 and elo_b == 985
 
     # A repeated server result cannot finalize twice.
     msg2, status2 = h3.apply_server_result(conn, "M1", {
@@ -290,9 +308,11 @@ with db.connect() as conn:
     )
     conn.commit()
     h.finalize_match(conn, "DUO-M")
-    pair_cd = conn.execute("SELECT elo FROM duo_pairs WHERE a=? AND b=?", tuple(sorted([C, D]))).fetchone()
-    print("manual duo server result:", dict(pair_cd) if pair_cd else None)
-    assert pair_cd and pair_cd["elo"] == 1020
+    elo_c = conn.execute("SELECT elo FROM users WHERE steamid64=?", (C,)).fetchone()["elo"]
+    elo_d = conn.execute("SELECT elo FROM users WHERE steamid64=?", (D,)).fetchone()["elo"]
+    print("manual duo server result on unified ELO: C =", elo_c, "D =", elo_d)
+    assert elo_c == 1020 and elo_d == 985, (elo_c, elo_d)
+    assert conn.execute("SELECT COUNT(*) FROM duo_pairs").fetchone()[0] == 0
 
     # A late player report completes a match when the server result is ready
     # for every team and the late report matches its team result.
