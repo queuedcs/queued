@@ -214,23 +214,25 @@ RANK_TIERS = 15             # 15 tiers: 1K .. 15K (one design per 1,000 ELO)
 
 # Rank designs are computed from live ELO at read time. One design per 1,000 ELO
 # from 1,000 (Tier 1) through 15,000 (Tier 15); below 1,000 is Unranked.
+# Colourway matches the home ELO ladder example: greyish light blue -> light blue ->
+# dark blue -> gold at the top. Rank badges glow from Tier 8 (mid ladder) upward.
 RANKS = [
     (0, "Unranked", "#7f95b3"),
-    (1000, "Recruit", "#8ea9c9"),
-    (2000, "Contender", "#6cb4ff"),
-    (3000, "Challenger", "#4da3ff"),
-    (4000, "Elite", "#38d0ff"),
-    (5000, "Master", "#3fe0c5"),
-    (6000, "Apex", "#6ee7a0"),
-    (7000, "Veteran", "#a3e66b"),
-    (8000, "Vanguard", "#e8d76a"),
-    (9000, "Legend", "#f5c451"),
-    (10000, "Mythic", "#f59e4a"),
-    (11000, "Ascendant", "#f07b4f"),
-    (12000, "Immortal", "#f25f6b"),
-    (13000, "Paragon", "#e0559b"),
-    (14000, "Sovereign", "#b47cf5"),
-    (15000, "Supreme", "#f3e8c8"),
+    (1000, "Recruit", "#9aa9bd"),
+    (2000, "Contender", "#93a8c6"),
+    (3000, "Challenger", "#8ba7cf"),
+    (4000, "Elite", "#83a9dc"),
+    (5000, "Master", "#7fb6f0"),
+    (6000, "Apex", "#6cb4ff"),
+    (7000, "Veteran", "#5aa6f4"),
+    (8000, "Vanguard", "#4898e6"),
+    (9000, "Legend", "#3989d8"),
+    (10000, "Mythic", "#2f78c8"),
+    (11000, "Ascendant", "#2567b0"),
+    (12000, "Immortal", "#1e5896"),
+    (13000, "Paragon", "#a07d38"),
+    (14000, "Sovereign", "#c8a55e"),
+    (15000, "Supreme", "#efd48a"),
 ]
 
 

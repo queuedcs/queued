@@ -213,7 +213,7 @@ with db.connect() as conn:
     top_public = app.user_public(conn, up15000)
     assert top_public["rank"] == "Supreme" and top_public["rankTier"] == 15 and top_public["rankColor"] == tiers[14][2]
     mid_public = app.user_public(conn, STREAK_WIN)
-    assert mid_public["rank"] == "Recruit" and mid_public["rankTier"] == 1
+    assert mid_public["rank"] == "Recruit" and mid_public["rankTier"] == 1 and mid_public["rankColor"] == "#9aa9bd"
     print("profile streak (3+ wins/losses, ELO total, draws break, private stats): ok")
 
     # ---------- 5. Duo partnership streak uses +20/-50 ----------
@@ -419,15 +419,18 @@ profile_js = text("static/js/profile.js")
 for needle in ("Q.rankBadge(p)", "Q.eloStreak(p.streak, p.streakDelta)", "Q.eloStreak(d.streak, d.streakDelta)"):
     assert needle in profile_js, "profile.js missing " + needle
 lb_js = text("static/js/leaderboard.js")
-for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO rank designs", "Q.rankBadge({ rank: r.name"):
+for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({ rank: r.name", "Below 1,000 ELO"):
     assert needle in lb_js, "leaderboard.js missing " + needle
+assert "ELO rank designs" not in lb_js, "old 'ELO rank designs' heading still present"
 assert 'id="rank-ladder"' in text("static/leaderboard.html")
 for rel in ("static/js/home.js", "static/js/compare.js"):
     assert "Q.rankBadge(p)" in text(rel), rel + " should use Q.rankBadge"
 css = text("static/css/app.css")
-for needle in (".rank-badge.rank-t15", ".rank-badge.rank-t10", ".streak-chip.win", ".streak-chip.loss",
+for needle in (".rank-badge.rank-t15", ".rank-badge.rank-t10", ".rank-badge.rank-t8", ".streak-chip.win", ".streak-chip.loss",
                ".rank-ladder-item", "color-mix(in srgb"):
     assert needle in css, "app.css missing " + needle
+# Rank badge glow starts at Tier 8 (same mid-ladder threshold as the home ELO ladder example).
+assert ".rank-badge.rank-t7 {" not in css and ".rank-badge.rank-t8 {" in css and ".rank-badge.rank-t9 {" in css
 for needle in ("+35", "−35", "+20", "−50", "3,000 ELO", "15,000"):
     assert needle in text("static/how-it-works.html"), "how-it-works missing ELO rule copy " + needle
     assert needle in text("static/index.html"), "index missing ELO rule copy " + needle
@@ -439,6 +442,16 @@ for needle in ("elo-ladder-nums", "Tier 8 · 8,000 · Vanguard", "Tier 15 · 15,
     assert needle in idx, "home ELO chart missing " + needle
 for gone in ("#e0559b", "#6ee7a0", "#f25f6b", "#a3e66b", "#f3e8c8"):
     assert gone not in idx, "rainbow rank color still in home chart: " + gone
+# Leaderboard + site rank tints use the same blue -> gold colourway as the home ladder example.
+BLUE_GOLD = ["#9aa9bd", "#93a8c6", "#8ba7cf", "#83a9dc", "#7fb6f0", "#6cb4ff", "#5aa6f4", "#4898e6", "#3989d8",
+             "#2f78c8", "#2567b0", "#1e5896", "#a07d38", "#c8a55e", "#efd48a"]
+assert [t[2] for t in config.RANKS] == ["#7f95b3"] + BLUE_GOLD, [t[2] for t in config.RANKS]
+assert len(set(BLUE_GOLD)) == 15
+for old_tint in ("#8ea9c9", "#4da3ff", "#38d0ff", "#3fe0c5", "#6ee7a0", "#a3e66b", "#e8d76a", "#f5c451",
+                 "#f59e4a", "#f07b4f", "#f25f6b", "#e0559b", "#b47cf5", "#f3e8c8"):
+    assert old_tint not in cfg_py, "rainbow rank tint still in config.RANKS: " + old_tint
+import re as _re
+assert _re.findall(r'<i (?:class="glow" )?style="background:(#[0-9a-f]{6});--glow:#[0-9a-f]{6}"', idx) == BLUE_GOLD, "home chart palette out of sync with config.RANKS"
 for needle in (".elo-ladder-bar i.glow", ".elo-ladder-nums span.glow", "text-shadow: 0 0 7px var(--glow)",
                ".faq-no {", ".faq-client-action {"):
     assert needle in css, "app.css missing chart/FAQ style " + needle

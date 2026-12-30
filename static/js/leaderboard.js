@@ -77,17 +77,17 @@
     const rules = cfg.eloRules || {};
     if (!ranks.length) { el.innerHTML = ''; return; }
     const abs = function (v, fallback) { const n = Number(v); return isFinite(n) ? Math.abs(n) : fallback; };
-    el.innerHTML = '<div class="panel"><div class="panel-head"><h3>ELO rank designs</h3>' +
-      '<span class="pill pill-muted">1000 → 15K · every 1,000 ELO</span></div>' +
+    el.innerHTML = '<div class="panel"><div class="panel-head"><h3>ELO Ranks</h3>' +
+      '<span class="pill pill-muted">1,000 → 15,000 · every 1,000 ELO</span></div>' +
       '<p class="tiny muted" style="margin:0 0 12px">Every player starts at ' + Q.fmt(isFinite(Number(rules.start)) ? Number(rules.start) : 1000) +
       ' ELO. Solo wins are +' + abs(rules.soloWin, 35) + ' and losses −' + abs(rules.soloLoss, 35) +
-      '; duo-queued wins are +' + abs(rules.duoWin, 20) + ' and losses −' + abs(rules.duoLoss, 50) +
+      '; players queued as a duo receive +' + abs(rules.duoWin, 20) + ' for a win and −' + abs(rules.duoLoss, 50) + ' for a loss' +
       '. Queue only matches players within ' + Q.fmt(isFinite(Number(rules.range)) ? Number(rules.range) : 3000) +
-      ' ELO of each other. Win or loss streaks of ' + (Number(rules.streakMin) || 3) +
+      ' ELO of each other. Rank badges glow from Tier 8 up to Supreme. Win or loss streaks of ' + (Number(rules.streakMin) || 3) +
       '+ games show on the player profile with the streak\'s ELO total.</p>' +
       '<div class="rank-ladder">' + ranks.map(function (r) {
         return '<div class="rank-ladder-item">' + Q.rankBadge({ rank: r.name, rankColor: r.color, rankTier: r.tier, elo: r.threshold }) +
-          '<span class="tiny muted">' + Q.fmt(r.threshold) + ' ELO</span></div>';
+          '<span class="tiny muted">' + (r.tier ? Q.fmt(r.threshold) + ' ELO' : 'Below 1,000 ELO') + '</span></div>';
       }).join('') + '</div></div>';
   }
 

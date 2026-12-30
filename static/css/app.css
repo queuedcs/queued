@@ -368,12 +368,15 @@ textarea { min-height: 110px; resize: vertical; }
 }
 .rank-dot, .rank-badge .rank-dot { width: 11px; height: 11px; flex: none; background: var(--rank-color, var(--accent)); clip-path: polygon(30% 0, 100% 0, 100% 70%, 70% 100%, 0 100%, 0 30%); }
 .rank-badge.rank-t0 { color: var(--muted); }
-.rank-badge.rank-t10 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 22%, transparent), 0 0 12px color-mix(in srgb, var(--rank-color) 12%, transparent); }
-.rank-badge.rank-t11 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 26%, transparent), 0 0 13px color-mix(in srgb, var(--rank-color) 15%, transparent); }
-.rank-badge.rank-t12 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 30%, transparent), 0 0 14px color-mix(in srgb, var(--rank-color) 18%, transparent); }
-.rank-badge.rank-t13 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 34%, transparent), 0 0 15px color-mix(in srgb, var(--rank-color) 20%, transparent); }
-.rank-badge.rank-t14 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 38%, transparent), 0 0 16px color-mix(in srgb, var(--rank-color) 22%, transparent); }
-.rank-badge.rank-t15 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 48%, transparent), 0 0 18px color-mix(in srgb, var(--rank-color) 28%, transparent); }
+/* Same mid-ladder glow rule as the home ELO ladder: Tier 8+ badges glow in their rank colour. */
+.rank-badge.rank-t8 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 18%, transparent), 0 0 10px color-mix(in srgb, var(--rank-color) 10%, transparent); }
+.rank-badge.rank-t9 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 20%, transparent), 0 0 11px color-mix(in srgb, var(--rank-color) 12%, transparent); }
+.rank-badge.rank-t10 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 24%, transparent), 0 0 12px color-mix(in srgb, var(--rank-color) 14%, transparent); }
+.rank-badge.rank-t11 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 28%, transparent), 0 0 13px color-mix(in srgb, var(--rank-color) 16%, transparent); }
+.rank-badge.rank-t12 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 32%, transparent), 0 0 14px color-mix(in srgb, var(--rank-color) 18%, transparent); }
+.rank-badge.rank-t13 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 38%, transparent), 0 0 16px color-mix(in srgb, var(--rank-color) 22%, transparent); }
+.rank-badge.rank-t14 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 44%, transparent), 0 0 18px color-mix(in srgb, var(--rank-color) 26%, transparent); }
+.rank-badge.rank-t15 { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rank-color) 52%, transparent), 0 0 20px color-mix(in srgb, var(--rank-color) 32%, transparent); }
 
 /* ---------- ELO streak chip + rank ladder legend ---------- */
 .streak-chip {
@@ -412,8 +415,9 @@ textarea { min-height: 110px; resize: vertical; }
 @media (max-width: 520px) { .elo-moves { grid-template-columns: 1fr; } .elo-ladder-top { flex-wrap: wrap; white-space: normal; } }
 [data-theme="light"] .streak-chip.win { color: #1c7c4a; background: rgba(31, 138, 84, .10); border-color: rgba(31, 138, 84, .35); }
 [data-theme="light"] .streak-chip.loss { color: #a83a44; background: rgba(180, 69, 79, .10); border-color: rgba(180, 69, 79, .35); }
-.rank-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
-.rank-ladder-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); }
+.rank-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.rank-ladder-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); white-space: nowrap; }
+.rank-ladder-item .rank-badge { flex: none; }
 
 /* ---------- Play: one queue screen ---------- */
 .play-lower { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
