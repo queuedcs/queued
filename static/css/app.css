@@ -1329,6 +1329,8 @@ tbody tr:hover { background: var(--accent-soft); }
 .alert-volume input[type="range"] { width: 118px; accent-color: var(--accent); cursor: pointer; }
 .alert-volume span { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .alert-server-note { margin-top: 10px; text-align: center; }
+/* Play Server & Queue card: center the Test server ping button. */
+.ping-test-btn { display: block; margin: 8px auto 0; }
 @media (max-width: 640px) {
   .voice-setup { padding: 12px 10px; }
   .voice-setup-panel { padding: 14.95px 13.8px; }

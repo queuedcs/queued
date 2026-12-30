@@ -65,7 +65,7 @@ for needle in (
     'property="og:url" content="https://www.queuedcs.com/"',
     'name="twitter:card" content="summary_large_image"',
     'rel="canonical" href="https://www.queuedcs.com/"',
-    'itemtype="https://schema.org/FAQPage"', "CS2 solo queue", "CS2 matchmaking",
+    'itemtype="https://schema.org/FAQPage"', "CS2 solo queue", "Queued matchmaking",
 ):
     assert needle in home, "index.html missing " + needle
 og = ROOT / "static" / "assets" / "og-card-v2.jpg"
@@ -392,6 +392,11 @@ assert "Queued matches players within " in lb_js
 assert "Rank badges glow from Tier 8" not in lb_js and "Win or loss streaks of" not in lb_js
 assert ".scene-bar { display: flex; align-items: center; justify-content: center;" in home_css
 assert ".lobby-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;" in home_css
+assert "<h2>Queued matchmaking</h2>" in home and "CS2 matchmaking with real server results" not in home
+assert "Season One · awards are gifted at end of season." in home
+assert "awarded at season end by ladder position" not in home and "No skin is shown as owned" not in home
+assert 'class="btn btn-sm ping-test-btn" id="ping-test"' in lobby_html_audit
+assert ".ping-test-btn { display: block; margin: 8px auto 0; }" in home_css
 print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).
