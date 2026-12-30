@@ -101,6 +101,9 @@ python3 ~/queued/tools/backup_db.py            # keeps newest 14, or --keep N
 ```
 The helper uses SQLite's online backup API, writes `data/queued.db.bak-YYYYmmdd-HHMMSS`
 with mode 600, prunes older dated backups, and keeps `data/` at mode 700.
+The live host runs a daily user timer (`queued-backup.timer`, 04:15 local, `Persistent=true`)
+that executes the same helper; units live in `~/.config/systemd/user/queued-backup.{service,timer}`
+(enable with `systemctl --user enable --now queued-backup.timer`).
 Host directories `data/`, `data/attachments/`, `data/backgrounds/`, `data/avatars/`
 and `owner/` are owner-only (700), and their files (queues DB/WAL/SHM, backups,
 rate-limit DB, uploads, helper scripts, env/secrets/config JSON) are mode 600.
