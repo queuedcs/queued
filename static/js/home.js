@@ -82,18 +82,17 @@
     const list = cfg.rewards || [];
     function renderRewards(entries) {
       rewards.innerHTML = entries.map(function (r) {
-        return '<div class="reward-row"><span class="reward-place">#' + r.place + '</span>' +
+        return '<div class="reward-row reward-list-row"><span class="reward-place">#' + r.place + '</span>' +
           Q.rewardHolder(r) +
-          '<div class="reward-weapon">' +
-            (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="' + Q.esc(r.skin || '') + '">' : '') +
-            '<div class="reward-weapon-info">' +
-              '<strong class="reward-skin">' + Q.esc(r.skin) + '</strong>' +
-              '<div class="reward-meta">' +
-                (r.value ? '<span class="reward-price">' + Q.esc(r.value) + '</span>' : '') +
-                '<span class="tiny muted reward-ladder">Top ' + r.place + ' ladder</span>' +
-              '</div>' +
+          '<div class="reward-weapon-info">' +
+            '<strong class="reward-skin">' + Q.esc(r.skin) + '</strong>' +
+            '<div class="reward-meta">' +
+              '<span class="tiny muted reward-ladder">Top ' + r.place + ' ladder</span>' +
+              (r.value ? '<span class="reward-price">' + Q.esc(r.value) + '</span>' : '') +
             '</div>' +
-          '</div></div>';
+          '</div>' +
+          (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="' + Q.esc(r.skin || '') + '">' : '') +
+          '</div>';
       }).join('') +
         (entries.length >= (cfg.rewardSlots || 10) ? '' :
         '<div class="reward-row"><span class="reward-place">#4 to #' + (cfg.rewardSlots || 10) + '</span>' +

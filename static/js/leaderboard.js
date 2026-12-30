@@ -39,15 +39,14 @@
     const seasonName = (((Q.session && Q.session.config) || {}).season || {}).name || '';
     el.innerHTML = '<div class="panel"><div class="panel-head"><h3>Season rank rewards</h3><span class="pill">' + Q.esc(seasonName || 'Season') + ' · Top 10</span></div>' +
       rewards.map(function (r) {
-        return '<div class="reward-row"><span class="reward-place">#' + r.place + '</span>' +
+        return '<div class="reward-row reward-list-row"><span class="reward-place">#' + r.place + '</span>' +
           Q.rewardHolder(r) +
-          '<div class="reward-weapon">' +
-            (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="' + Q.esc(r.skin || '') + '">' : '') +
-            '<div class="reward-weapon-info">' +
-              '<strong class="reward-skin">' + Q.esc(r.skin) + '</strong>' +
-              (r.value ? '<div class="reward-meta"><span class="reward-price">' + Q.esc(r.value) + '</span></div>' : '') +
-            '</div>' +
-          '</div></div>';
+          '<div class="reward-weapon-info">' +
+            '<strong class="reward-skin">' + Q.esc(r.skin) + '</strong>' +
+            (r.value ? '<div class="reward-meta"><span class="reward-price">' + Q.esc(r.value) + '</span></div>' : '') +
+          '</div>' +
+          (r.image ? '<img class="reward-img" src="' + Q.esc(r.image) + '" alt="' + Q.esc(r.skin || '') + '">' : '') +
+          '</div>';
       }).join('') +
       '</div>';
   }

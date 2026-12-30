@@ -156,15 +156,24 @@ css = text("static/css/app.css")
 for needle in (".reward-holder {", ".reward-holder img {", ".reward-holder-name {", ".reward-holder.empty {"):
     assert needle in css, "app.css missing reward holder style " + needle
 # Reward row redesign (home Top players & rewards + leaderboard Season rank rewards):
-# holder (player / Unclaimed) swapped to the left; bigger skin image + name + redesigned price on the right.
+# aligned grid rows: #place | holder (left) | skin name + price (right-aligned column) | gun image far right.
 for name, js in (("home.js", home_js), ("leaderboard.js", lb_js)):
-    for needle in ("reward-weapon", "reward-weapon-info", "reward-skin", "reward-meta", "reward-price"):
+    for needle in ("reward-row reward-list-row", "reward-weapon-info", "reward-skin", "reward-meta", "reward-price"):
         assert needle in js, name + " missing reward row markup " + needle
-    assert js.index("Q.rewardHolder(r)") < js.index('class="reward-weapon"'), name + " holder must sit before the weapon block (positions swapped)"
+    i_place = js.index('class="reward-place"')
+    i_holder = js.index("Q.rewardHolder(r)")
+    i_info = js.index('class="reward-weapon-info"')
+    i_img = js.index('class="reward-img"')
+    assert i_place < i_holder < i_info < i_img, name + " reward row order must be: place, holder, skin/price info, gun image last (far right)"
     assert "pill pill-muted\">' + Q.esc(r.value)" not in js, name + " price still uses the old pill container"
     assert "<span class=\"reward-price\">' + Q.esc(r.value)" in js, name + " price should use the redesigned reward-price container"
+assert "reward-ladder" in home_js and "Top ' + r.place + ' ladder" in home_js
 assert "width: 122px; height: 84px;" in css, "skin reward images should be a tad bigger (122x84)"
-assert ".reward-weapon { margin-left: auto;" in css and ".reward-price {" in css, "app.css missing weapon/price layout rules"
-assert ".reward-holder { margin-left: auto;" not in css, "holder pill should sit on the left now (no margin-left:auto)"
+assert ".reward-row.reward-list-row {\n  display: grid; grid-template-columns: 38px minmax(120px, 220px) minmax(0, 1fr) 122px;" in css, "app.css missing aligned reward grid"
+assert ".reward-list-row .reward-holder { justify-self: start; max-width: 100%; }" in css
+assert ".reward-list-row .reward-weapon-info { justify-self: end; }" in css, "skin name + price column should be right-aligned"
+assert ".reward-list-row .reward-img { justify-self: end; }" in css, "gun image should sit at the far right"
+assert ".reward-holder { margin-left: auto;" not in css and ".reward-weapon {" not in css, "old flex wrapper / auto-margin holder must be gone"
+assert "@media (max-width: 640px) {\n  .reward-row.reward-list-row {" in css, "app.css missing mobile reward grid"
 print("reward holder static wiring (API, app.js, home.js, leaderboard.js, css): ok")
 print("REWARD HOLDERS TEST: ALL PASS")
