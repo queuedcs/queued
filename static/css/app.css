@@ -195,6 +195,9 @@ p { margin: 0 0 14px; color: var(--text-2); }
   letter-spacing: .12em; text-transform: uppercase;
 }
 .pill-muted { background: var(--panel-3); border-color: var(--line); color: var(--text-2); }
+/* Home Membership cards: signed-in status pills centered inside their card. */
+.home-cta-centered { display: flex; justify-content: center; text-align: center; }
+.home-cta-lowered { margin-top: 10px; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 #live-counts { margin-top: 26px; max-width: none; min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr); text-align: center; align-items: stretch; }
 .hero-grid > *, .profile-layout > * { min-width: 0; }

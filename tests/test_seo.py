@@ -419,6 +419,11 @@ assert 'class="card-figure data-figure" aria-hidden="true"' in home and 'class="
 assert home.count('class="card card-visual"') == 2, "only VERIFIED and DATA cards get the compact figures"
 assert '.card-figure { margin-top: auto; padding-top: 9px; }' in home_css
 assert '.sf-steam {' in home_css and '.sf-chain {' in home_css and '.df-radar {' in home_css and '.df-stat u {' in home_css
+# Signed-in Membership cards: status pills centered; "Signed in as ..." also nudged down.
+assert "free.classList.add('home-cta-centered', 'home-cta-lowered')" in home_js
+assert "plus.classList.add('home-cta-centered')" in home_js
+assert ".home-cta-centered { display: flex; justify-content: center; text-align: center; }" in home_css
+assert ".home-cta-lowered { margin-top: 10px; }" in home_css
 print("front-end content audit (shop/forum/players/leaderboard/lobby): ok")
 
 # 3. robots.txt and sitemap.xml (including real user profiles only).

@@ -26,7 +26,10 @@
         '<a class="btn btn-lg btn-primary" href="/lobby">Open your lobby</a>' +
         '<a class="btn btn-lg btn-ghost" href="/u/' + encodeURIComponent(s.user.vanity || s.user.steamid64) + '">Your profile</a>';
       const free = document.getElementById('free-cta');
-      if (free) free.innerHTML = '<span class="pill">Signed in as ' + Q.esc(Q.nameOf(s.user)) + '</span>';
+      if (free) {
+        free.innerHTML = '<span class="pill">Signed in as ' + Q.esc(Q.nameOf(s.user)) + '</span>';
+        free.classList.add('home-cta-centered', 'home-cta-lowered');
+      }
       document.getElementById('home-invite').innerHTML = Q.accessBox(s.user, { home: true });
     } else if (Q.accessPreview) {
       document.getElementById('home-invite').innerHTML = Q.accessPreview();
@@ -35,6 +38,7 @@
     const plus = document.getElementById('plus-cta');
     if (s.user && s.user.hasPlus) {
       plus.innerHTML = '<span class="pill">Active member</span>';
+      plus.classList.add('home-cta-centered');
     } else if (cfg.plusCheckout) {
       plus.innerHTML = '<a class="btn btn-primary" href="/upgrade">Get Queued Plus</a>';
     } else if (cfg.plusPaymentLink || cfg.duoPaymentLink) {
