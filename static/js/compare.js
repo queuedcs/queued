@@ -39,7 +39,8 @@
     if (!p) return '<div class="empty"><strong>Profile not found</strong></div>';
     const s = p.stats || {};
     return '<div class="panel" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' +
-      '<div class="panel-head"><h3>' + Q.avatarOf(p, 28) + ' ' + Q.esc(Q.nameOf(p)) +
+      '<div class="panel-head"><h3 class="compare-card-name">' + Q.avatarOf(p, 28) + ' ' + Q.esc(Q.nameOf(p)) +
+      Q.rankLevel(p, 'rank-level-sm') +
       (p.isCreator ? ' <span class="pill creator-chip">Creator</span>' : '') +
       '</h3>' + Q.rankBadge(p) + '</div>' +
       '<div class="stat-grid">' +
@@ -117,7 +118,7 @@
     box.innerHTML = list.map(function (p, i) {
       return '<button type="button" class="player-suggest-item' + (i === 0 ? ' active' : '') + '" role="option" data-pick-sid="' + Q.esc(p.steamid64) + '">' +
         avatar(p, 28) +
-        '<span class="ps-main"><strong>' + Q.esc(Q.nameOf(p)) + '</strong>' +
+        '<span class="ps-main"><strong class="name-with-level">' + Q.esc(Q.nameOf(p)) + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
         '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></span></button>';
     }).join('');
     box.hidden = false;
@@ -139,7 +140,7 @@
         count += 1;
         if (pickedEl) {
           pickedEl.innerHTML = avatar(p, 36) +
-            '<div class="compare-picked-main"><strong>' + Q.esc(Q.nameOf(p)) + '</strong>' +
+            '<div class="compare-picked-main"><strong class="name-with-level">' + Q.esc(Q.nameOf(p)) + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
             '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></div>' +
             '<button type="button" class="btn btn-sm btn-ghost" data-swap-slot="' + (slot === 'a' ? 'b' : 'a') + '" title="Move to ' + slotLabel(slot === 'a' ? 'b' : 'a') + '">' +
             (slot === 'a' ? '→ B' : '→ A') + '</button>';
@@ -194,7 +195,7 @@
       const inB = p.steamid64 === bSid;
       return '<div class="player-row' + (inA || inB ? ' in-slot' : '') + '" data-player-id="' + Q.esc(p.steamid64) + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' +
         avatar(p, 34) +
-        '<div class="player-row-main"><strong><a href="' + profileUrl(p) + '">' + Q.esc(Q.nameOf(p)) + '</a></strong>' +
+        '<div class="player-row-main"><strong class="name-with-level"><a href="' + profileUrl(p) + '">' + Q.esc(Q.nameOf(p)) + '</a>' + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
         '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></div>' +
         '<div class="player-row-actions">' +
           '<button type="button" class="btn btn-sm btn-ghost slot-pick' + (inA ? ' active' : '') + '" data-slot-pick="a" aria-pressed="' + (inA ? 'true' : 'false') + '" title="' + (inA ? 'Remove from Player A slot' : 'Add to Player A slot') + '" aria-label="Player A slot: ' + Q.esc(Q.nameOf(p)) + '">A</button>' +

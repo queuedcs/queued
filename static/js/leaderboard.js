@@ -73,7 +73,9 @@
         const countHtml = n === null ? '' :
           '<span class="rank-count' + (n ? '' : ' zero') + '" title="' + Q.esc(n + (n === 1 ? ' player' : ' players') + ' currently in ' + r.name) + '">' +
           Q.fmt(n) + ' ' + (n === 1 ? 'player' : 'players') + '</span>';
-        return '<div class="rank-ladder-item">' + Q.rankBadge({ rank: r.name, rankColor: r.color, rankTier: r.tier, elo: r.threshold }) +
+        return '<div class="rank-ladder-item">' +
+          Q.rankLevel({ rank: r.name, rankColor: r.color, rankTier: r.tier, elo: r.threshold }, 'rank-level-sm') +
+          '<span class="rank-ladder-name">' + Q.esc(r.name) + '</span>' +
           countHtml +
           '<span class="tiny muted rank-range">' + (r.tier ? Q.fmt(r.threshold) + ' ELO' : 'Below 1,000 ELO') + '</span></div>';
       }).join('') + '</div></div>';

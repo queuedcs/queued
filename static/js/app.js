@@ -255,6 +255,23 @@
       '<span class="rank-dot"></span>' + Q.esc(name) + '</span>';
   };
 
+  // FACEIT-style level cube (Queued brand mark shape) for the 8 ELO rank tiers.
+  // extraClass: rank-level-sm / rank-level-xs for compact placements.
+  Q.rankLevel = function (p, extraClass) {
+    p = p || {};
+    const elo = Number(p.elo || 0);
+    let tier = Number(p.rankTier);
+    if (p.rankTier == null || !isFinite(tier) || tier < 0) tier = Math.floor(elo / 1000);
+    tier = Math.max(0, Math.min(8, Math.round(tier || 0)));
+    const color = /^#[0-9a-fA-F]{6}$/.test(p.rankColor || '') ? p.rankColor : '#7f95b3';
+    const display = tier ? String(tier) : '–';
+    const title = tier
+      ? (p.rank || 'Rank') + ' · Level ' + tier + '/8 · ' + (tier * 1000).toLocaleString() + '+ ELO'
+      : 'Unranked · below 1,000 ELO';
+    return '<span class="rank-level rank-t' + tier + (extraClass ? ' ' + extraClass : '') + '" style="--rank-color:' + Q.esc(color) + '" title="' + Q.esc(title) + '" aria-label="' + Q.esc(title) + '">' +
+      '<span class="rank-level-cube"><span class="rank-level-k">LVL</span><span class="rank-level-n">' + display + '</span></span></span>';
+  };
+
   // Profile streak chip: only shows for runs of STREAK_MIN+ consecutive wins or losses.
   // label = current ELO run total (e.g. +105 for 3 solo wins, -150 for 3 duo losses).
   Q.eloStreak = function (streak, delta) {

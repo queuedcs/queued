@@ -447,15 +447,6 @@ textarea { min-height: 110px; resize: vertical; }
 .elo-ladder { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px 10px; }
 .elo-ladder-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 7px; white-space: nowrap; }
 .elo-ladder-top strong { color: var(--text); font-weight: 600; }
-.elo-ladder-bar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
-.elo-ladder-bar i { display: block; height: 12px; border-radius: 2px; }
-.elo-ladder-bar i:first-child { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
-.elo-ladder-bar i:last-child { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
-.elo-ladder-bar i.glow { box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 78%, transparent), 0 0 16px color-mix(in srgb, var(--glow) 42%, transparent); }
-.elo-ladder-nums { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: 5px; }
-.elo-ladder-nums span { text-align: center; font-size: 9.5px; line-height: 1.15; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-.elo-ladder-nums span.glow { color: var(--text); font-weight: 700; text-shadow: 0 0 7px var(--glow), 0 0 13px color-mix(in srgb, var(--glow) 62%, transparent); }
-[data-theme="light"] .elo-ladder-nums span.glow { text-shadow: 0 0 6px var(--glow), 0 0 12px color-mix(in srgb, var(--glow) 78%, transparent); }
 .elo-chart-foot { display: flex; flex-wrap: wrap; gap: 6px; }
 .elo-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: 11px; color: var(--text-2); }
 
@@ -902,9 +893,52 @@ tbody tr:hover { background: var(--accent-soft); }
   text-shadow: 0 0 10px color-mix(in srgb, var(--rank-color) 65%, transparent), 0 1px 0 rgba(0, 0, 0, .35);
 }
 .rank-level.rank-t0 { --rank-color: #7f95b3; filter: grayscale(.25); }
+.rank-level.rank-t1 { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color) 26%, transparent)); }
+.rank-level.rank-t2 { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--rank-color) 30%, transparent)); }
+.rank-level.rank-t3 { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--rank-color) 34%, transparent)); }
+.rank-level.rank-t4 { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--rank-color) 38%, transparent)); }
+.rank-level.rank-t5 { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--rank-color) 42%, transparent)); }
 .rank-level.rank-t6 { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rank-color) 46%, transparent)); }
 .rank-level.rank-t7 { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--rank-color) 52%, transparent)); }
 .rank-level.rank-t8 { filter: drop-shadow(0 0 15px color-mix(in srgb, var(--rank-color) 62%, transparent)); }
+/* Compact level cubes for cards, lists, tables and stages. */
+.rank-level-sm { width: 40px; height: 42px; padding: 2px; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+.rank-level-sm .rank-level-cube { gap: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.rank-level-sm .rank-level-k { font-size: 6.5px; letter-spacing: .14em; }
+.rank-level-sm .rank-level-n { font-size: 20px; }
+.rank-level-xs { width: 28px; height: 30px; padding: 1.5px; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+.rank-level-xs .rank-level-cube { clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.rank-level-xs .rank-level-k { display: none; }
+.rank-level-xs .rank-level-n { font-size: 15px; }
+/* Level cube placements: Players page, Leaderboard ELO Ranks, Play stage + friends list. */
+.name-with-level { display: inline-flex; align-items: center; gap: 6px; min-width: 0; vertical-align: middle; }
+.ps-main strong.name-with-level,
+.compare-picked-main strong.name-with-level,
+.player-row-main strong.name-with-level { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.name-with-level .rank-level { flex: none; margin-left: 1px; }
+.player-row-main strong.name-with-level a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compare-card-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.compare-card-name .rank-level { flex: none; }
+.rank-ladder-item .rank-level { flex: none; }
+.rank-ladder-name {
+  font-family: var(--font-display); font-size: 15px; font-weight: 700;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--text);
+}
+.figure-with-level { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.figure-with-level .rank-level { flex: none; }
+.friend-name-line { display: flex !important; align-items: center; gap: 7px; min-width: 0; }
+.friend-name-line .rank-level { flex: none; }
+.elo-ladder-levels { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px 6px; margin-top: 12px; }
+.elo-lvl { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.elo-lvl .rank-level { flex: none; }
+.elo-lvl-name {
+  max-width: 100%; overflow: hidden; font-family: var(--font-display); font-size: 9px; font-weight: 700;
+  letter-spacing: .08em; line-height: 1.1; text-transform: uppercase; color: var(--muted); white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .elo-ladder-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
+  .rank-ladder-name { font-size: 13px; }
+}
 [data-theme="light"] .rank-level-cube {
   background: linear-gradient(150deg, color-mix(in srgb, var(--rank-color) 28%, #fff), #101a28 56%, #080f19);
 }

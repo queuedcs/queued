@@ -455,7 +455,7 @@ for needle in ("SOLO_WIN = 35", "SOLO_LOSS = -35", "DUO_WIN = 20", "DUO_LOSS = -
                "RANK_TIERS = 8", '"Vanguard"', "def rank_index", "def rank_ladder", "def elo_delta"):
     assert needle in cfg_py, "config.py missing " + needle
 app_js = text("static/js/app.js")
-for needle in ("Q.rankBadge = function", "Q.eloStreak = function", "rank-badge rank-t", "streak-chip",
+for needle in ("Q.rankBadge = function", "Q.rankLevel = function", "Q.eloStreak = function", "rank-badge rank-t", "streak-chip",
                "eloRules", "streakMin", "W' : 'L') + ' streak'"):
     assert needle in app_js, "app.js missing rank/streak helper " + needle
 profile_js = text("static/js/profile.js")
@@ -465,7 +465,7 @@ for needle in ("Q.rankBadge(p)", "Q.eloStreak(p.streak, p.streakDelta)", "Duo qu
 assert ".duo-share {" in text("static/css/app.css") and ".duo-share-head strong {" in text("static/css/app.css"), "app.css missing duo queue share styles"
 assert "Q.eloStreak(d.streak, d.streakDelta)" not in profile_js and "duo ELO" not in profile_js
 lb_js = text("static/js/leaderboard.js")
-for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankBadge({ rank: r.name", "Below 1,000 ELO",
+for needle in ("Q.rankBadge(p)", "renderRankLadder", "ELO Ranks", "Q.rankLevel({ rank: r.name", "rank-ladder-name", "Below 1,000 ELO",
                "/api/leaderboard?region=", "ELO starts at ", "; if duo queued you receive +",
                " for a loss' +", ". Queued matches players within ", " ELO.</p>' +",
                ">1,000 → 8,000</span>", "Number(rules.range) : 1000"):
@@ -495,7 +495,7 @@ assert "Q.rankBadge(p)" in text("static/js/compare.js"), "compare.js should use 
 assert "Q.rankBadge" not in text("static/js/home.js") and "home-ladder" not in text("static/js/home.js")
 css = text("static/css/app.css")
 for needle in (".rank-badge.rank-t1", ".rank-badge.rank-t4", ".rank-badge.rank-t8", ".streak-chip.win", ".streak-chip.loss",
-               ".rank-ladder-item", "color-mix(in srgb", "grid-template-columns: repeat(8, 1fr)"):
+               ".rank-ladder-item", "color-mix(in srgb", "grid-template-columns: repeat(8, minmax(0, 1fr))"):
     assert needle in css, "app.css missing " + needle
 # 8 tier badges: the former Tier 8-15 glow levels now apply to Tier 1-8 in order; no rank-t9..t15 classes remain.
 assert ".rank-badge.rank-t1 {" in css and ".rank-badge.rank-t8 {" in css
@@ -515,10 +515,12 @@ assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb t
 assert "Queue up while servers are open" not in lobby_html_elo and "Players are matched only with others within 3,000 ELO" not in lobby_html_elo
 # Home FAQ chart: 8 tiers, former Tier 8-15 colors in order, all glowing.
 idx = text("static/index.html")
-for needle in ("elo-ladder-nums", "Tier 1 · 1,000 · Recruit", "Tier 8 · 8,000 · Vanguard",
-               "8 tiers · every 1,000 ELO", "Matched within 1,000 ELO",
-               'class="glow" style="background:#4898e6;--glow:#4898e6"', "#4898e6", "#efd48a"):
+for needle in ("elo-ladder-levels", "elo-lvl-name", "rank-level rank-t1 rank-level-sm",
+               'style="--rank-color:#4898e6"', "Tier 1 · 1,000 · Recruit", "Tier 8 · 8,000 · Vanguard",
+               "8 tiers · every 1,000 ELO", "Matched within 1,000 ELO", "#4898e6", "#efd48a"):
     assert needle in idx, "home ELO chart missing " + needle
+for gone in ("elo-ladder-bar", "elo-ladder-nums"):
+    assert gone not in idx, "home ELO chart should use level cubes, not old bar/nums: " + gone
 assert "Tier 9 ·" not in idx and "15,000" not in idx and "15 tiers" not in idx, "home chart still has tiers above 8"
 for gone in ("#e0559b", "#6ee7a0", "#f25f6b", "#a3e66b", "#f3e8c8", "#9aa9bd"):
     assert gone not in idx, "old/rainbow rank color still in home chart: " + gone
@@ -530,8 +532,8 @@ for old_tint in ("#8ea9c9", "#4da3ff", "#38d0ff", "#3fe0c5", "#6ee7a0", "#a3e66b
                  "#f59e4a", "#f07b4f", "#f25f6b", "#e0559b", "#b47cf5", "#f3e8c8"):
     assert old_tint not in cfg_py, "rainbow rank tint still in config.RANKS: " + old_tint
 import re as _re
-assert _re.findall(r'<i (?:class="glow" )?style="background:(#[0-9a-f]{6});--glow:#[0-9a-f]{6}"', idx) == BLUE_GOLD, "home chart palette out of sync with config.RANKS"
-for needle in (".elo-ladder-bar i.glow", ".elo-ladder-nums span.glow", "text-shadow: 0 0 7px var(--glow)",
+assert _re.findall(r'class="rank-level rank-t[1-8] rank-level-sm" style="--rank-color:(#[0-9a-f]{6})"', idx) == BLUE_GOLD, "home chart palette out of sync with config.RANKS"
+for needle in (".elo-ladder-levels {", ".elo-lvl .rank-level {", ".rank-level.rank-t1 {",
                ".faq-no, .faq-yes, .faq-region-hi {", ".faq-client-action {"):
     assert needle in css, "app.css missing chart/FAQ style " + needle
 badges_py = text("badges.py")

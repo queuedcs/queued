@@ -269,7 +269,9 @@
       const av = agent.avatar
         ? '<span class="avatar-box queue-pfp ' + Q.esc(agent.frame || 'frame-none') + '"><img src="' + Q.esc(agent.avatar) + '" alt=""></span>'
         : agentSvg(slotId === 'slot-host' ? 'h' : 'g');
-      $(figId).innerHTML = Q.voiceAvatar(av, agent.steamid64, agent.avatar ? '' : 'figure');
+      $(figId).innerHTML = '<span class="figure-with-level">' +
+        Q.voiceAvatar(av, agent.steamid64, agent.avatar ? '' : 'figure') +
+        Q.rankLevel(agent, 'rank-level-sm') + '</span>';
       $(nameId).textContent = agent.display_name;
       $(statusId).innerHTML = '<span class="ready-dot' + (ready ? ' on' : '') + '"></span>' +
         (ready ? 'QUEUED · ' : 'Waiting · ') + Q.esc(agent.rank || 'Unranked');
@@ -297,7 +299,7 @@
       const online = !!f.online;
       const label = online ? 'Online' : 'Offline';
       return '<div class="friend-row" data-player-id="' + Q.esc(f.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(f)) + '">' + Q.voiceAvatar(Q.avatarOf(f, 32), f.steamid64, 'sm') +
-        '<div class="friend-main"><strong>' + Q.esc(Q.nameOf(f)) + '</strong>' +
+        '<div class="friend-main"><strong class="friend-name-line">' + Q.esc(Q.nameOf(f)) + Q.rankLevel(f, 'rank-level-xs') + '</strong>' +
         '<span class="tiny muted"><span class="friend-state ' + (online ? 'online' : 'offline') + '">' + Q.esc(f.state || label) + '</span></span></div>' +
         '<span class="friend-presence-dot ' + (online ? 'online' : 'offline') + '" title="' + label + '" aria-label="' + label + '"></span></div>';
     }).join('');
@@ -716,9 +718,9 @@
       $('slot-guest').className = 'agent-slot filled waiting clickable';
       $('slot-guest').setAttribute('data-player-id', l.pendingInvite.steamid64 || '');
       $('slot-guest').setAttribute('data-player-name', Q.nameOf(l.pendingInvite));
-      $('figure-guest').innerHTML = l.pendingInvite.avatar
+      $('figure-guest').innerHTML = '<span class="figure-with-level">' + (l.pendingInvite.avatar
         ? '<span class="avatar-box queue-pfp ' + Q.esc(l.pendingInvite.frame || 'frame-none') + '" data-player-id="' + Q.esc(l.pendingInvite.steamid64 || '') + '" data-player-name="' + Q.esc(Q.nameOf(l.pendingInvite)) + '"><img src="' + Q.esc(l.pendingInvite.avatar) + '" alt=""></span>'
-        : agentSvg('x');
+        : agentSvg('x')) + Q.rankLevel(l.pendingInvite, 'rank-level-sm') + '</span>';
       $('name-guest').textContent = l.pendingInvite.display_name;
       $('status-guest').textContent = 'Invite sent · waiting for accept';
     } else {

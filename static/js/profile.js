@@ -234,21 +234,6 @@
     return out.join('');
   }
 
-  // FACEIT-style level cube (Queued brand mark shape) for the 8 ELO rank tiers.
-  function rankLevelHtml(p) {
-    const elo = Number(p.elo || 0);
-    let tier = Number(p.rankTier);
-    if (p.rankTier == null || !isFinite(tier) || tier < 0) tier = Math.floor(elo / 1000);
-    tier = Math.max(0, Math.min(8, Math.round(tier || 0)));
-    const color = /^#[0-9a-fA-F]{6}$/.test(p.rankColor || '') ? p.rankColor : '#7f95b3';
-    const display = tier ? String(tier) : '–';
-    const title = tier
-      ? (p.rank || 'Rank') + ' · Level ' + tier + '/8 · ' + (tier * 1000).toLocaleString() + '+ ELO'
-      : 'Unranked · below 1,000 ELO';
-    return '<span class="rank-level rank-t' + tier + '" style="--rank-color:' + Q.esc(color) + '" title="' + Q.esc(title) + '" aria-label="' + Q.esc(title) + '">' +
-      '<span class="rank-level-cube"><span class="rank-level-k">LVL</span><span class="rank-level-n">' + display + '</span></span></span>';
-  }
-
   const OFFICIAL_ICONS = {
     verified: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.6 14.6 5l3.5-.2.7 3.4 2.6 2.3-2 2.8.4 3.5-3.4 1-1.9 2.9-3.4-1-3.4 1-1.9-2.9-3.4-1 .4-3.5-2-2.8 2.6-2.3.7-3.4L9.4 5 12 2.6Z"/><path d="M8.2 12.3l2.6 2.6 5-5.2"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>',
@@ -321,7 +306,7 @@
         '<div class="profile-meta">' +
           '<div class="official-identity"><h1>' + Q.esc(name) + '</h1>' +
             '<span class="official-verified">' + OFFICIAL_ICONS.verified + 'Official</span>' +
-            rankLevelHtml(p) + '</div>' +
+            Q.rankLevel(p) + '</div>' +
           '<div class="official-meta-line">Official Queued company profile<span class="dot">·</span>Steam verified' +
             (joined ? '<span class="dot">·</span>Joined ' + Q.esc(joined) : '') + '</div>' +
           (p.bio ? '<p class="official-bio">' + Q.esc(p.bio) + '</p>' : '') +
@@ -468,7 +453,7 @@
         '<div class="profile-meta">' +
           '<div class="profile-name-row"><h1>' + Q.esc(name) +
             (p.title ? ' <span class="eyebrow profile-title">· ' + Q.esc(p.title) + '</span>' : '') + '</h1>' +
-            rankLevelHtml(p) + '</div>' +
+            Q.rankLevel(p) + '</div>' +
           '<div class="profile-subline">' +
             '<span class="elo-stat" style="--rank-color:' + Q.esc(p.rankColor || '#7f95b3') + '"><span class="elo-stat-k">ELO</span><strong>' + Q.fmt(p.elo) + '</strong></span>' +
             (streakChip ? '<span class="meta-dot">·</span>' + streakChip : '') +
