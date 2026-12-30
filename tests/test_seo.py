@@ -194,10 +194,13 @@ assert "['/leaderboard', 'Rankings']" not in app_js and "['/compare', 'Compare']
 assert "['/leaderboard', 'Leaderboards']" not in app_js and ">Leaderboards</a>" not in app_js, "Leaderboards plural still in nav/footer"
 print("Leaderboard + Players tab labels: ok")
 
-# Global footer tagline ends with "real rewards".
-assert "Invite-only solo queue ranking platform. Verified Steam identities, real matches, real rewards.</div>" in app_js, "footer tagline missing 'real rewards'"
-assert "real matches, real stats." not in app_js, "old footer 'real stats' tagline still present"
-print("footer tagline: real rewards: ok")
+# Global footer tagline uses "ranked matchmaking platform" and ends with "real rewards".
+assert "Invite-only solo queue ranked matchmaking platform. Verified Steam identities, real matches, real rewards.</div>" in app_js, "footer tagline missing 'ranked matchmaking platform' / 'real rewards'"
+assert "real matches, real stats." not in app_js and "Invite-only solo queue ranking platform." not in app_js, "old footer tagline still present"
+footer_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+assert ".footer-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }" in footer_css, "footer row should be centered"
+assert ".footer-links { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }" in footer_css, "footer links should be centered"
+print("footer tagline: ranked matchmaking + real rewards, centered: ok")
 
 # Friends is account-scoped: not a header tab, lives in the signed-in account dropdown
 # between "Your profile" and "Account & access code".
