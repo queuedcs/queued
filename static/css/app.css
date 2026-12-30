@@ -1010,7 +1010,9 @@ tbody tr:hover { background: var(--accent-soft); }
 .invite-box .code-box { font-size: 16px; letter-spacing: .16em; }
 .invite-box .access-voucher { flex: 1 0 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 2px; }
 .access-voucher-note { font-size: 17px; font-weight: 700; line-height: 1.25; color: var(--text); }
-.access-preview { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 4px; text-align: center; }
+.access-preview { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; text-align: center; position: relative; top: 8px; }
+.access-preview .tiny { font-size: 14px; line-height: 1.3; }
+.access-preview .access-voucher-note { font-size: 20px; line-height: 1.18; }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 .tabs button {
   border: 0; background: transparent; color: var(--text-2); padding: 10px 16px;
