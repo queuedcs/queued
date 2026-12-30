@@ -374,6 +374,7 @@ lb_js = (ROOT / "static" / "js" / "leaderboard.js").read_text(encoding="utf-8")
 assert "hype: 'Get ready to play'" in lb_js and "first climb" not in lb_js
 fo = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/forum"' in fo and 'name="robots" content="index,follow"' in fo
+assert "#forum-auth .empty { margin-bottom: 20px; }" in home_css, "signed-out forum auth box needs space before Discussions"
 for name in ("signin.html", "lobby.html", "match.html", "account.html", "friends.html", "support.html", "shop.html", "upgrade.html", "compare.html"):
     html = (ROOT / "static" / name).read_text(encoding="utf-8")
     assert 'name="robots" content="noindex,nofollow"' in html, name + " should be noindex"
