@@ -219,7 +219,6 @@
     const out = [];
     if (s.twitch) out.push(socialChip('twitch', 'Twitch', { href: s.twitch, title: 'Twitch channel' }));
     if (s.youtube) out.push(socialChip('youtube', 'YouTube', { href: s.youtube, title: 'YouTube channel' }));
-    if (s.discord) out.push(socialChip('discord', 'Discord', { sub: s.discord, title: 'Discord: ' + s.discord }));
     const steamHref = s.steam || p.steam_profile_url || '';
     if (steamHref) out.push(socialChip('steam', 'Steam', { href: steamHref, title: 'Steam profile' }));
     if (p.show_rip && p.steamid64 && Q.session && Q.session.config) {
@@ -230,6 +229,8 @@
     }
     if (opts.site) out.push(socialChip('site', 'queuedcs.com', { href: '/', title: 'Queued website', internal: true }));
     if (opts.compareHref) out.push(socialChip('compare', 'Compare stats', { href: opts.compareHref, title: 'Compare player stats', internal: true }));
+    // Discord is the only chip with visible text (username), so it always goes last.
+    if (s.discord) out.push(socialChip('discord', 'Discord', { sub: s.discord, title: 'Discord: ' + s.discord }));
     return out.join('');
   }
 
@@ -309,7 +310,12 @@
             (joined ? '<span class="dot">·</span>Joined ' + Q.esc(joined) : '') + '</div>' +
           (p.bio ? '<p class="official-bio">' + Q.esc(p.bio) + '</p>' : '') +
           '<div class="socials">' + socialHtml(p, { site: true }) + '</div>' +
-          (badges.length ? '<div class="profile-badges" aria-label="Official badges">' + Q.badgesHtml(badges) + '</div>' : '') +
+          (badges.length
+            ? '<div class="profile-badges" aria-label="Official badges">' + Q.badgesHtml(badges) +
+                '<span class="admin-badge" title="Queued administrator" aria-label="Queued administrator">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 6v6.2c0 4.4-3.3 7.6-8 9-4.7-1.4-8-4.6-8-9V6l8-3.2Z"/><path d="M8.6 12.2l2.4 2.4 4.4-4.6"/></svg>Admin</span>' +
+              '</div>'
+            : '') +
           (p.isOwn ? '' : '<div class="notice warn profile-block-note" id="profile-blocked-note"' + (p.blocked ? '' : ' hidden') + '>You blocked this player. They cannot message you, invite you, or queue with you.</div>') +
         '</div>' +
         actionsHtml +

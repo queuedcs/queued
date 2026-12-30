@@ -98,6 +98,10 @@ try:
                    "/how-it-works", "/leaderboard", "/forum", "/friends", "/shop", "/upgrade", "/support",
                    "Season rewards", "Counter-Strike 2 skin rewards", "Official Queued company profile"):
         assert needle in official_js, "profile.js official profile missing " + needle
+    assert "admin-badge" in official_js and ">Admin</span>" in official_js, "official profile needs the Admin banner"
+    assert official_js.index("Q.badgesHtml(badges)") < official_js.index("admin-badge"), "Admin banner must sit next to earned badges (First Blood)"
+    normal_js = profile_js[profile_js.index("function render(p)"):]
+    assert "admin-badge" not in normal_js, "Admin banner must only render on the official Queuedcs profile"
     for forbidden in ("Overall record", "statCard(", "ELO &amp; radar", "Match history", "profile-layout", "p.elo",
                       "official-story", "official-pillars", "official-spec-grid", "What is Queued",
                       "Community first. Trust, honesty, clarity.", "Verified by Steam", "Vouched access",
@@ -110,7 +114,8 @@ try:
     css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
     for needle in (".official-banner {", ".official-emblem-q", ".official-head {", ".official-verified {",
                    ".official-link-grid {", ".official-promo-grid {", ".official-promo-rewards",
-                   ".official-promo-yt", "@media (max-width: 720px)", "@media (prefers-reduced-motion: reduce)"):
+                   ".official-promo-yt", ".admin-badge {", ".admin-badge svg {", '@media (max-width: 720px)',
+                   "@media (prefers-reduced-motion: reduce)"):
         assert needle in css, "app.css missing official profile style " + needle
     for removed in (".official-story", ".official-pillars", ".official-pillar ", ".official-spec-grid", ".official-spec "):
         assert removed not in css, "app.css still has removed official section style " + removed
