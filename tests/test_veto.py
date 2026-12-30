@@ -63,7 +63,7 @@ for needle in (
     ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 52px; overflow: hidden; }",
     ".hero + .section { padding-top: 42px; }",
     ".hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }",
-    ".hero-slides { position:relative;min-height:460px;",
+    ".hero-slides { position:relative;min-height:475px;",
 ):
     assert needle in css, "app.css missing " + needle
 ljs = text("static/js/lobby.js")

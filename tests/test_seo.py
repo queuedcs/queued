@@ -444,7 +444,11 @@ assert ".home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0;
 assert "invite.classList.add('home-invite-preview');" in home_js and "invite.classList.remove('home-invite-preview');" in home_js
 assert "@media (min-width: 501px) { #home-invite.home-invite-preview { min-height: 116.6px; } }" in home_css
 assert "#live-counts { position: relative; top: 10px; margin-top: 26px;" in home_css
-assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -28px; width: calc(100% + 28px); } }" in home_css
+assert "@media (min-width: 961px) { .hero-grid .hero-slides { margin-left: -38px; width: calc(100% + 38px); } }" in home_css
+assert "min-height:475px;" in home_css and ".hero-slides { min-height: 335px; }" in home_css
+assert "#home-invite.home-invite-preview .access-preview { top: 22px; }" in home_css
+assert "#home-invite.home-invite-preview .access-preview .tiny { max-width: 100%; font-size: 16px; }" in home_css
+assert "#home-invite.home-invite-preview .access-preview .access-voucher-note { max-width: 100%; font-size: 24px; }" in home_css
 assert ".access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700;" in home_css
 assert "@media (max-width: 480px) { .home-access-box { gap: 8px; } .home-access-box .btn { flex: 1 0 100%; } }" in home_css
 # "What is Queued?" FAQ: approved human copy (no hyphens or dashes), no origin tiles.
