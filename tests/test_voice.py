@@ -234,19 +234,30 @@ assert "function lobbyVoicePeer(l)" in lobby_js and "Q.syncVoicePeers([target.st
 assert "Q.playTestTone" in voice_js
 for needle in (".voice-setup", ".voice-meter", ".voice-setup-panel", ".voice-setup[hidden]"):
     assert needle in css, "app.css missing " + needle
-# Gate popup 10% larger than the compact scale (~638px wide) with content scaled up too;
-# still fits a 1366x768 browser window without scrolling.
+# Gate popup is 15% larger than the 638px version (~734px wide), with every
+# content size/padding/font scaled up too; still fits a 1366x768 browser window without scrolling.
 for needle in (
-    ".voice-setup-panel {\n  width: min(638px, 100%);",
-    "padding: 20px 20px 18px; box-shadow: 0 0 37px",
-    "font-size: clamp(22px, 2.75vw, 29px);",
-    ".voice-setup-panel .btn { padding: 8px 13px; min-height: 38px; font-size: 13px;",
-    ".voice-setup .form-row { gap: 9px; grid-template-columns: repeat(auto-fit, minmax(154px, 1fr)); }",
+    ".voice-setup-panel {\n  width: min(734px, 100%);",
+    "border-radius: 16.1px; padding: 23px 23px 20.7px; box-shadow: 0 0 42.55px",
+    ".voice-setup-panel > .eyebrow { font-size: 12.08px;",
+    ".voice-setup-panel h2 { margin: 2.3px 0 5.75px; font-size: clamp(25.3px, 3.1625vw, 33.35px);",
+    ".voice-setup-panel > p.tiny { font-size: 13.23px;",
+    "gap: 9.2px; margin: 13.8px 0; }",
+    "padding: 9.2px 11.5px; border: 1px solid var(--line); border-radius: 10.35px;",
+    ".voice-setup-panel select { padding: 8.05px 10.35px; font-size: 14.95px; border-radius: 6.9px; }",
+    ".voice-setup-panel .btn { padding: 9.2px 14.95px; min-height: 43.7px; font-size: 14.95px;",
+    ".voice-setup-panel .btn-sm { padding: 6.9px 11.5px; min-height: 37.95px; font-size: 13.8px; }",
+    ".voice-setup-panel .btn-lg { padding: 10.35px 19.55px; min-height: 46px; font-size: 16.1px; }",
+    ".voice-setup .form-row { gap: 10.35px; grid-template-columns: repeat(auto-fit, minmax(177.1px, 1fr)); }",
     ".voice-setup .form-row.voice-setup-headset-row { grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.95fr) minmax(0, 0.8fr) auto;",
     ".voice-setup .form-row.voice-setup-mic-row { grid-template-columns: minmax(0, 1.5fr) auto auto;",
-    ".voice-setup-actions { display: flex; align-items: center; justify-content: center;",
+    ".voice-meter { height: 12.65px;",
+    ".voice-setup-actions { display: flex; align-items: center; justify-content: center; gap: 11.5px;",
+    ".voice-setup-panel { padding: 14.95px 13.8px; }",
 ):
     assert needle in css, "app.css missing enlarged voice-setup size/layout " + needle
+for gone in ("min(638px", "min(702px", "clamp(22px, 2.75vw, 29px)", "clamp(24.2px, 3.025vw, 31.9px)"):
+    assert gone not in css, "old voice-setup size still present: " + gone
 # Headset/speakers + volumes come first; Microphone section moves underneath, with
 # Connect microphone and Continue to Play next to each other in the microphone row.
 headset_pos = lobby_html.index('class="voice-setup-section voice-setup-headset-section"')
@@ -259,7 +270,7 @@ continue_pos = lobby_html.index('id="vs-continue"')
 assert headset_pos < output_pos < volumes_pos < mic_section_pos < mic_pos < connect_pos < continue_pos, "voice setup order should be headset/volumes then microphone/connect/continue"
 assert 'class="form-row voice-setup-mic-row"' in lobby_html
 assert lobby_html.index('class="form-row voice-setup-mic-row"') < connect_pos < continue_pos
-print("Play voice setup gate (10% larger, headset first, mic section below, connect + continue together): ok")
+print("Play voice setup gate (15% larger, headset first, mic section below, connect + continue together): ok")
 
 # Automatic lobby voice, pre-game all-talk -> active teammates-only, and black speaking mic icon.
 for needle in ("Q.syncVoicePeers", "Q.leaveVoice", "readyForAuto", "q-voice-ready", "Q.voice.disabled", "Q.voice.syncing"):
