@@ -417,6 +417,28 @@ def mark_hold_blocked(conn, hold, ids: dict, applied_to: str) -> None:
     )
 
 
+def payment_product(conn, *, charge_id: str = "", payment_intent: str = "", invoice_id: str = "") -> str:
+    """Recover the product recorded at fulfillment for a payment object (when metadata is absent)."""
+    for prefix, value in (("charge:", charge_id), ("pi:", payment_intent), ("invoice:", invoice_id)):
+        if not value:
+            continue
+        row = conn.execute(
+            "SELECT product FROM stripe_payment_refs WHERE ref_key=? AND product<>'' "
+            "ORDER BY created_at DESC LIMIT 1",
+            (prefix + value,),
+        ).fetchone()
+        if row:
+            return str(row["product"])
+        row = conn.execute(
+            "SELECT product FROM stripe_events WHERE payment_key=? AND product<>'' "
+            "ORDER BY created_at DESC LIMIT 1",
+            (prefix + value,),
+        ).fetchone()
+        if row:
+            return str(row["product"])
+    return ""
+
+
 def has_payment_ref(conn, charge_id: str = "", payment_intent: str = "", invoice_id: str = "",
                     checkout_id: str = "", subscription_id: str = "") -> bool:
     keys = []
@@ -548,6 +570,10 @@ def process_refund(conn, *, data: dict, event_id: str, steamid: str, product: st
                    amount: int, charge_id: str, payment_intent: str, invoice_id: str,
                    subscription_id: str, metadata: dict) -> str:
     """Apply refund policy (#8) and persist holds so late grants cannot slip through (#12)."""
+    if not product:
+        product = payment_product(
+            conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id,
+        )
     amt, refunded = data.get("amount"), data.get("amount_refunded")
     full = bool(data.get("refunded")) or (
         isinstance(amt, int) and isinstance(refunded, int) and refunded >= amt
@@ -621,6 +647,10 @@ def process_dispute(conn, *, data: dict, event_id: str, etype: str, steamid: str
                     customer_id: str, amount: int, charge_id: str, payment_intent: str,
                     invoice_id: str, subscription_id: str) -> str:
     """Chargeback handling (#13): revoke linked Plus, alert owner, and hold late grants."""
+    if not product:
+        product = payment_product(
+            conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id,
+        )
     dispute_id = str(data.get("id") or "") or event_id
     status = str(data.get("status") or "").strip().lower()
     reason = str(data.get("reason") or "").strip()
@@ -630,7 +660,7 @@ def process_dispute(conn, *, data: dict, event_id: str, etype: str, steamid: str
         conn, charge_id=charge_id, payment_intent=payment_intent, invoice_id=invoice_id,
         subscription_id=subscription_id,
     )
-    if not target_sub and steamid and not cosmetic:
+    if not target_sub and steamid and product == "duo":
         target_sub = single_active_sub(conn, steamid, customer_id)
     sub_row = conn.execute(
         "SELECT stripe_subscription_id, steamid64, status FROM subscriptions WHERE stripe_subscription_id=?",

@@ -336,6 +336,58 @@ with db.connect() as conn:
     ).fetchone()[0] == 1
 print("partial refund keeps Plus; cumulative full refund revokes: ok")
 
+# --- #13/#8: cosmetic dispute with NO metadata must not revoke the buyer's Plus ---
+U9 = "76561198000010009"
+U10 = "76561198000010010"
+with db.connect() as conn:
+    for i, sid in ((9, U9), (10, U10)):
+        conn.execute(
+            "INSERT INTO users (steamid64,qid,invite_code,display_name,created_at,last_seen_at,region) "
+            "VALUES (?,?,?,?,?,?,'NA')",
+            (sid, 9000 + i + 100, f"HOLD{i:04d}Y", f"Hold {i}", now, now),
+        )
+    conn.commit()
+assert stripe_gate.handle_event(plus_checkout("evt_u9_plus", U9, "sub_u9plus", "cus_u9", pi="pi_u9plus"))[0] == "ok"
+assert stripe_gate.handle_event(ev("evt_u9_cos", "checkout.session.completed", {
+    "id": "cs_u9cos", "amount_total": 299, "currency": "usd", "mode": "payment",
+    "payment_status": "paid", "customer": "cus_u9", "payment_intent": "pi_u9cos",
+    "client_reference_id": "cosmetic_frame-holdtest_" + U9,
+}))[0] == "ok"
+assert membership(U9) == "duo"
+dispute9 = {
+    "id": "dp_u9", "object": "dispute", "amount": 299, "currency": "usd",
+    "charge": "ch_u9cos", "payment_intent": "pi_u9cos", "reason": "fraudulent",
+    "status": "needs_response", "metadata": {},
+}
+assert stripe_gate.handle_event(ev("evt_u9_dispute", "charge.dispute.created", dispute9)) == ("dispute review", 200)
+assert membership(U9) == "duo" and sub_status("sub_u9plus") == "active"
+with db.connect() as conn:
+    a = conn.execute(
+        "SELECT action, detail FROM audit_log WHERE detail LIKE '%dp_u9%' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert a and a["action"] == "stripe-dispute-review" and "cosmetic=1" in a["detail"] and "revoked=0" in a["detail"], dict(a)
+    h = conn.execute("SELECT status FROM stripe_payment_holds WHERE hold_key='dispute:dp_u9'").fetchone()
+    assert h["status"] == "applied"
+print("cosmetic dispute without metadata keeps Plus: ok")
+
+# Unknown-product dispute without any direct subscription link alerts + holds but never guesses a sub to revoke.
+assert stripe_gate.handle_event(plus_checkout("evt_u10_plus", U10, "sub_u10plus", "cus_u10", pi="pi_u10plus"))[0] == "ok"
+assert membership(U10) == "duo"
+assert stripe_gate.handle_event(ev("evt_u10_dispute", "charge.dispute.created", {
+    "id": "dp_u10", "object": "dispute", "amount": 500, "currency": "usd",
+    "charge": "ch_u10_unknown", "reason": "fraudulent", "status": "needs_response",
+    "metadata": {"steamid64": U10},
+})) == ("ok", 200)
+assert membership(U10) == "duo" and sub_status("sub_u10plus") == "active"
+with db.connect() as conn:
+    a = conn.execute(
+        "SELECT detail FROM audit_log WHERE action='stripe-dispute-review' AND detail LIKE '%dp_u10%'"
+    ).fetchone()
+    h = conn.execute("SELECT status FROM stripe_payment_holds WHERE hold_key='dispute:dp_u10'").fetchone()
+    assert a and "revoked=0" in a["detail"], dict(a or {})
+    assert h["status"] == "open", dict(h)
+print("unknown-product dispute alerts without guessing: ok")
+
 # --- #8: policy documentation wired into DEPLOY.md ---
 policy = (ROOT / "docs" / "payment_policy.md").read_text(encoding="utf-8")
 for needle in (

@@ -41,7 +41,10 @@ Handled events: `charge.dispute.created`, `charge.dispute.funds_withdrawn`,
   creates an owner alert and an open hold so a later fulfillment for the same
   payment is blocked instead of granted.
 - A dispute on a cosmetic purchase keeps the delivered item per the refund policy
-  and raises a review alert.
+  and raises a review alert. Payment refs recorded at fulfillment recover the product
+  when Stripe's dispute lacks metadata, so a cosmetic dispute also leaves any active
+  Plus untouched; unknown-payment disputes alert and hold without guessing a
+  subscription to revoke.
 - **Revoked subscriptions cannot be revived by stale events.** Late
   `invoice.paid`, `checkout.session.completed`, and `customer.subscription.updated`
   active events for an `inactive`/`canceled` subscription are ignored
