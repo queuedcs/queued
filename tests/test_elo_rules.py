@@ -470,8 +470,9 @@ lb_html = text("static/leaderboard.html")
 assert 'id="rank-ladder"' in lb_html
 assert "mode-seg" not in lb_html and "data-m=" not in lb_html and "unified ladder" in lb_html, "mode toggle still on leaderboard page"
 assert "kept separate" not in text("static/how-it-works.html"), "how-it-works still says solo/duo kept separate"
-for rel in ("static/js/home.js", "static/js/compare.js"):
-    assert "Q.rankBadge(p)" in text(rel), rel + " should use Q.rankBadge"
+assert "Q.rankBadge(p)" in text("static/js/compare.js"), "compare.js should use Q.rankBadge"
+# Home's Top players table was removed (rewards holders list only); no rank badges needed there anymore.
+assert "Q.rankBadge" not in text("static/js/home.js") and "home-ladder" not in text("static/js/home.js")
 css = text("static/css/app.css")
 for needle in (".rank-badge.rank-t15", ".rank-badge.rank-t10", ".rank-badge.rank-t8", ".streak-chip.win", ".streak-chip.loss",
                ".rank-ladder-item", "color-mix(in srgb"):

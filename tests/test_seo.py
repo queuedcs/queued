@@ -119,6 +119,15 @@ for gone in ('id="live-strip"', "Server state:", "Online now:", "Active lobbies:
 assert 'data-count="lobbies"' not in home, "removed home live strip should not keep lobby counter"
 home_js = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
 assert "topCard" in home_js and "classList.add('has-player')" in home_js and "classList.remove('has-player')" in home_js
+# Home: Top players table section removed; rewards section renamed and carries the Full rankings button.
+assert 'id="home-ladder"' not in home and "home-ladder" not in home_js, "old home Top players table/ladder section should be removed"
+assert ">Live ladder</div>" not in home and "Top players</h2>" not in home, "old Live ladder / Top players section heading still present"
+assert "<h2>Top players &amp; rewards</h2>" in home, "rewards section heading should be 'Top players & rewards'"
+assert "Top 10 player rewards" not in home and "Awarded by real ladder position" not in home, "old rewards heading/pill still present"
+rew_head = home[home.index("<h2>Top players &amp; rewards</h2>"):]
+rew_head = rew_head[:rew_head.index("</div>", rew_head.index("</div>") + 1)]
+assert '<a class="btn btn-sm btn-ghost" href="/leaderboard">Full rankings →</a>' in rew_head, "Full rankings button should replace the pill next to Top players & rewards"
+assert "Q.rewardHolder(r)" in home_js and "/api/leaderboard?region=ALL" in home_js
 home_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 for needle in (
     "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr);",

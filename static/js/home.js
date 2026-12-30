@@ -75,7 +75,6 @@
     }
     renderRewards(list);
 
-    const box = document.getElementById('home-ladder');
     try {
       const data = await Q.get('/api/leaderboard?region=ALL');
       const players = data.players || [];
@@ -98,23 +97,8 @@
           topSub.textContent = 'No ranked players yet';
         }
       }
-      if (!players.length) {
-        box.innerHTML = '<div class="empty"><strong>No ranked players yet</strong>' +
-          'Zero players have signed in and completed a match. Be the first on the board.</div>';
-        return;
-      }
-      box.innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th>Rank</th><th>ELO</th><th>Matches</th><th>W/L</th><th>Win %</th><th>Reward</th></tr></thead><tbody>' +
-        players.slice(0, 8).map(function (p, i) {
-          return '<tr><td class="rank-col">' + (i + 1) + '</td>' +
-            '<td><span class="lb-agent" data-player-id="' + Q.esc(p.steamid64 || '') + '" data-player-name="' + Q.esc(p.display_name || '') + '">' + (p.avatar ? '<img src="' + Q.esc(p.avatar) + '" alt="" style="width:26px;height:26px">' : '') +
-            '<a href="/u/' + encodeURIComponent(p.vanity || p.steamid64) + '">' + Q.esc(p.display_name) + '</a>' +
-            (p.isCreator ? '<span class="pill creator-chip">Creator</span>' : '') + '</span></td>' +
-            '<td>' + Q.rankBadge(p) + '</td>' +
-            '<td>' + Q.fmt(p.elo) + '</td><td>' + p.matches + '</td><td>' + p.wins + '/' + (p.matches - p.wins) + '</td>' +
-            '<td>' + p.winrate + '%</td><td>' + (p.reward ? Q.esc(p.reward) : 'None') + '</td></tr>';
-        }).join('') + '</tbody></table>';
     } catch (e) {
-      box.innerHTML = '<div class="empty"><strong>Could not load rankings</strong>' + Q.esc(e.message) + '</div>';
+      // The reward list stays visible without holders if the rankings request fails.
     }
   }
   init();
