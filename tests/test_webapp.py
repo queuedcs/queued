@@ -255,6 +255,10 @@ assert 'class="server-status-card off"' in lobby_html and 'class="server-status-
 head_html = lobby_html[lobby_html.index('class="section-head play-head"'):lobby_html.index('id="play-top-row"')]
 assert 'class="play-head-side"' in head_html and 'id="region-seg"' in head_html and 'id="server-status-card"' in head_html
 assert head_html.index('id="region-seg"') < head_html.index('id="server-status-card"')
+# Short Queue up subtext keeps the region selector + server status on the same row as the heading.
+assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard." in head_html
+assert "Queue up while servers are open; accept, map veto and server setup start when the match is found." not in lobby_html
+assert "Players are matched only with others within 3,000 ELO of each other." not in head_html
 assert 'id="server-status-card"' not in row_html
 for needle in ("classList.toggle('on', live)", "classList.toggle('off', !live)",
                "live ? 'Queueing is open.' : 'Queueing is closed.'"):

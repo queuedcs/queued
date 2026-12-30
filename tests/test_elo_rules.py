@@ -482,7 +482,12 @@ assert ".rank-badge.rank-t7 {" not in css and ".rank-badge.rank-t8 {" in css and
 for needle in ("+35", "−35", "+20", "−50", "3,000 ELO", "15,000"):
     assert needle in text("static/how-it-works.html"), "how-it-works missing ELO rule copy " + needle
     assert needle in text("static/index.html"), "index missing ELO rule copy " + needle
-assert "within 3,000 ELO" in text("static/lobby.html")
+# Play's Queue up header uses the short subtext (region picker + server status stay on the same row);
+# the 3,000 ELO queue window is documented in the home FAQ chart and How it works.
+assert "within 3,000 ELO" in text("static/index.html") and "within 3,000 ELO" in text("static/how-it-works.html")
+lobby_html_elo = text("static/lobby.html")
+assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard." in lobby_html_elo
+assert "Queue up while servers are open" not in lobby_html_elo and "Players are matched only with others within 3,000 ELO" not in lobby_html_elo
 # Home FAQ chart: blue -> gold rank ladder palette (no rainbow) + tier numbers glowing from tier 8.
 idx = text("static/index.html")
 for needle in ("elo-ladder-nums", "Tier 8 · 8,000 · Vanguard", "Tier 15 · 15,000 · Supreme",
