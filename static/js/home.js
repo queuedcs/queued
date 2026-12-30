@@ -49,13 +49,33 @@
     }
 
     const slides = document.getElementById('hero-slides');
-    // Home hero shows only the Anubis chicken photo; static, no slideshow rotation.
+    // Home hero slideshow: rotate through all configured map-site backdrops with a 1s crossfade.
     if (slides) {
-      const anubis = (cfg.backdrops || []).filter(function (b) {
-        return b.image && (String(b.city || '').toLowerCase() === 'anubis' || String(b.image).toLowerCase().indexOf('anubis') >= 0);
-      })[0];
-      const anubisSrc = (anubis && anubis.image) || '/assets/backdrops/anubis-temple.jpg';
-      slides.innerHTML = '<div class="hero-slide hero-slide-anubis active"><img src="' + Q.esc(anubisSrc) + '" alt="Anubis chicken"></div>';
+      const shots = (cfg.backdrops || []).filter(function (b) { return b && b.image; });
+      if (!shots.length) shots.push({ city: 'Anubis', image: '/assets/backdrops/anubis-temple.jpg' });
+      function slideClass(b) {
+        const city = String(b.city || '').toLowerCase();
+        const image = String(b.image || '').toLowerCase();
+        const extra = (city === 'anubis' || image.indexOf('anubis') >= 0) ? ' hero-slide-anubis'
+          : ((city === 'cache' || image.indexOf('cache-b') >= 0) ? ' hero-slide-cache' : '');
+        return 'hero-slide' + extra;
+      }
+      slides.innerHTML = shots.map(function (b, i) {
+        const label = (b.city || 'Map') + (b.site ? ' · ' + b.site : '');
+        return '<div class="' + slideClass(b) + (i === 0 ? ' active' : '') + '">' +
+          '<img src="' + Q.esc(b.image) + '" alt="' + Q.esc(label) + ' backdrop"></div>';
+      }).join('');
+      if (shots.length > 1) {
+        let cur = 0;
+        setInterval(function () {
+          if (document.visibilityState === 'hidden') return;
+          const els = slides.querySelectorAll('.hero-slide');
+          if (!els.length) return;
+          els[cur].classList.remove('active');
+          cur = (cur + 1) % els.length;
+          els[cur].classList.add('active');
+        }, 5000);
+      }
     }
 
     const rewards = document.getElementById('home-rewards');

@@ -441,6 +441,7 @@ textarea { min-height: 110px; resize: vertical; }
 .faq-flow-arrow { display: inline-flex; align-items: center; color: var(--muted); font-size: 13px; }
 @media (max-width: 640px) { .faq-regions { grid-template-columns: 1fr; } .faq-quick-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .elo-moves { grid-template-columns: 1fr; } .elo-ladder-top { flex-wrap: wrap; white-space: normal; } }
+@media (prefers-reduced-motion: reduce) { .hero-slide { transition: none; } }
 [data-theme="light"] .streak-chip.win { color: #1c7c4a; background: rgba(31, 138, 84, .10); border-color: rgba(31, 138, 84, .35); }
 [data-theme="light"] .streak-chip.loss { color: #a83a44; background: rgba(180, 69, 79, .10); border-color: rgba(180, 69, 79, .35); }
 .rank-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -563,7 +564,8 @@ tbody tr:hover { background: var(--accent-soft); }
 .hero-slide { position:absolute;inset:0;opacity:0;transition:opacity 1s ease; }
 .hero-slide.active { opacity:1; }
 .hero-slide img { width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.05);transform-origin:center center; }
-/* Home hero shows only the Anubis chicken photo; shift the image slightly left so the chicken on the right stays in frame. */
+/* Home hero slideshow framing: Cache gets a little extra zoom; Anubis shifts left so the chicken on the right stays in frame. */
+.hero-slide.hero-slide-cache img { transform:scale(1.14); }
 .hero-slide.hero-slide-anubis img { object-position:72% center; transform:scale(1.05) translateX(-1.5%); }
 .hero-slide-cap { position:absolute;left:14px;bottom:12px;right:14px;width:fit-content;max-width:calc(100% - 28px);padding:5px 10px;background:rgba(10,18,30,.78);color:#e6edf7;border:1px solid rgba(230,237,247,.25);border-radius:5px;font-family:var(--font-display);font-size:11px;letter-spacing:.1em;text-transform:uppercase;line-height:1.45; }
 .backdrop-credit { left:12px; bottom:10px; font-size:10px; letter-spacing:.06em; }

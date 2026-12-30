@@ -46,16 +46,20 @@ for needle in ("v.phase === 'pick'", "picks the final map", "starts T side", "' 
     assert needle in mjs, "match.js missing " + needle
 css = text("static/css/app.css")
 assert "veto-map.picked" in css
-# Home slideshow: only the Anubis chicken photo, no captions, no rotation,
-# shifted left in the container so the chicken on the right side shows more.
+# Home slideshow: rotates through every configured map-site backdrop with a fade and
+# advances every 5s (paused while tab is hidden); Anubis keeps its chicken framing and
+# Cache keeps its slight extra zoom. No captions.
 home_js = text("static/js/home.js")
 assert "hero-slide-cap" not in home_js, "home slideshow captions returned"
 assert "hero-slide-anubis" in home_js and "anubis-temple.jpg" in home_js
-assert "hero-slide-cache" not in home_js and "cache-b" not in home_js
-assert "setInterval" not in home_js, "home slideshow should be one static Anubis image"
+assert "hero-slide-cache" in home_js and "cache-b" in home_js
+assert "shots.map(function (b, i)" in home_js and "shots.length > 1" in home_js
+assert "setInterval" in home_js and "}, 5000);" in home_js and "document.visibilityState === 'hidden'" in home_js
 for needle in (
     ".hero-slide img { width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.05);",
+    ".hero-slide.hero-slide-cache img { transform:scale(1.14); }",
     ".hero-slide.hero-slide-anubis img { object-position:72% center; transform:scale(1.05) translateX(-1.5%); }",
+    "@media (prefers-reduced-motion: reduce) { .hero-slide { transition: none; } }",
     ".hero { position: relative; padding: clamp(12px, 2vw, 26px) 0 52px; overflow: hidden; }",
     ".hero + .section { padding-top: 42px; }",
     ".hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: start; }",
