@@ -124,16 +124,10 @@ with db.connect() as conn:
         assert "invite_code" not in data["profile"] and "inviteCode" not in data["profile"]
     print("profile vouch codes only for eligible players: ok")
 
-    # --- voucher list is real, ordered creator/staff/ready, and never leaks codes ---
+    # --- public voucher directory is gone: Play never exposes a list of who can vouch ---
     st, data = api_get("/api/access/vouchers")
-    assert st == 200
-    vids = [v["steamid64"] for v in data["vouchers"]]
-    assert vids == [CREATOR, STAFF, READY_VOUCHER], vids
-    assert [v["role"] for v in data["vouchers"]] == ["Creator", "Director of Operations", "Ready player"]
-    assert all(v["display_name"] for v in data["vouchers"])
-    for v in data["vouchers"]:
-        assert not any(k in v for k in ("vouchCode", "accessCode", "invite_code", "inviteCode"))
-    print("voucher list: ok")
+    assert st == 404, (st, data)
+    print("public voucher list removed: ok")
 
     # --- a locked player cannot queue, ready up, or start searching ---
     st, cap, _ = call("lobby_create", conn, GATED, {"region": "NA", "mode": "solo"})
@@ -193,10 +187,6 @@ with db.connect() as conn:
     assert st == 200 and data["profile"]["canVouch"] is True and data["profile"]["vouchCode"] == GATED_CODE
     assert conn.execute("SELECT readied_at FROM users WHERE steamid64=?", (GATED,)).fetchone()["readied_at"] == first_ready
     assert app.can_vouch(conn, GATED) is True
-    st, data = api_get("/api/access/vouchers")
-    vids = [v["steamid64"] for v in data["vouchers"]]
-    assert set(vids) == {CREATOR, STAFF, GATED, READY_VOUCHER}, vids
-    assert vids[0] == CREATOR and vids[1] == STAFF
     print("queue-up activates own code: ok")
 
     # --- chain: their code now unlocks another new player ---
@@ -312,11 +302,23 @@ home_js = text("static/js/home.js")
 assert "Q.accessBox(s.user, { home: true })" in home_js
 assert "Q.accessPreview()" in home_js
 lobby_html = text("static/lobby.html")
-for needle in ("Queue access locked", "Access code needed", "voucher-list", "Unlock queueing"):
+for needle in ("Queue access locked", "Access code needed", "access-gate", "Unlock queueing", "Enter your access code"):
     assert needle in lobby_html, needle
+for gone in ("voucher-list", "Verified players who can vouch", "Open an eligible profile"):
+    assert gone not in lobby_html, "Play should not show a voucher directory: " + gone
+gate_copy = "Signing in with Steam creates your account. Queueing unlocks after you enter an access code from a verified player, either a staff member or a player who has already queued a match."
+assert gate_copy in lobby_html, "Play access gate copy mismatch"
+assert "-" not in gate_copy and "—" not in gate_copy, "Play access gate copy must not use hyphens or dashes"
 lobby_js = text("static/js/lobby.js")
-for needle in ("/api/access/vouchers", "accessRequired", "showAccessBoxIfNeeded", "loadVouchers", "activate your own access code"):
+for needle in ("accessRequired", "showAccessBoxIfNeeded", "activate your own access code", "submitReferral", "queue-avatar-empty", "Unlock queueing with an access code first"):
     assert needle in lobby_js, needle
+for gone in ("/api/access/vouchers", "loadVouchers", "voucher-list", "Verified players who can vouch"):
+    assert gone not in lobby_js, "Play script still references voucher directory: " + gone
+guest_fn = lobby_js[lobby_js.index("function renderGuestEmpty"):lobby_js.index("function renderPlayFriends")]
+assert "queue-avatar-empty" in guest_fn and "agentSvg" not in guest_fn, "empty queue slot should use the shared circle placeholder"
+lobby_css = text("static/css/app.css")
+for needle in (".access-gate {", ".access-code-field input {", ".queue-avatar-empty {", ".access-gate-row {", ".access-gate-submit {"):
+    assert needle in lobby_css, "app.css missing Play access gate style " + needle
 profile_js = text("static/js/profile.js")
 for needle in ("vouchPanel", "vouchCode", "Q.secretCode(p.vouchCode)", "Q.copyCodeButton(sc.id)", "Vouch for a player", "Vouch status", "Vouched by"):
     assert needle in profile_js, needle
@@ -329,7 +331,7 @@ assert "VOUCH CHAIN" in text("static/index.html")
 assert "access-code queue gate" in text("static/js/upgrade.js")
 for rel in ("app.py", "static/js/home.js", "static/js/account.js", "static/js/friends.js", "static/js/lobby.js"):
     assert "inviteCode" not in text(rel), rel + " still uses old inviteCode field"
-assert "vouchers" in text("static/js/lobby.js") and "accessCode" in app_js
+assert "vouchers" not in text("static/js/lobby.js") and "accessCode" in app_js
 
 app.season_info = real_season
 print("ACCESS TEST: ALL PASS")

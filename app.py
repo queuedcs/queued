@@ -323,44 +323,6 @@ def vouch_code_for(conn, steamid64: str) -> str:
     return (row["invite_code"] or "") if row else ""
 
 
-def eligible_vouchers(conn, limit: int = 30) -> list[dict]:
-    """Real players who can vouch right now: creator, staff, and ready-verified players."""
-    full_ids = {
-        x.strip() for x in (CFG.get("CREATOR_STEAMID64", "") + "," + CFG.get("STAFF_STEAMID64", "")).split(",")
-        if x.strip()
-    }
-    rows = conn.execute(
-        "SELECT steamid64, display_name, vanity, avatar, qid, invited_by, readied_at FROM users"
-    ).fetchall()
-    out = []
-    for r in rows:
-        sid = r["steamid64"]
-        if sid not in full_ids and not ((r["invited_by"] or "").strip() and r["readied_at"]):
-            continue
-        d = rowdict(r)
-        creator = is_creator(sid)
-        staff = is_staff(sid)
-        title = staff_title(sid)
-        out.append({
-            "steamid64": sid,
-            "display_name": display_of(d),
-            "vanity": r["vanity"] or "",
-            "avatar": r["avatar"] or "",
-            "qidLabel": qid_label(r["qid"]),
-            "isCreator": creator,
-            "isStaff": staff,
-            "staffTitle": title,
-            "role": "Creator" if creator else (title or "Staff") if staff else "Ready player",
-            "_rank": 0 if creator else 1 if staff else 2,
-            "_readied": int(r["readied_at"] or 0),
-        })
-    out.sort(key=lambda v: (v["_rank"], -v["_readied"], v["display_name"].lower(), v["steamid64"]))
-    for v in out:
-        v.pop("_rank", None)
-        v.pop("_readied", None)
-    return out[:limit]
-
-
 def is_friend_of_creator(conn, steamid64: str) -> bool:
     owner = CFG.get("CREATOR_STEAMID64", "").strip()
     if not owner or not steamid64 or steamid64 == owner:
@@ -2079,13 +2041,6 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_steam_notice(next_path)
                     return
                 self.send_redirect(login_redirect(BASE, next_path))
-                return
-
-            if path == "/api/access/vouchers":
-                if not rate_ok("ip:" + self.client_ip(), "voucher-list", 120, 600):
-                    self.send_json({"error": "Too many lookups. Try again later."}, 429)
-                    return
-                self.send_json({"vouchers": eligible_vouchers(conn)})
                 return
 
             if path == "/api/lobby":

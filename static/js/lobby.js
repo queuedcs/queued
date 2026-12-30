@@ -281,9 +281,7 @@
     $('slot-guest').className = 'agent-slot empty waiting clickable';
     $('slot-guest').removeAttribute('data-player-id');
     $('slot-guest').removeAttribute('data-player-name');
-    $('figure-guest').innerHTML = can
-      ? '<span class="queue-avatar" style="display:grid;place-items:center;border-style:dashed;color:var(--accent);font-size:30px;background:var(--panel-2)">+</span>'
-      : agentSvg('x');
+    $('figure-guest').innerHTML = '<span class="queue-avatar queue-avatar-empty" aria-hidden="true">+</span>';
     $('name-guest').textContent = can ? 'Invite friend' : 'Open slot';
     $('status-guest').textContent = can ? 'Click to pick an online friend' : 'Plus unlocks the friend slot';
   }
@@ -383,30 +381,7 @@
     state.locked = true;
     const rb = $('referral-box');
     if (rb) rb.hidden = false;
-    const qb = $('ready-btn');
-    if (qb) { qb.disabled = true; qb.hidden = true; }
-    loadVouchers();
-  }
-
-  function loadVouchers() {
-    const box = $('voucher-list');
-    if (!box) return;
-    Q.get('/api/access/vouchers').then(function (d) {
-      const list = d.vouchers || [];
-      if (!list.length) {
-        box.innerHTML = '<div class="tiny muted">No verified players can vouch yet.</div>';
-        return;
-      }
-      box.innerHTML = '<div class="tiny muted" style="margin-bottom:8px">Verified players who can vouch — open a profile to copy its access code:</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        list.map(function (v) {
-          const href = '/u/' + encodeURIComponent(v.vanity || v.steamid64);
-          return '<a class="btn btn-sm btn-ghost" href="' + Q.esc(href) + '">' + Q.avatarOf(v, 20) +
-            Q.esc(v.display_name) + ' <span class="pill pill-muted">' + Q.esc(v.role || '') + '</span></a>';
-        }).join('') + '</div>';
-    }).catch(function () {
-      box.innerHTML = '<div class="tiny muted">Could not load verified players right now.</div>';
-    });
+    renderQueueButton(state.lobby);
   }
 
   function lobbyVoicePeer(l) {
@@ -683,9 +658,10 @@
     const queued = guestInLobby ? searching : (searching || (!!ready && openForRegion));
     const waitingForFriend = guestInLobby && !!ready && !searching;
     const branded = queued && !inMatch;
-    qbtn.hidden = !l && (!!state.locked || !state.user);
+    qbtn.hidden = !state.user;
     let qlabel, qdisabled;
-    if (inMatch) { qlabel = 'In match'; qdisabled = true; }
+    if (state.locked && !l) { qlabel = 'Queue up'; qdisabled = true; }
+    else if (inMatch) { qlabel = 'In match'; qdisabled = true; }
     else if (queued) { qlabel = 'QUEUED'; qdisabled = true; }
     else if (waitingForFriend) { qlabel = 'Waiting for friend'; qdisabled = true; }
     else {
@@ -702,8 +678,9 @@
     }
     qbtn.classList.toggle('queue-brand', branded);
     qbtn.disabled = qdisabled;
-    qbtn.title = (!queued && !inMatch && !openForRegion)
-      ? 'Queueing is closed until the owner opens servers.' : '';
+    qbtn.title = (state.locked && !l)
+      ? 'Enter an access code to unlock queueing.'
+      : ((!queued && !inMatch && !openForRegion) ? 'Queueing is closed until the owner opens servers.' : '');
     return { inQueue: queued, inMatch: inMatch, guestInLobby: guestInLobby };
   }
 
@@ -719,9 +696,10 @@
     leaveBtn.hidden = !canLeave;
     leaveBtn.disabled = !canLeave;
     leaveBtn.textContent = qs.guestInLobby ? 'Leave lobby' : 'Leave queue';
-    $('invite-btn').hidden = !l;
+    $('invite-btn').hidden = !state.user;
 
     if (!l) {
+      $('invite-btn').disabled = true;
       renderAgent('slot-host', 'figure-host', 'name-host', 'status-host', state.user, false);
       renderGuestEmpty();
       $('search-timer').textContent = 'Not searching';
@@ -848,10 +826,17 @@
     });
     const pingBtn = $('ping-test');
     if (pingBtn) pingBtn.addEventListener('click', function () { runPingTest(true); });
-    $('referral-save').addEventListener('click', async function () {
-      const code = $('referral-code').value.trim();
+    const referralInput = $('referral-code');
+    const referralBtn = $('referral-save');
+    async function submitReferral() {
+      if (!referralInput || !referralBtn || referralBtn.disabled) return;
+      const code = referralInput.value.trim();
       const msg = $('referral-msg');
-      if (!code) { msg.textContent = 'Enter an access code first.'; return; }
+      if (!code) { msg.textContent = 'Enter an access code first.'; referralInput.focus(); return; }
+      const oldLabel = referralBtn.textContent;
+      referralBtn.disabled = true;
+      referralBtn.textContent = 'Checking...';
+      msg.textContent = '';
       try {
         const d = await Q.post('/api/referral', { code: code });
         state.user = d.user;
@@ -866,7 +851,14 @@
       } catch (e) {
         msg.textContent = e.message;
         Q.toast(e.message, true);
+      } finally {
+        referralBtn.disabled = false;
+        referralBtn.textContent = oldLabel;
       }
+    }
+    if (referralBtn) referralBtn.addEventListener('click', submitReferral);
+    if (referralInput) referralInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submitReferral(); }
     });
     $('alert-test').addEventListener('click', function () {
       initAudio();
@@ -972,6 +964,7 @@
       if (await ensureLobby()) openFriendPicker();
     });
     $('slot-guest').addEventListener('click', async function () {
+      if (state.locked) { Q.toast('Unlock queueing with an access code first', true); return; }
       if (await ensureLobby()) openFriendPicker();
     });
   }
@@ -1021,7 +1014,6 @@
     const locked = !state.user.canMatchmake;
     state.locked = locked;
     $('referral-box').hidden = !locked;
-    if (locked) loadVouchers();
     initControls();
     window.addEventListener('q-relationship-change', function () {
       loadFriends();
