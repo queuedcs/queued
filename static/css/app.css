@@ -908,35 +908,26 @@ tbody tr:hover { background: var(--accent-soft); }
 [data-theme="light"] .rank-level-cube {
   background: linear-gradient(150deg, color-mix(in srgb, var(--rank-color) 28%, #fff), #101a28 56%, #080f19);
 }
-/* ELO + Peak platters use the same cut-corner shape and ELO rank color. */
+/* ELO + Peak inline text (no boxes) with numbers colored in the ELO rank color. */
 .elo-stat {
   --rank-color: var(--accent);
-  display: inline-flex; align-items: baseline; gap: 7px; padding: 6px 12px 6px 11px;
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color) 22%, var(--panel-2)), color-mix(in srgb, var(--rank-color) 6%, var(--panel-2)));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rank-color) 52%, transparent);
-  line-height: 1;
+  display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 0; background: none; border: 0; box-shadow: none; clip-path: none;
+  line-height: 1.2;
 }
 .elo-stat-k {
-  font-family: var(--font-display); font-size: 10px; font-weight: 700; letter-spacing: .16em;
+  font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: .16em;
   text-transform: uppercase; color: var(--muted);
 }
 .profile-subline .elo-stat strong {
-  font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: .02em; line-height: 1;
+  font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: .02em; line-height: 1;
   color: color-mix(in srgb, var(--rank-color) 74%, #fff 26%);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--rank-color) 45%, transparent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--rank-color) 40%, transparent);
   font-variant-numeric: tabular-nums;
-}
-.elo-stat-peak {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color) 13%, var(--panel-2)), color-mix(in srgb, var(--rank-color) 3%, var(--panel-2)));
 }
 .profile-subline .streak-chip { align-self: center; }
 .profile-joined { font-size: 13px; color: var(--muted); }
 .meta-dot { color: var(--muted); }
-[data-theme="light"] .elo-stat {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color) 16%, var(--panel-2)), var(--panel-2) 78%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rank-color) 58%, transparent);
-}
 [data-theme="light"] .profile-subline .elo-stat strong {
   color: color-mix(in srgb, var(--rank-color) 62%, #08101b 38%); text-shadow: none;
 }

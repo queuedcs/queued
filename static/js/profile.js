@@ -471,7 +471,8 @@
             rankLevelHtml(p) + '</div>' +
           '<div class="profile-subline">' +
             '<span class="elo-stat" style="--rank-color:' + Q.esc(p.rankColor || '#7f95b3') + '"><span class="elo-stat-k">ELO</span><strong>' + Q.fmt(p.elo) + '</strong></span>' +
-            (streakChip ? streakChip : '') +
+            (streakChip ? '<span class="meta-dot">·</span>' + streakChip : '') +
+            '<span class="meta-dot">·</span>' +
             '<span class="elo-stat elo-stat-peak" style="--rank-color:' + Q.esc(p.rankColor || '#7f95b3') + '"><span class="elo-stat-k">Peak</span><strong>' + Q.fmt(p.peak_elo) + '</strong></span>' +
             '<span class="meta-dot">·</span><span class="profile-joined">Joined ' + Q.timeAgo(p.created_at) + '</span></div>' +
           '<div class="socials">' + socialHtml(p, {

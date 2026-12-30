@@ -35,11 +35,16 @@ for needle in (
     ".profile-name-row {", ".profile-title {", ".rank-level {", ".rank-level-cube {", ".rank-level-cube::after {",
     ".rank-level-k {", ".rank-level-n {", ".rank-level.rank-t0 {", ".rank-level.rank-t6 {",
     ".rank-level.rank-t7 {", ".rank-level.rank-t8 {", '[data-theme="light"] .rank-level-cube {',
-    ".elo-stat {", ".elo-stat-k {", ".profile-subline .elo-stat strong {", ".elo-stat-peak {",
-    ".profile-joined {", ".meta-dot {", '[data-theme="light"] .elo-stat {',
+    ".elo-stat {", ".elo-stat-k {", ".profile-subline .elo-stat strong {",
+    ".profile-joined {", ".meta-dot {",
     '[data-theme="light"] .profile-subline .elo-stat strong {',
+    ".elo-stat {\n  --rank-color: var(--accent);\n  display: inline-flex; align-items: baseline; gap: 6px;\n  padding: 0; background: none; border: 0; box-shadow: none; clip-path: none;",
 ):
     assert needle in css, "app.css missing rank-level/ELO style: " + needle
+elo_block = css[css.index(".elo-stat {"):css.index(".profile-subline .streak-chip")]
+for gone in ("clip-path: polygon", "linear-gradient", "box-shadow: inset", "padding: 6px"):
+    assert gone not in elo_block, "ELO/Peak must not be rendered inside containers: " + gone
+assert '[data-theme="light"] .elo-stat {' not in css
 
 print("rank level cube + ELO platters + Player info SteamID: ok")
 print("PROFILE RANK LEVEL TEST: ALL PASS")
