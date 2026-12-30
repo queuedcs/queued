@@ -423,8 +423,10 @@ assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Qu
 assert ">Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas.</p>" in forum_html
 assert "Discuss CS2 solo queue matchmaking, ranked ladder climbs, map veto strategy" not in forum_html
 compare_html = (ROOT / "static" / "compare.html").read_text(encoding="utf-8")
-assert 'id="player-count-pill"' not in compare_html and 'id="player-count"' in compare_html, "only the All players account count pill should remain"
+assert 'id="player-count-pill"' not in compare_html and 'id="player-count"' not in compare_html, "account count pills should be removed from Players"
 assert 'id="player-count-pill"' not in (ROOT / "static" / "js" / "compare.js").read_text(encoding="utf-8")
+assert 'id="player-count"' not in (ROOT / "static" / "js" / "compare.js").read_text(encoding="utf-8")
+assert "Search player database" in compare_html and ">All players</h2>" in compare_html
 lobby_html_audit = (ROOT / "static" / "lobby.html").read_text(encoding="utf-8")
 assert "No download or EXE — opens in its own window in any browser.</p>" in lobby_html_audit
 assert "access-code gate" not in lobby_html_audit

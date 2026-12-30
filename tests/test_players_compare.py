@@ -90,12 +90,14 @@ for needle in (
     'id="a"', 'id="b"', 'id="suggest-a"', 'id="suggest-b"',
     'id="compare-slot-status"', 'id="clear-compare"', 'data-remove="a"', 'data-remove="b"',
     'id="result"', 'id="player-search"', 'id="player-directory"', 'id="player-directory-empty"',
-    'id="player-count"',
+    'class="players-directory-head"', '<h2>All players</h2>', '<label for="player-search">Search player database</label>',
+    'class="field players-search-field"',
     "/js/charts.js", "/js/compare.js",
 ):
     assert needle in html, "compare.html missing " + needle
 assert 'id="player-count-pill"' not in html, "account count pill outside All players should be removed"
-assert "player-count-pill" not in text("static/js/compare.js"), "compare.js still updates the removed header count pill"
+assert 'id="player-count"' not in html, "All players account count pill should be removed"
+assert "player-count" not in text("static/js/compare.js"), "compare.js still updates a removed account count"
 for old in ("Head to head", "Compare players", 'id="go"', "Enter two Queued players"):
     assert old not in html, "compare.html still has old design text " + old
 
@@ -112,6 +114,10 @@ for needle in (
     assert needle in js, "compare.js missing " + needle
 assert "Enter their vanity URL or SteamID64 to compare real stats." not in js
 assert "fake" not in js.lower() and "sample" not in js.lower()
+meta_fn = js[js.index("function playerMeta(p)"):js.index("function avatar(p, size)")]
+assert "p.qidLabel" in meta_fn and "p.vanity" in meta_fn and "p.elo" in meta_fn
+assert "p.region" not in meta_fn and "p.rank" not in meta_fn, "player subtext should not show region or level"
+assert "avatar(p, 38)" in js and "avatar(p, 42)" in js
 
 css = text("static/css/app.css")
 for needle in (
@@ -124,6 +130,9 @@ for needle in (
     ".player-directory {", ".player-row {", ".player-row.in-slot",
     ".player-row-actions .btn.active",
     '[data-theme="light"] .player-row-actions .btn.active',
+    ".players-directory-head { text-align: center;", ".players-directory-head h2 {",
+    ".players-directory-head label {", ".players-search-field input { text-align: center;",
+    ".compare-slot::before", ".player-row:hover", ".player-row .ps-avatar",
 ):
     assert needle in css, "app.css missing compare players style " + needle
 

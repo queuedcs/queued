@@ -50,8 +50,11 @@
         <div id="result"><div class="empty"><strong>Pick two players to compare</strong>Search a slot above or add players from the database list.</div></div>
       </div>
       <aside class="panel players-directory-panel" aria-label="All Queued players">
-        <div class="panel-head"><h3>All players</h3><span class="pill pill-muted" id="player-count">0 accounts</span></div>
-        <div class="field" style="margin-bottom:10px"><label for="player-search">Search player database</label><input id="player-search" type="text" autocomplete="off" spellcheck="false" placeholder="Name, vanity, QID or SteamID64…"></div>
+        <div class="players-directory-head">
+          <h2>All players</h2>
+          <label for="player-search">Search player database</label>
+        </div>
+        <div class="field players-search-field"><input id="player-search" type="text" autocomplete="off" spellcheck="false" placeholder="Name, vanity, QID or SteamID64…"></div>
         <div id="player-directory" class="player-directory"></div>
         <div id="player-directory-empty" class="empty" hidden><strong>No players match</strong>Try a different name, vanity, QID or SteamID64.</div>
       </aside>

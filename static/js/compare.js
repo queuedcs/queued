@@ -18,8 +18,6 @@
     const bits = [];
     if (p.qidLabel) bits.push(p.qidLabel);
     if (p.vanity) bits.push('@' + p.vanity);
-    if (p.region) bits.push(p.region);
-    if (p.rank) bits.push(p.rank);
     if (p.elo != null) bits.push(Q.fmt(p.elo) + ' ELO');
     return bits.join(' · ');
   }
@@ -139,7 +137,7 @@
       if (p) {
         count += 1;
         if (pickedEl) {
-          pickedEl.innerHTML = avatar(p, 36) +
+          pickedEl.innerHTML = avatar(p, 42) +
             '<div class="compare-picked-main"><strong class="name-with-level">' + Q.esc(Q.nameOf(p)) + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
             '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></div>' +
             '<button type="button" class="btn btn-sm btn-ghost" data-swap-slot="' + (slot === 'a' ? 'b' : 'a') + '" title="Move to ' + slotLabel(slot === 'a' ? 'b' : 'a') + '">' +
@@ -168,12 +166,6 @@
     const search = ($('player-search') || {}).value || '';
     const list = state.players.filter(function (p) { return matchesQuery(p, search); });
     const total = state.players.length;
-    const countEl = $('player-count');
-    if (countEl) {
-      countEl.textContent = search.trim()
-        ? (list.length + ' / ' + total + ' account' + (total === 1 ? '' : 's'))
-        : (total + ' account' + (total === 1 ? '' : 's'));
-    }
     const empty = $('player-directory-empty');
     if (!list.length) {
       box.innerHTML = '';
@@ -194,7 +186,7 @@
       const inA = p.steamid64 === aSid;
       const inB = p.steamid64 === bSid;
       return '<div class="player-row' + (inA || inB ? ' in-slot' : '') + '" data-player-id="' + Q.esc(p.steamid64) + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' +
-        avatar(p, 34) +
+        avatar(p, 38) +
         '<div class="player-row-main"><strong class="name-with-level"><a href="' + profileUrl(p) + '">' + Q.esc(Q.nameOf(p)) + '</a>' + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
         '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></div>' +
         '<div class="player-row-actions">' +
