@@ -429,6 +429,7 @@ assert ".home-cta-lowered { padding-top: 10px; }" in home_css
 assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
 assert "#free-cta.home-cta-user .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }" in home_css
 assert ".home-access-wrap { width: fit-content; max-width: 100%; margin-left: 0; margin-right: auto; }" in home_css
+assert "#live-counts { position: relative; top: 10px; margin-top: 26px;" in home_css
 assert ".access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700;" in home_css
 assert "@media (max-width: 480px) { .home-access-box { gap: 8px; } .home-access-box .btn { flex: 1 0 100%; } }" in home_css
 # "What is Queued?" FAQ: approved human copy (no hyphens or dashes), no origin tiles.
