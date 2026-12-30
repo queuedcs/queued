@@ -223,8 +223,8 @@ assert "browserKind" not in lobby_js
 home_html = text("static/index.html")
 for needle in (
     'class="card faq-client-card"', '<strong class="faq-no">NO!</strong>',
-    "Queued runs in your browser with no EXE, installer or separate client.",
-    "You only need Steam and Counter-Strike 2 to play matches, and the site can also be opened in its own browser window.",
+    "Queued runs in your browser with no EXE, installer, kernel client or separate anti-cheat.",
+    "You only need Steam, Counter-Strike 2 and a browser to play matches, and the site can also be opened in its own browser window.",
     'id="faq-open-webapp"', ">Open web app</button>", 'class="faq-client-action"',
 ):
     assert needle in home_html, "index.html FAQ client card missing " + needle

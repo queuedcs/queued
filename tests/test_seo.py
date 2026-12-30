@@ -227,6 +227,82 @@ for bad in ("01 / ", "02 / ", "03 / "):
 assert ".section-head .how-title { font-size: clamp(23px, 2.6vw, 34px);" in home_css
 print("home heading copy + unnumbered container titles: ok")
 
+# Home sections audit (only How it works, CS2 solo queue, Membership and FAQ):
+# copy must match the live product rules and the audited How It Works guide.
+how_solo = home[home.index('<div class="eyebrow">How it works</div>'):home.index('<div class="eyebrow">Season rewards</div>')]
+for needle in (
+    "one unified ladder with NA, EU and Asia leaderboard views",
+    "enter an access code from the creator, staff, or a verified player",
+    "Server-reported match stats",
+    "seasonal skin rewards for the top 10 of the ladder",
+    "all within 3,000 ELO of one another",
+    "locks to your best-ping region (NA, EU or Asia)",
+    "lowest average ping from recent player measurements",
+    "The game server confirms results and stats",
+    "ten-map pool until two remain",
+    "starts on the T side",
+):
+    assert needle in how_solo, "home How it works / CS2 solo queue missing verified rule: " + needle
+for old in (
+    "Full match stats",
+    "seasonal skin rewards for the top of the ladder",
+    "picks the lowest average ping DatHost location for each match",
+    "Queued supports NA, EU and Asia queue regions with one account and ELO",
+):
+    assert old not in how_solo, "home How it works / CS2 solo queue still has outdated copy: " + old
+
+membership = home[home.index('<div class="eyebrow">Membership</div>'):home.index('<div class="eyebrow">FAQ</div>')]
+for needle in (
+    "top-10 seasonal skin rewards",
+    "accepted-friend slot in your lobby with lobby voice",
+    "paid-tenure tier badge on your profile and the ladder",
+    "Duo queue is currently paused while solo 5v5 matchmaking is being finalized.",
+    "When Plus is on sale, billing runs through Stripe",
+):
+    assert needle in membership, "home Membership missing verified copy: " + needle
+for old in (
+    "full match stats",
+    "seasonal rewards, and .rip stat links",
+    "Duo queue is temporarily disabled",
+    "Paid through Stripe; we never see or store your card details.",
+):
+    assert old not in membership, "home Membership still has outdated copy: " + old
+
+faq_sec = home[home.index('<div class="eyebrow">FAQ</div>'):home.index('</section>', home.index('<div class="eyebrow">FAQ</div>'))]
+assert faq_sec.count('itemprop="mainEntity"') == 6, "home FAQ should keep 6 schema questions"
+for needle in (
+    "ranked matchmaking platform",
+    "server-confirmed stats and ELO",
+    "locks your queue region to your best-ping region (NA, EU or Asia)",
+    "all within 3,000 ELO of one another",
+    "everyone has 30 seconds to accept",
+    "ten-map pool until two maps remain",
+    "starts T side",
+    "inviting one accepted friend into your lobby, lobby voice and a paid-tenure tier badge",
+    "when Plus is on sale, billing runs through Stripe",
+    "three queue regions — NA, EU and Asia — and locks you to your best-ping region",
+    "The map pool is Mirage, Inferno, Nuke, Ancient, Anubis, Dust II, Train, Overpass, Cache and Cobblestone",
+    "duo queue is currently paused",
+    "ELO never drops below 100",
+    "draws are 0 ELO",
+    "from Recruit at 1,000 to Supreme at 15,000",
+    "same ELO · paused",
+    "ELO floor 100",
+    "kernel client or separate anti-cheat",
+    "Steam, Counter-Strike 2 and a browser",
+):
+    assert needle in faq_sec, "home FAQ missing verified copy: " + needle
+for old in (
+    "pick NA, EU or Asia as your queue region",
+    "Optional Queued Plus is available through Stripe",
+    "Card details are handled by Stripe and never stored by Queued.",
+    "no EXE, installer or separate client",
+    "The solo map pool includes",
+):
+    assert old not in faq_sec, "home FAQ still has outdated copy: " + old
+assert faq_sec.count('title="Tier ') == 15, "home ELO chart should keep all 15 rank tiers"
+print("home sections audit (How it works, CS2 solo queue, Membership, FAQ): ok")
+
 # 2. Public content pages have their own metadata; app pages are noindex.
 hiw = (ROOT / "static" / "how-it-works.html").read_text(encoding="utf-8")
 assert 'rel="canonical" href="https://www.queuedcs.com/how-it-works"' in hiw
