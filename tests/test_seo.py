@@ -428,6 +428,8 @@ assert ".home-cta-centered { display: flex; justify-content: center; text-align:
 assert ".home-cta-lowered { padding-top: 10px; }" in home_css
 assert "#free-cta.home-cta-user { padding-top: 26px; }" in home_css
 assert "#free-cta.home-cta-user .pill { max-width: 100%; padding: 9px 16px; font-size: 15px; line-height: 1.1; letter-spacing: .1em; }" in home_css
+assert ".access-box-label { font-family: var(--font-display); font-size: 14px; font-weight: 700;" in home_css
+assert "@media (max-width: 480px) { .home-access-box { gap: 8px; } .home-access-box .btn { flex: 1 0 100%; } }" in home_css
 # "What is Queued?" FAQ: approved human copy (no hyphens or dashes), no origin tiles.
 origin_p1 = "Queued is a CS2 solo queue ranked matchmaking platform that runs on invite access codes. Players sign in with Steam, unlock queueing with a verified players access code, and play ranked 5v5 matches with stats and ELO confirmed by game servers."
 origin_p2 = "Queued is a small group project. We are people who care about the game and the community around it. Queuedcs is creating better experiences for players: matches that feel fair, honest transparency, a place to connect with similar players, gain rewards grinding and gaining ELO."

@@ -110,17 +110,22 @@
     u = u || {};
     opts = opts || {};
     if (u.canVouch && u.accessCode) {
-      const shareNote = opts.home
-        ? '<div class="access-voucher">' +
+      if (opts.home) {
+        return '<div class="invite-box access-box home-access-box">' +
+            '<span class="access-box-label">YOUR ACCESS CODE</span>' +
+            '<span class="code-box">' + Q.esc(u.accessCode) + '</span>' +
+            '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(u.accessCode) + '">Copy code</button>' +
+          '</div>' +
+          '<div class="access-preview home-access-note">' +
             '<span class="tiny muted">Share with players you trust. They enter it to Play &amp; unlock queueing.</span>' +
             '<strong class="access-voucher-note">You are recorded as their voucher.</strong>' +
-          '</div>'
-        : '<span class="tiny muted">Share this with people you trust. They enter it on Play to unlock queueing, and you are recorded as their voucher.</span>';
+          '</div>';
+      }
       return '<div class="invite-box access-box">' +
         '<span class="tiny muted">YOUR ACCESS CODE</span>' +
         '<span class="code-box">' + Q.esc(u.accessCode) + '</span>' +
         '<button class="btn btn-sm" type="button" data-copy-code="' + Q.esc(u.accessCode) + '">Copy code</button>' +
-        shareNote + '</div>';
+        '<span class="tiny muted">Share this with people you trust. They enter it on Play to unlock queueing, and you are recorded as their voucher.</span></div>';
     }
     if (u.canMatchmake) {
       return '<div class="invite-box access-box">' +
