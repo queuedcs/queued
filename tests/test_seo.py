@@ -1,5 +1,6 @@
 """SEO + social link-preview integration: Open Graph/Twitter tags, OG image, robots,
 sitemap, dynamic profile meta/SSR, canonical host redirects and verification meta."""
+import json
 import re
 import shutil
 import sys
@@ -421,13 +422,24 @@ print("free CS2 skins SEO copy + keywords across pages: ok")
 assert "Frames and backgrounds change how your profile looks" not in (ROOT / "static" / "shop.html").read_text(encoding="utf-8")
 # Shop: two gold/yellow background cosmetics + centered cosmetic cards.
 db_src = (ROOT / "db.py").read_text(encoding="utf-8")
-for needle in ('"bg-gilded", "Gilded Grid", "background"', '"bg-amber", "Amber Forge", "background"'):
-    assert needle in db_src, "db.py missing gold background cosmetic " + needle
+for needle in ('"bg-gilded", "Gilded Grid", "background"', '"bg-amber", "Amber Forge", "background"',
+               '"bg-nebula", "Nebula Drift", "background", "paid", 99',
+               '"bg-neon", "Neon Horizon", "background", "paid", 99'):
+    assert needle in db_src, "db.py missing background cosmetic " + needle
 shop_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
-for needle in (".bg-gilded {", ".bg-amber {", ".cos-body { padding: 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }"):
+for needle in (".bg-gilded {", ".bg-amber {", ".bg-nebula {", ".bg-neon {",
+               "@keyframes bgNebulaDrift", "@keyframes bgNeonBreathe",
+               ".bg-nebula, .bg-neon { animation: none; }",
+               ".cos-body { padding: 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }"):
     assert needle in shop_css, "app.css missing shop/background style " + needle
 profile_src = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
-assert "'bg-gilded', 'bg-amber'" in profile_src, "profile.js background whitelist missing new gold backgrounds"
+assert "'bg-nebula', 'bg-neon'" in profile_src, "profile.js background whitelist missing new paid backgrounds"
+assert "'bg-gilded', 'bg-amber'" in profile_src, "profile.js background whitelist missing gold backgrounds"
+shop_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
+shop_prices = json.loads((ROOT / "owner" / "cosmetic_prices.json").read_text(encoding="utf-8"))
+assert shop_links.get("bg-nebula", "").startswith("https://buy.stripe.com/") and shop_links.get("bg-neon", "").startswith("https://buy.stripe.com/")
+assert shop_prices.get("bg-nebula", "").startswith("price_") and shop_prices.get("bg-neon", "").startswith("price_")
+print("new purchasable backgrounds (Nebula Drift, Neon Horizon): catalog + links + prices: ok")
 forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas." in forum_html
 assert ">Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas.</p>" in forum_html
@@ -456,13 +468,15 @@ assert "Rank badges glow from Tier 8" not in lb_js and "Win or loss streaks of" 
 assert ".scene-bar { display: flex; align-items: center; justify-content: center;" in home_css
 assert ".lobby-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;" in home_css
 assert "<h2>Queued matchmaking</h2>" in home and "CS2 matchmaking with real server results" not in home
-assert '<span class="season-awards-text">Season awards are gifted at end of season.</span>' in home
+assert '<span class="season-awards-text">Season awards are gifted at end of season</span>' in home
+assert "Season awards are gifted at end of season.</span>" not in home
 assert "season-awards-icon" in home and ".season-awards-note { display: flex; align-items: center; justify-content: center;" in home_css
 assert "Season One · awards are gifted at end of season." not in home
 lb_js_rewards = (ROOT / "static" / "js" / "leaderboard.js").read_text(encoding="utf-8")
 assert '<div class="panel-head panel-head-rewards"><h3>Season rank rewards</h3>' in lb_js_rewards
 assert '<div class="season-awards-note"><span class="season-awards-icon" aria-hidden="true">' in lb_js_rewards
-assert '<span class="season-awards-text">Season awards are gifted at end of season.</span></div>' in lb_js_rewards
+assert '<span class="season-awards-text">Season awards are gifted at end of season</span></div>' in lb_js_rewards
+assert "Season awards are gifted at end of season.</span>" not in lb_js_rewards
 assert "' · Top 10</span></div>'" in lb_js_rewards
 assert "panel-title-sub" not in lb_js_rewards and "panel-title-sub" not in home_css
 assert ".panel-head-rewards { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }" in home_css

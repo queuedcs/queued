@@ -118,9 +118,11 @@ print("integration config flags + secret non-exposure + payment-link webhook gat
 
 # 3b. Shop link catalog: all paid cosmetics mapped to the owner's Stripe Payment Links by price tier.
 shop_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
-assert len(shop_links) == 15, shop_links
+assert len(shop_links) == 17, shop_links
 expected_links = {
     "bg-pulse": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
+    "bg-nebula": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
+    "bg-neon": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
     "badge-founder": "https://buy.stripe.com/8x2fZi6Cy47cfM22GqeAg02",
     "frame-lumen-steel": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
     "frame-lumen-green": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",

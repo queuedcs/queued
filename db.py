@@ -519,6 +519,8 @@ DEFAULT_COSMETICS = [
     ("badge-veteran", "25 Matches", "badge", "free", 0, "Complete 25 platform matches", "badge-veteran", 22),
     ("badge-solo", "Lone Wolf", "badge", "free", 0, "10 solo queue matches", "badge-solo", 23),
     ("bg-pulse", "Pulse Grid", "background", "paid", 99, "Animated blue pulse banner", "bg-pulse", 30),
+    ("bg-nebula", "Nebula Drift", "background", "paid", 99, "Deep violet nebula with drifting starlight", "bg-nebula", 31),
+    ("bg-neon", "Neon Horizon", "background", "paid", 99, "Synthwave sunset grid with neon glow", "bg-neon", 32),
     ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Animated ice-light avatar frame", "frame-aurora", 31),
     ("badge-founder", "Founder", "badge", "paid", 199, "Early Queued supporter badge", "badge-founder", 32),
     ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Pulsing blue light frame", "frame-lumen-blue", 33),
@@ -777,7 +779,7 @@ def init_db() -> None:
         conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Shifting holographic edge' WHERE id='frame-corner' AND name='Corner Brackets'")
         conn.execute("UPDATE cosmetics SET name='25 Matches', description='Complete 25 platform matches' WHERE id='badge-veteran' AND name='Veteran'")
         for cid, cents in {
-            "bg-pulse": 99, "frame-aurora": 299, "badge-founder": 199,
+            "bg-pulse": 99, "bg-nebula": 99, "bg-neon": 99, "frame-aurora": 299, "badge-founder": 199,
             "frame-lumen-blue": 199, "frame-lumen-ice": 199, "frame-lumen-gold": 299,
             "frame-lumen-steel": 99, "frame-lumen-red": 199, "frame-lumen-purple": 199,
             "frame-lumen-green": 99, "frame-lumen-amber": 99, "frame-mono": 299,

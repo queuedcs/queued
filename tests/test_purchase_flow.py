@@ -86,6 +86,8 @@ with db.connect() as conn:
     )}
 print("paid catalog:", paid)
 assert paid["bg-pulse"] == ("background", 99)
+assert paid["bg-nebula"] == ("background", 99)
+assert paid["bg-neon"] == ("background", 99)
 assert paid["frame-lumen-blue"] == ("frame", 199)
 assert paid["badge-founder"] == ("badge", 199)
 
@@ -105,6 +107,8 @@ print("invalid/expired Stripe signatures rejected: ok")
 # 2. Successful Payment Link purchases add the exact item to inventory.
 for eid, cid, amount in (
     ("evt_buy_bg", "bg-pulse", 99),
+    ("evt_buy_nebula", "bg-nebula", 99),
+    ("evt_buy_neon", "bg-neon", 99),
     ("evt_buy_frame", "frame-lumen-blue", 199),
     ("evt_buy_badge", "badge-founder", 199),
 ):
@@ -120,7 +124,7 @@ for eid, cid, amount in (
 with db.connect() as conn:
     u = app.user_public(conn, SID, private=True)
     print("inventory after purchases:", sorted(u["ownedCosmetics"]))
-    assert {"bg-pulse", "frame-lumen-blue", "badge-founder"}.issubset(set(u["ownedCosmetics"]))
+    assert {"bg-pulse", "bg-nebula", "bg-neon", "frame-lumen-blue", "badge-founder"}.issubset(set(u["ownedCosmetics"]))
 
 # Duplicate webhook delivery is idempotent (no second inventory row / event).
 dup = post_webhook(link_buy("evt_buy_bg", "bg-pulse", 99))
