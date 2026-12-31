@@ -96,7 +96,7 @@ try:
     for needle in ("official-banner", "official-verified",
                    "official-link-grid", "official-promo-grid", "Queue up", "How it works",
                    "/how-it-works", "/leaderboard", "/forum", "/friends", "/shop", "/upgrade", "/support",
-                   "Season rewards", "Counter-Strike 2 skin rewards", "Official Queued company profile"):
+                   "Queued on Discord.", "https://discord.gg/Wc38gUtye", "Join Discord", "official-promo-discord", "Official Queued company profile"):
         assert needle in official_js, "profile.js official profile missing " + needle
     assert 'class="btn btn-lg btn-primary official-queue-btn" href="/lobby">Queue up</a>' in official_js
     assert 'btn-ghost" href="/how-it-works">How it works' not in official_js, "How it works button must not be in the official hero header"
@@ -105,6 +105,7 @@ try:
     normal_js = profile_js[profile_js.index("function render(p)"):]
     assert "admin-badge" not in normal_js, "Admin banner must only render on the official Queuedcs profile"
     for forbidden in ("Overall record", "statCard(", "ELO &amp; radar", "Match history", "profile-layout", "p.elo",
+                      "Season rewards", "Top 10. Real CS2 skins.", "Counter-Strike 2 skin rewards", "official-promo-rewards",
                       "official-story", "official-pillars", "official-spec-grid", "What is Queued",
                       "Community first. Trust, honesty, clarity.", "Verified by Steam", "Vouched access",
                       "Captains pick the map", "Confirmed by the server"):
@@ -115,7 +116,7 @@ try:
 
     css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
     for needle in (".official-banner {", ".official-emblem-q", ".official-head {", ".official-verified {",
-                   ".official-link-grid {", ".official-promo-grid {", ".official-promo-rewards",
+                   ".official-link-grid {", ".official-promo-grid {", ".official-promo-discord",
                    ".official-promo-yt", ".admin-badge {", ".admin-badge svg {", '@media (max-width: 720px)',
                    "@media (prefers-reduced-motion: reduce)"):
         assert needle in css, "app.css missing official profile style " + needle

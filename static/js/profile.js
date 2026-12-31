@@ -246,7 +246,8 @@
     bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l9-12h-6.5L13 2Z"/></svg>',
     support: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.6 2.6 0 1 1 4.3 2c-.9.6-1.4 1-1.4 2"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>',
     trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 5H4.5v1A3.5 3.5 0 0 0 8 9.5"/><path d="M16 5h3.5v1A3.5 3.5 0 0 1 16 9.5"/><path d="M12 12v4"/><path d="M9 20h6"/><path d="M10 16h4v4h-4z"/></svg>',
-    youtube: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/></svg>'
+    youtube: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/></svg>',
+    discord: SOCIAL_ICONS.discord
   };
 
   // Dedicated company profile for the official Queued account (server-flagged isOfficial).
@@ -284,6 +285,13 @@
           '<a class="btn btn-sm" href="/forum">Open the forum ↗</a>' +
           '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.chat + '</span>' +
         '</section>';
+    const discordPromo = '<section class="official-promo official-promo-discord">' +
+      '<div class="eyebrow">Community</div>' +
+      '<h3>Queued on Discord.</h3>' +
+      '<p>Queue Nights, beta codes, bug reports and feedback with the community.</p>' +
+      '<a class="btn btn-sm" href="https://discord.gg/Wc38gUtye" target="_blank" rel="noopener noreferrer">Join Discord ↗</a>' +
+      '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.discord + '</span>' +
+    '</section>';
     return '' +
       '<div class="official-banner">' +
         '<div class="official-copy">' +
@@ -337,13 +345,7 @@
           '</div>' +
         '</section>' +
         '<div class="official-promo-grid">' +
-          '<section class="official-promo official-promo-rewards">' +
-            '<div class="eyebrow">Season rewards</div>' +
-            '<h3>Top 10. Real CS2 skins.</h3>' +
-            '<p>Finish a season on the leaderboard\'s top 10 to earn Counter-Strike 2 skin rewards.</p>' +
-            '<a class="btn btn-sm" href="/leaderboard">View leaderboard</a>' +
-            '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.trophy + '</span>' +
-          '</section>' +
+          discordPromo +
           youtubePromo +
         '</div>' +
       '</div>';
