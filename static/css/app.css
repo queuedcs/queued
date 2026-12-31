@@ -922,22 +922,26 @@ tbody tr:hover { background: var(--accent-soft); }
 /* Level 8 only: golden swipe shine ON TOP of the cube and number, everywhere it appears. */
 .rank-level.rank-t8 .rank-level-cube::after {
   content: ""; position: absolute; inset: -20% -70%; pointer-events: none; z-index: 3;
-  background: linear-gradient(112deg,
-    transparent 34%,
-    rgba(255, 244, 200, .22) 43%,
-    rgba(255, 252, 238, .88) 50%,
-    rgba(255, 244, 200, .28) 56%,
-    transparent 66%);
+  background:
+    linear-gradient(112deg, transparent 25%, rgba(255, 240, 196, .14) 37%, transparent 45%),
+    linear-gradient(112deg,
+      transparent 41%,
+      rgba(255, 242, 205, .10) 45%,
+      rgba(255, 250, 232, .38) 48%,
+      rgba(255, 255, 255, .94) 50%,
+      rgba(255, 250, 232, .36) 52%,
+      rgba(255, 242, 205, .10) 55%,
+      transparent 59%);
   clip-path: none;
-  transform: translateX(-130%) skewX(-16deg);
-  animation: level8Shine 3.8s ease-in-out infinite;
+  transform: translateX(-135%) skewX(-16deg);
+  animation: level8Shine 6.8s ease-in-out infinite;
   will-change: transform, opacity;
 }
 @keyframes level8Shine {
-  0%, 45% { transform: translateX(-130%) skewX(-16deg); opacity: 0; }
-  54% { opacity: 1; }
-  84% { transform: translateX(125%) skewX(-16deg); opacity: 1; }
-  94%, 100% { transform: translateX(125%) skewX(-16deg); opacity: 0; }
+  0%, 38% { transform: translateX(-135%) skewX(-16deg); opacity: 0; }
+  47% { opacity: 1; }
+  78% { transform: translateX(130%) skewX(-16deg); opacity: 1; }
+  87%, 100% { transform: translateX(130%) skewX(-16deg); opacity: 0; }
 }
 /* Compact level cubes for cards, lists, tables and stages. */
 .rank-level-md { width: 56px; height: 58px; padding: 2px; clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px); }

@@ -91,7 +91,8 @@ t8 = css[css.index(".rank-level.rank-t8 {"):css.index(".rank-level-md {")]
 assert "drop-shadow(0 0 7px" in t8 and "drop-shadow(0 0 18px" in t8
 assert ".rank-level.rank-t8 .rank-level-cube {" in t8 and "background: linear-gradient" in t8
 assert ".rank-level.rank-t8 .rank-level-cube::after {" in t8
-assert "z-index: 3;" in t8 and "animation: level8Shine 3.8s ease-in-out infinite;" in t8
+assert "z-index: 3;" in t8 and "animation: level8Shine 6.8s ease-in-out infinite;" in t8
+assert "rgba(255, 255, 255, .94) 50%" in t8 and "rgba(255, 240, 196, .14) 37%" in t8
 assert "@keyframes level8Shine {" in css
 assert "animation: none; opacity: 1; transform: translateX(0) skewX(-16deg);" in css
 
