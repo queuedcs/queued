@@ -1778,7 +1778,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .voice-setup-panel > p.tiny { font-size: 13.23px; line-height: 1.4; }
 .voice-setup-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9.2px; margin: 13.8px 0; }
 .voice-setup-status > div {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 3.45px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3.45px;
   padding: 9.2px 11.5px; border: 1px solid var(--line); border-radius: 10.35px; background: var(--bg-2); min-width: 0;
 }
 .voice-setup-status .tiny { font-size: 12.08px; }

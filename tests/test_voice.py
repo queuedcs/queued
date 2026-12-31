@@ -243,6 +243,7 @@ for needle in (
     ".voice-setup-panel h2 { margin: 2.3px 0 5.75px; font-size: clamp(25.3px, 3.1625vw, 33.35px);",
     ".voice-setup-panel > p.tiny { font-size: 13.23px;",
     "gap: 9.2px; margin: 13.8px 0; }",
+    ".voice-setup-status > div {\n  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3.45px;",
     "padding: 9.2px 11.5px; border: 1px solid var(--line); border-radius: 10.35px;",
     ".voice-setup-panel select { padding: 8.05px 10.35px; font-size: 14.95px; border-radius: 6.9px; }",
     ".voice-setup-panel .btn { padding: 9.2px 14.95px; min-height: 43.7px; font-size: 14.95px;",
