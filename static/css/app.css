@@ -2043,6 +2043,17 @@ tbody tr:hover { background: var(--accent-soft); }
 :is(#season-strip, #season-play, #season-panel) .season-dates { color: var(--text-2); }
 :is(#season-strip, #season-play, #season-panel) .season-clock-label { color: var(--gold); letter-spacing: .24em; }
 :is(#season-strip, #season-play, #season-panel) .season-count { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 32%, transparent)); }
+/* Home + Leaderboard "Starts" label: bigger and closer to the "January 2027" gold display style. */
+:is(#season-strip, #season-panel) .season-clock-label {
+  font-size: clamp(16px, 1.55vw, 21px); font-weight: 700; letter-spacing: .12em; line-height: 1.1;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 28%, transparent));
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  :is(#season-strip, #season-panel) .season-clock-label {
+    background-image: linear-gradient(180deg, #fff2cb 0%, #eac97f 46%, var(--gold) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  }
+}
 :is(#season-strip, #season-play, #season-panel) .season-clock::before {
   content: ""; position: absolute; right: -26px; top: 50%; width: 190px; height: 190px; margin-top: -95px; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--gold) 26%, transparent) 0%, transparent 68%);
@@ -2071,6 +2082,13 @@ tbody tr:hover { background: var(--accent-soft); }
   }
 }
 [data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-count { filter: none; }
+[data-theme="light"] :is(#season-strip, #season-panel) .season-clock-label { filter: none; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  [data-theme="light"] :is(#season-strip, #season-panel) .season-clock-label {
+    background-image: linear-gradient(180deg, #9a7728 0%, #7a5c17 55%, #6b4f12 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+}
 [data-theme="light"] :is(#season-strip, #season-play, #season-panel) .season-clock::before { background: radial-gradient(circle, rgba(200, 165, 94, .22) 0%, transparent 68%); }
 @media (prefers-reduced-motion: reduce) {
   :is(#season-strip, #season-play, #season-panel) .season-banner::before, :is(#season-strip, #season-play, #season-panel) .season-banner::after, :is(#season-strip, #season-play, #season-panel) .season-kicker::before { animation: none; }

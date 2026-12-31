@@ -169,7 +169,18 @@ for needle in (
     "#season-panel .season-banner::after { display: block; animation: seasonSheen 6.8s ease-in-out infinite; }",
 ):
     assert needle in home_css, "leaderboard season banner should only swipe: missing " + needle
-print("home + Play + Leaderboard Season One banner styles (home static, leaderboard swipe only): ok")
+# Home + Leaderboard "Starts" label: bigger and gold-gradient like the date below it.
+label_start = home_css.index(":is(#season-strip, #season-panel) .season-clock-label {")
+label_block = home_css[label_start:home_css.index("}", label_start)]
+for needle in ("font-size: clamp(16px, 1.55vw, 21px)", "font-weight: 700", "letter-spacing: .12em", "line-height: 1.1"):
+    assert needle in label_block, "app.css missing bigger Starts label style " + needle
+for needle in (
+    "@supports ((-webkit-background-clip: text) or (background-clip: text)) {\n  :is(#season-strip, #season-panel) .season-clock-label {",
+    '[data-theme="light"] :is(#season-strip, #season-panel) .season-clock-label { filter: none; }',
+    '[data-theme="light"] :is(#season-strip, #season-panel) .season-clock-label {\n    background-image: linear-gradient(180deg, #9a7728 0%, #7a5c17 55%, #6b4f12 100%);',
+):
+    assert needle in home_css, "app.css missing Starts label gold gradient style: " + needle
+print("home + Play + Leaderboard Season One banner styles (home static, leaderboard swipe only) + bigger Starts label: ok")
 
 # Home hero lead: keyword-rich phrasing with solo queue ranking, Steam sign-in,
 # access code from a verified player's profile and the one-match queue code reward.
