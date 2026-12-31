@@ -174,7 +174,19 @@
     }
   }
 
+  function renderMatchCount() {
+    const el = $('beta-hero-status');
+    if (!el) return;
+    const counts = Q.session && Q.session.config && Q.session.config.counts;
+    const matches = counts ? Number(counts.matches) : NaN;
+    if (!Number.isFinite(matches)) return;
+    el.textContent = matches === 0
+      ? '0 matches played so far - help us start the ladder for real.'
+      : matches + ' real match' + (matches === 1 ? '' : 'es') + ' played so far - help us fill the next queue night.';
+  }
+
   Q.ready.then(function () {
+    renderMatchCount();
     renderAccess();
     initRsvpForm();
   });

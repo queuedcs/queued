@@ -254,7 +254,7 @@ for needle in (
     "20:00 CET", "01:00 UTC Sunday", "13:00 UTC",
     'id="beta-access-panel"', 'id="beta-rsvp-form"', 'id="beta-name"', 'id="beta-contact"',
     'id="beta-region"', 'id="beta-window"', 'id="beta-timezone"', 'id="beta-source"', 'id="beta-note"',
-    'id="beta-gear"', 'id="beta-website"', 'id="beta-rsvp-success"',
+    'id="beta-gear"', 'id="beta-website"', 'id="beta-rsvp-success"', 'id="beta-hero-status"',
     'value="jan16-eu"', 'value="jan16-na"', 'value="jan17-asia"', 'value="jan23-next"',
     'name="website"', "No fake matches. No fake players.",
 ):
@@ -274,6 +274,7 @@ for needle in (
     "/api/referral", "/api/beta/rsvp", "beta-code-input", "beta-code-submit", "beta-access-panel",
     "beta-rsvp-form", "beta-rsvp-success", "Q.steamButton('Sign in with Steam', '/beta')",
     "WINDOW_LABELS", "jan16-eu", "jan17-asia", "jan23-next", "has_gear", "website",
+    "renderMatchCount", "beta-hero-status",
 ):
     assert needle in beta_js, "beta.js missing " + needle
 
