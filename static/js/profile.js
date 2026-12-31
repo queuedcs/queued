@@ -417,7 +417,7 @@
       root.innerHTML = officialProfileHtml(p, name, actionsHtml);
     } else {
     const bgUrl = p.backgroundUrl || '';
-    const bg = ['bg-grid', 'bg-vector', 'bg-deep', 'bg-pulse', 'bg-gilded', 'bg-amber', 'bg-nebula', 'bg-neon'].indexOf(p.background) >= 0 ? p.background : 'bg-grid';
+    const bg = ['bg-grid', 'bg-vector', 'bg-deep', 'bg-pulse', 'bg-gilded', 'bg-amber', 'bg-nebula', 'bg-gold-pulse'].indexOf(p.background) >= 0 ? p.background : 'bg-grid';
     const rep = p.reputation || { count: 0, average: 0, tags: {} };
     const frame = /^frame-[a-z0-9-]{1,40}$/.test(String(p.frame || '')) ? p.frame : 'frame-none';
     if (/^#[0-9a-fA-F]{6}$/.test(p.accent || '')) root.style.setProperty('--accent', p.accent);

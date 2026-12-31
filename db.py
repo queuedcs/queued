@@ -520,7 +520,7 @@ DEFAULT_COSMETICS = [
     ("badge-solo", "Lone Wolf", "badge", "free", 0, "10 solo queue matches", "badge-solo", 23),
     ("bg-pulse", "Pulse Grid", "background", "paid", 99, "Animated blue pulse banner", "bg-pulse", 30),
     ("bg-nebula", "Nebula Drift", "background", "paid", 99, "Deep violet nebula with drifting starlight", "bg-nebula", 31),
-    ("bg-neon", "Neon Horizon", "background", "paid", 99, "Synthwave sunset grid with neon glow", "bg-neon", 32),
+    ("bg-gold-pulse", "Gold Pulse", "background", "paid", 99, "Pulsing gold grid with warm glow", "bg-gold-pulse", 32),
     ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Animated ice-light avatar frame", "frame-aurora", 31),
     ("badge-founder", "Founder", "badge", "paid", 199, "Early Queued supporter badge", "badge-founder", 32),
     ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Pulsing blue light frame", "frame-lumen-blue", 33),
@@ -779,13 +779,20 @@ def init_db() -> None:
         conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Shifting holographic edge' WHERE id='frame-corner' AND name='Corner Brackets'")
         conn.execute("UPDATE cosmetics SET name='25 Matches', description='Complete 25 platform matches' WHERE id='badge-veteran' AND name='Veteran'")
         for cid, cents in {
-            "bg-pulse": 99, "bg-nebula": 99, "bg-neon": 99, "frame-aurora": 299, "badge-founder": 199,
+            "bg-pulse": 99, "bg-nebula": 99, "bg-gold-pulse": 99, "frame-aurora": 299, "badge-founder": 199,
             "frame-lumen-blue": 199, "frame-lumen-ice": 199, "frame-lumen-gold": 299,
             "frame-lumen-steel": 99, "frame-lumen-red": 199, "frame-lumen-purple": 199,
             "frame-lumen-green": 99, "frame-lumen-amber": 99, "frame-mono": 299,
             "frame-void-glow": 99, "frame-void": 99, "frame-white": 99,
         }.items():
             conn.execute("UPDATE cosmetics SET price_cents=? WHERE id=?", (cents, cid))
+        # Retired Neon Horizon placeholder (never sold): replace with Gold Pulse.
+        conn.execute(
+            """DELETE FROM cosmetics WHERE id='bg-neon'
+               AND NOT EXISTS (SELECT 1 FROM user_cosmetics WHERE cosmetic_id='bg-neon')"""
+        )
+        conn.execute("UPDATE cosmetics SET active=0 WHERE id='bg-neon'")
+        conn.execute("UPDATE users SET background='bg-gold-pulse' WHERE background='bg-neon'")
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('announcement', '')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('server_addr', '')")

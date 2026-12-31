@@ -712,23 +712,21 @@ tbody tr:hover { background: var(--accent-soft); }
   background-position: 0% 50%;
   animation: bgNebulaDrift 18s ease-in-out infinite alternate;
 }
-.bg-neon {
+.bg-gold-pulse {
   background:
-    radial-gradient(24% 36% at 50% 53%, #fff4c4 0 18%, rgba(255, 185, 96, .95) 28%, rgba(255, 92, 164, .78) 46%, transparent 74%),
-    linear-gradient(180deg, transparent 0 54%, rgba(255, 92, 190, .2) 56%, rgba(104, 240, 255, .2) 58%, transparent 62%),
-    linear-gradient(180deg, #060316 0%, #150636 38%, #2a0b49 54%, rgba(9, 9, 30, 0) 62%),
-    repeating-linear-gradient(90deg, rgba(104, 240, 255, .34) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(0deg, rgba(255, 88, 190, .38) 0 1px, transparent 1px 13px),
-    linear-gradient(180deg, #050310 0%, #09061c 54%, #060a1c 100%);
-  animation: bgNeonBreathe 7.5s ease-in-out infinite;
+    radial-gradient(110% 150% at 50% 50%, rgba(239, 212, 138, .12), transparent 62%),
+    linear-gradient(rgba(213, 179, 108, .38) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(213, 179, 108, .38) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(120deg, #241c0c, #0b0905);
+  animation: bgGoldPulse 6.5s ease-in-out infinite;
 }
 @keyframes bgNebulaDrift {
   0% { background-position: 0% 50%; }
   100% { background-position: 100% 50%; }
 }
-@keyframes bgNeonBreathe {
-  0%, 100% { filter: brightness(.97) saturate(1); }
-  50% { filter: brightness(1.08) saturate(1.14); }
+@keyframes bgGoldPulse {
+  0%, 100% { filter: brightness(.98) saturate(1); }
+  50% { filter: brightness(1.1) saturate(1.06); }
 }
 .frame-aurora { border-color: var(--cyan); box-shadow: 0 0 0 2px var(--accent-soft); }
 .frame-lumen-blue, .frame-lumen-ice, .frame-lumen-gold, .frame-lumen-steel,
@@ -840,7 +838,7 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .account-chip.creator-pfp img { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(200, 165, 94, .5); }
 @media (prefers-reduced-motion: reduce) {
-  .bg-nebula, .bg-neon { animation: none; }
+  .bg-nebula, .bg-gold-pulse { animation: none; }
   .frame-lumen-blue, .frame-lumen-ice, .frame-lumen-gold, .frame-lumen-steel,
   .frame-lumen-red, .frame-lumen-purple, .frame-lumen-green, .frame-lumen-amber,
   .frame-void-glow, .frame-corner { animation: none; }

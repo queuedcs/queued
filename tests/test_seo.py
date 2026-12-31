@@ -424,22 +424,24 @@ assert "Frames and backgrounds change how your profile looks" not in (ROOT / "st
 db_src = (ROOT / "db.py").read_text(encoding="utf-8")
 for needle in ('"bg-gilded", "Gilded Grid", "background"', '"bg-amber", "Amber Forge", "background"',
                '"bg-nebula", "Nebula Drift", "background", "paid", 99',
-               '"bg-neon", "Neon Horizon", "background", "paid", 99'):
+               '"bg-gold-pulse", "Gold Pulse", "background", "paid", 99'):
     assert needle in db_src, "db.py missing background cosmetic " + needle
 shop_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
-for needle in (".bg-gilded {", ".bg-amber {", ".bg-nebula {", ".bg-neon {",
-               "@keyframes bgNebulaDrift", "@keyframes bgNeonBreathe",
-               ".bg-nebula, .bg-neon { animation: none; }",
+for needle in (".bg-gilded {", ".bg-amber {", ".bg-nebula {", ".bg-gold-pulse {",
+               "@keyframes bgNebulaDrift", "@keyframes bgGoldPulse",
+               ".bg-nebula, .bg-gold-pulse { animation: none; }",
+               "linear-gradient(rgba(213, 179, 108, .38) 1px, transparent 1px) 0 0 / 32px 32px",
                ".cos-body { padding: 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }"):
     assert needle in shop_css, "app.css missing shop/background style " + needle
+assert ".bg-neon" not in shop_css and "bgNeonBreathe" not in shop_css and '"Neon Horizon"' not in db_src
 profile_src = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
-assert "'bg-nebula', 'bg-neon'" in profile_src, "profile.js background whitelist missing new paid backgrounds"
+assert "'bg-nebula', 'bg-gold-pulse'" in profile_src, "profile.js background whitelist missing new paid backgrounds"
 assert "'bg-gilded', 'bg-amber'" in profile_src, "profile.js background whitelist missing gold backgrounds"
 shop_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
 shop_prices = json.loads((ROOT / "owner" / "cosmetic_prices.json").read_text(encoding="utf-8"))
-assert shop_links.get("bg-nebula", "").startswith("https://buy.stripe.com/") and shop_links.get("bg-neon", "").startswith("https://buy.stripe.com/")
-assert shop_prices.get("bg-nebula", "").startswith("price_") and shop_prices.get("bg-neon", "").startswith("price_")
-print("new purchasable backgrounds (Nebula Drift, Neon Horizon): catalog + links + prices: ok")
+assert shop_links.get("bg-nebula", "").startswith("https://buy.stripe.com/") and shop_links.get("bg-gold-pulse", "").startswith("https://buy.stripe.com/")
+assert shop_prices.get("bg-nebula", "").startswith("price_") and shop_prices.get("bg-gold-pulse", "").startswith("price_")
+print("new purchasable backgrounds (Nebula Drift, Gold Pulse): catalog + links + prices: ok")
 forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas." in forum_html
 assert ">Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas.</p>" in forum_html

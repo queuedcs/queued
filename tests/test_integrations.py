@@ -122,7 +122,7 @@ assert len(shop_links) == 17, shop_links
 expected_links = {
     "bg-pulse": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
     "bg-nebula": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
-    "bg-neon": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
+    "bg-gold-pulse": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
     "badge-founder": "https://buy.stripe.com/8x2fZi6Cy47cfM22GqeAg02",
     "frame-lumen-steel": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
     "frame-lumen-green": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
