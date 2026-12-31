@@ -118,11 +118,9 @@ print("integration config flags + secret non-exposure + payment-link webhook gat
 
 # 3b. Shop link catalog: all paid cosmetics mapped to the owner's Stripe Payment Links by price tier.
 shop_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
-assert len(shop_links) == 17, shop_links
+assert len(shop_links) == 15, shop_links
 expected_links = {
-    "bg-pulse": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
     "bg-nebula": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
-    "bg-gold-pulse": "https://buy.stripe.com/6oU00kbWS7jofM2ch0eAg05",
     "badge-elo-eater": "https://buy.stripe.com/8x2fZi6Cy47cfM22GqeAg02",
     "frame-lumen-steel": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
     "frame-lumen-green": "https://buy.stripe.com/aFaeVe7GC0V07fwdl4eAg04",
@@ -139,6 +137,10 @@ expected_links = {
     "frame-aurora": "https://buy.stripe.com/14AcN68KG5bg2Zg6WGeAg01",
 }
 assert shop_links == expected_links
+shop_prices = json.loads((ROOT / "owner" / "cosmetic_prices.json").read_text(encoding="utf-8"))
+assert shop_prices.get("bg-nebula", "").startswith("price_")
+for free_bg in ("bg-pulse", "bg-gold-pulse"):
+    assert free_bg not in shop_links and free_bg not in shop_prices, "free background still has purchase config: " + free_bg
 for needle in ("client_reference_id", "cosmetic_", "plus_", "Q.stripeRefUrl"):
     assert needle in text("static/js/shop.js") or needle in text("static/js/upgrade.js") or needle in text("static/js/home.js") or needle in text("static/js/api.js"), needle
 print("Stripe Payment Link mapping + client_reference_id hooks: ok")

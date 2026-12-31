@@ -291,7 +291,7 @@ def is_official_account(steamid64: str) -> bool:
 
 
 def has_full_access(steamid64: str) -> bool:
-    """Creator or operations staff: free Plus, all cosmetics, background uploads."""
+    """Creator or operations staff: free Plus and all cosmetics."""
     return is_creator(steamid64) or is_staff(steamid64)
 
 
@@ -3376,6 +3376,7 @@ class Handler(BaseHTTPRequestHandler):
                         now(),
                     ),
                 )
+                dbmod.grant_free_backgrounds(conn, steamid)
             else:
                 sets = ["last_seen_at=?"]
                 vals = [now()]
@@ -4567,9 +4568,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})
 
     def upload_background(self, conn, sid, data):
-        if not has_full_access(sid):
-            self.send_json({"error": "Background uploads are limited to the creator and staff"}, 403)
-            return
         if not rate_ok(sid, "background-upload", 5, 3600):
             self.send_json({"error": "Too many uploads. Try again later."}, 429)
             return

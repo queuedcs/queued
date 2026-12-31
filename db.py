@@ -517,9 +517,9 @@ DEFAULT_COSMETICS = [
     ("badge-first", "First Blood", "badge", "free", 0, "Played your first Queued match", "badge-first", 21),
     ("badge-veteran", "Lone Wolf", "badge", "free", 0, "Complete 25 platform matches", "badge-veteran", 22),
     ("badge-elo-eater", "Elo Eater", "badge", "paid", 199, "Paid-only gold badge with a shining swipe", "badge-elo-eater", 24),
-    ("bg-pulse", "Pulse Grid", "background", "paid", 99, "Animated blue pulse banner", "bg-pulse", 30),
+    ("bg-pulse", "Pulse Grid", "background", "free", 0, "Animated blue pulse banner", "bg-pulse", 30),
     ("bg-nebula", "Nebula Drift", "background", "paid", 99, "Deep violet nebula with drifting starlight", "bg-nebula", 31),
-    ("bg-gold-pulse", "Gold Pulse", "background", "paid", 99, "Pulsing gold grid with warm glow", "bg-gold-pulse", 32),
+    ("bg-gold-pulse", "Gold Pulse", "background", "free", 0, "Pulsing gold grid with warm glow", "bg-gold-pulse", 32),
     ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Animated ice-light avatar frame", "frame-aurora", 31),
     ("badge-founder", "Founder", "badge", "free", 0, "Early Queued supporter badge", "badge-founder", 32),
     ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Pulsing blue light frame", "frame-lumen-blue", 33),
@@ -757,6 +757,35 @@ def migrate(conn) -> None:
     conn.commit()
 
 
+def grant_free_backgrounds(conn, steamid64: str | None = None) -> int:
+    """Give every free background to a new account, or backfill all accounts.
+
+    Nebula Drift is the only paid background and is never granted here; it must
+    be purchased. Free catalog items are already usable without a row, so this
+    explicit inventory grant is safe to run more than once.
+    """
+    stamp = now()
+    if steamid64:
+        cur = conn.execute(
+            """INSERT OR IGNORE INTO user_cosmetics
+               (steamid64, cosmetic_id, acquired_at, source, source_ref)
+               SELECT ?, id, ?, 'signup', 'account created'
+               FROM cosmetics
+               WHERE active=1 AND kind='background' AND tier='free' AND id!='bg-nebula'""",
+            (steamid64, stamp),
+        )
+    else:
+        cur = conn.execute(
+            """INSERT OR IGNORE INTO user_cosmetics
+               (steamid64, cosmetic_id, acquired_at, source, source_ref)
+               SELECT u.steamid64, c.id, ?, 'signup', 'account backfill'
+               FROM users u CROSS JOIN cosmetics c
+               WHERE c.active=1 AND c.kind='background' AND c.tier='free' AND c.id!='bg-nebula'""",
+            (stamp,),
+        )
+    return cur.rowcount
+
+
 def init_db() -> None:
     # owner/ may be a read-only mount (Docker Compose). Create only when missing.
     if not DATA.exists():
@@ -789,13 +818,22 @@ def init_db() -> None:
                WHERE badge IS NULL OR trim(badge)='' OR badge IN ('badge-none','badge-solo')"""
         )
         for cid, cents in {
-            "bg-pulse": 99, "bg-nebula": 99, "bg-gold-pulse": 99, "frame-aurora": 299, "badge-elo-eater": 199,
+            "bg-nebula": 99, "frame-aurora": 299, "badge-elo-eater": 199,
             "frame-lumen-blue": 199, "frame-lumen-ice": 199, "frame-lumen-gold": 299,
             "frame-lumen-steel": 99, "frame-lumen-red": 199, "frame-lumen-purple": 199,
             "frame-lumen-green": 99, "frame-lumen-amber": 99, "frame-mono": 299,
             "frame-void-glow": 99, "frame-void": 99, "frame-white": 99,
         }.items():
             conn.execute("UPDATE cosmetics SET price_cents=? WHERE id=?", (cents, cid))
+        # Background catalog rule: every background is free and granted to
+        # players when their account is created, except Nebula Drift.
+        conn.execute(
+            """UPDATE cosmetics SET tier='free', price_cents=0
+               WHERE kind='background' AND id!='bg-nebula'"""
+        )
+        conn.execute(
+            "UPDATE cosmetics SET tier='paid', price_cents=99 WHERE id='bg-nebula'"
+        )
         # Retired Neon Horizon placeholder (never sold): replace with Gold Pulse.
         conn.execute(
             """DELETE FROM cosmetics WHERE id='bg-neon'
@@ -803,6 +841,7 @@ def init_db() -> None:
         )
         conn.execute("UPDATE cosmetics SET active=0 WHERE id='bg-neon'")
         conn.execute("UPDATE users SET background='bg-gold-pulse' WHERE background='bg-neon'")
+        grant_free_backgrounds(conn)
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now(),))
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('announcement', '')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('server_addr', '')")

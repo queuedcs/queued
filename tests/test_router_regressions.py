@@ -269,7 +269,7 @@ refund_checkout = stripe_event("evt_rr_refund_checkout", "checkout.session.compl
 assert stripe_gate.handle_event(refund_checkout)[0] == "ok"
 cosmetic_refund = stripe_event("evt_rr_cosmetic_refund", "charge.refunded", {
     "id": "ch_rr_cosmetic", "customer": "cus_rr_refund", "amount": 99, "amount_refunded": 99,
-    "refunded": True, "metadata": {"steamid64": REFUND_USER, "product": "cosmetic:bg-pulse"},
+    "refunded": True, "metadata": {"steamid64": REFUND_USER, "product": "cosmetic:bg-nebula"},
 })
 msg, st = stripe_gate.handle_event(cosmetic_refund)
 with connect() as conn:
@@ -277,7 +277,7 @@ with connect() as conn:
     sub = conn.execute("SELECT status FROM subscriptions WHERE stripe_subscription_id='sub_rr_refund'").fetchone()
     logged = conn.execute(
         "SELECT COUNT(*) FROM audit_log WHERE action='refund-kept-cosmetics' AND detail LIKE ?",
-        ("%cosmetic:bg-pulse%",),
+        ("%cosmetic:bg-nebula%",),
     ).fetchone()[0]
 print("after cosmetic refund:", msg, member, sub["status"], "logged", logged)
 assert msg == "ok" and member == "duo" and sub["status"] == "active" and logged >= 1

@@ -113,7 +113,7 @@ with db.connect() as conn:
     captured.clear()
     h.upload_background(conn, MEMBER, {"mime": "image/png", "data": png})
     print("member upload:", captured.get("status"), captured.get("obj"))
-    assert captured.get("status") == 403
+    assert captured.get("status") == 200, "regular members can upload profile backgrounds"
     captured.clear()
     h.upload_background(conn, STAFF, {"mime": "image/png", "data": png})
     print("staff upload:", captured.get("status"))
@@ -136,7 +136,8 @@ profile_js = text("static/js/profile.js")
 upgrade_js = text("static/js/upgrade.js")
 assert "isStaff" in app_js and 'class="pill staff-chip"' in app_js
 assert ".staff-chip" in css and ".cofounder-chip" not in css
-assert "p.isStaff" in profile_js and "Creator and staff only" in profile_js
+assert "p.isStaff" in profile_js and "Creator and staff only" not in profile_js
+assert "Upload your own background" in profile_js and 'id="bg-file"' in profile_js
 assert "u.isStaff" in upgrade_js and "Staff access includes every tier." in upgrade_js
 
 # Browser only: no EXE, app-window, PWA-install or device-code client artifacts/routes.

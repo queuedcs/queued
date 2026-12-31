@@ -446,8 +446,9 @@ assert "Frames and backgrounds change how your profile looks" not in (ROOT / "st
 # Shop: two gold/yellow background cosmetics + centered cosmetic cards.
 db_src = (ROOT / "db.py").read_text(encoding="utf-8")
 for needle in ('"bg-gilded", "Gilded Grid", "background"', '"bg-amber", "Amber Forge", "background"',
+               '"bg-pulse", "Pulse Grid", "background", "free", 0',
                '"bg-nebula", "Nebula Drift", "background", "paid", 99',
-               '"bg-gold-pulse", "Gold Pulse", "background", "paid", 99'):
+               '"bg-gold-pulse", "Gold Pulse", "background", "free", 0'):
     assert needle in db_src, "db.py missing background cosmetic " + needle
 shop_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 for needle in (".bg-gilded {", ".bg-amber {", ".bg-nebula {", ".bg-gold-pulse {",
@@ -458,13 +459,20 @@ for needle in (".bg-gilded {", ".bg-amber {", ".bg-nebula {", ".bg-gold-pulse {"
     assert needle in shop_css, "app.css missing shop/background style " + needle
 assert ".bg-neon" not in shop_css and "bgNeonBreathe" not in shop_css and '"Neon Horizon"' not in db_src
 profile_src = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
-assert "'bg-nebula', 'bg-gold-pulse'" in profile_src, "profile.js background whitelist missing new paid backgrounds"
+assert "'bg-nebula', 'bg-gold-pulse'" in profile_src, "profile.js background whitelist missing backgrounds"
 assert "'bg-gilded', 'bg-amber'" in profile_src, "profile.js background whitelist missing gold backgrounds"
+assert "Creator and staff only" not in profile_src, "upload copy must not restrict backgrounds to staff"
+assert "Upload your own background" in profile_src and 'id="bg-file"' in profile_src
+app_src_bg = (ROOT / "app.py").read_text(encoding="utf-8")
+assert "Background uploads are limited to the creator and staff" not in app_src_bg
+assert "grant_free_backgrounds(conn, steamid)" in app_src_bg
 shop_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
 shop_prices = json.loads((ROOT / "owner" / "cosmetic_prices.json").read_text(encoding="utf-8"))
-assert shop_links.get("bg-nebula", "").startswith("https://buy.stripe.com/") and shop_links.get("bg-gold-pulse", "").startswith("https://buy.stripe.com/")
-assert shop_prices.get("bg-nebula", "").startswith("price_") and shop_prices.get("bg-gold-pulse", "").startswith("price_")
-print("new purchasable backgrounds (Nebula Drift, Gold Pulse): catalog + links + prices: ok")
+assert shop_links.get("bg-nebula", "").startswith("https://buy.stripe.com/")
+assert shop_prices.get("bg-nebula", "").startswith("price_")
+for free_bg in ("bg-pulse", "bg-gold-pulse"):
+    assert free_bg not in shop_links and free_bg not in shop_prices, "free background still has purchase config: " + free_bg
+print("free backgrounds + paid Nebula Drift only: catalog + links + prices: ok")
 forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas." in forum_html
 assert ">Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas.</p>" in forum_html

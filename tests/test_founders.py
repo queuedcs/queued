@@ -92,7 +92,9 @@ with db.connect() as conn:
     captured.clear()
     h.upload_background(conn, NEW, {"mime": "image/png", "data": png})
     print("regular upload:", captured.get("status"), captured.get("obj"))
-    assert captured.get("status") == 403
+    assert captured.get("status") == 200, "all signed-in players can upload a profile background"
+    row = conn.execute("SELECT steamid64 FROM profile_backgrounds WHERE id=?", (captured["obj"]["id"],)).fetchone()
+    assert row and row["steamid64"] == NEW
 
     captured.clear()
     h.upload_background(conn, STAFF, {"mime": "image/png", "data": png})

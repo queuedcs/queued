@@ -80,39 +80,47 @@ with db.connect() as conn:
         (SID, 1, "BUYTEST1", "Buyer", now, now),
     )
     conn.commit()
-    # Seed catalog is present (db.migrate inserts DEFAULT_COSMETICS).
+    # Seed catalog is present (app import runs db.init_db -> DEFAULT_COSMETICS).
     paid = {r["id"]: (r["kind"], r["price_cents"]) for r in conn.execute(
         "SELECT id,kind,price_cents FROM cosmetics WHERE tier='paid' AND active=1"
     )}
 print("paid catalog:", paid)
-assert paid["bg-pulse"] == ("background", 99)
 assert paid["bg-nebula"] == ("background", 99)
-assert paid["bg-gold-pulse"] == ("background", 99)
+assert "bg-pulse" not in paid and "bg-gold-pulse" not in paid, "only Nebula Drift may be a paid background"
 assert paid["frame-lumen-blue"] == ("frame", 199)
 assert paid["badge-elo-eater"] == ("badge", 199)
 assert "badge-founder" not in paid, "Founder badge must be free now"
 with db.connect() as conn:
+    free_bg = {r["id"] for r in conn.execute(
+        "SELECT id FROM cosmetics WHERE kind='background' AND tier='free' AND active=1 AND price_cents=0"
+    )}
+    all_bg = {r["id"] for r in conn.execute("SELECT id FROM cosmetics WHERE kind='background' AND active=1")}
     free_badges = {r["id"]: r["name"] for r in conn.execute(
         "SELECT id,name FROM cosmetics WHERE kind='badge' AND tier='free' AND active=1"
     )}
     all_badges = {r["id"] for r in conn.execute("SELECT id FROM cosmetics WHERE kind='badge'")}
     u0 = app.user_public(conn, SID)
+print("free backgrounds:", sorted(free_bg))
+assert free_bg == {"bg-grid", "bg-vector", "bg-deep", "bg-gilded", "bg-amber", "bg-pulse", "bg-gold-pulse"}, free_bg
+assert all_bg - free_bg == {"bg-nebula"}, all_bg - free_bg
 print("free badges:", free_badges)
 assert free_badges.get("badge-founder") == "Founder"
 assert free_badges.get("badge-veteran") == "Lone Wolf"
 assert "badge-first" in free_badges
 assert "badge-none" not in all_badges and "badge-solo" not in all_badges, "retired badges must be removed"
 assert {"badge-first", "badge-founder"}.issubset(set(u0["ownedCosmetics"]))
+assert free_bg.issubset(set(u0["ownedCosmetics"])), "regular players own every free background at account creation"
+assert "bg-nebula" not in u0["ownedCosmetics"], "Nebula Drift must stay locked until purchased"
 assert "badge-elo-eater" not in u0["ownedCosmetics"], "paid Elo Eater badge must not be owned for free"
 
 # 1. Invalid signature is rejected before any DB write.
-bad = post_webhook(link_buy("evt_bad_sig", "bg-pulse", 99), signature="t=1,v1=" + "0" * 64)
+bad = post_webhook(link_buy("evt_bad_sig", "bg-nebula", 99), signature="t=1,v1=" + "0" * 64)
 with db.connect() as conn:
     assert bad["status"] == 400 and bad["obj"].get("error") == "invalid signature"
     assert conn.execute("SELECT COUNT(*) FROM stripe_events").fetchone()[0] == 0
-    assert not owned(conn, "bg-pulse")
+    assert not owned(conn, "bg-nebula")
 # Expired timestamp fails verification too.
-raw_payload = json.dumps(link_buy("evt_old_sig", "bg-pulse", 99)).encode()
+raw_payload = json.dumps(link_buy("evt_old_sig", "bg-nebula", 99)).encode()
 old_sig = signed(raw_payload, ts=int(time.time()) - 600)
 old = post_webhook(json.loads(raw_payload), signature=old_sig)
 assert old["status"] == 400 and old["obj"].get("error") == "invalid signature"
@@ -120,9 +128,7 @@ print("invalid/expired Stripe signatures rejected: ok")
 
 # 2. Successful Payment Link purchases add the exact item to inventory.
 for eid, cid, amount in (
-    ("evt_buy_bg", "bg-pulse", 99),
     ("evt_buy_nebula", "bg-nebula", 99),
-    ("evt_buy_goldpulse", "bg-gold-pulse", 99),
     ("evt_buy_frame", "frame-lumen-blue", 199),
     ("evt_buy_badge", "badge-elo-eater", 199),
 ):
@@ -138,17 +144,20 @@ for eid, cid, amount in (
 with db.connect() as conn:
     u = app.user_public(conn, SID, private=True)
     print("inventory after purchases:", sorted(u["ownedCosmetics"]))
-    assert {"bg-pulse", "bg-nebula", "bg-gold-pulse", "frame-lumen-blue", "badge-elo-eater", "badge-founder"}.issubset(set(u["ownedCosmetics"]))
+    assert {"bg-nebula", "frame-lumen-blue", "badge-elo-eater", "badge-founder"}.issubset(set(u["ownedCosmetics"]))
+    assert not conn.execute(
+        "SELECT 1 FROM user_cosmetics WHERE steamid64=? AND cosmetic_id IN ('bg-pulse','bg-gold-pulse')", (SID,)
+    ).fetchone()
 
 # Duplicate webhook delivery is idempotent (no second inventory row / event).
-dup = post_webhook(link_buy("evt_buy_bg", "bg-pulse", 99))
+dup = post_webhook(link_buy("evt_buy_nebula", "bg-nebula", 99))
 assert dup["status"] == 200 and dup["obj"].get("result") == "duplicate", dup
 # A second distinct paid event for an already-owned item is ignored by INSERT OR IGNORE.
-again = post_webhook(link_buy("evt_buy_bg_2", "bg-pulse", 99))
+again = post_webhook(link_buy("evt_buy_nebula_2", "bg-nebula", 99))
 assert again["status"] == 200 and again["obj"].get("result") == "ok"
 with db.connect() as conn:
     assert conn.execute(
-        "SELECT COUNT(*) FROM user_cosmetics WHERE steamid64=? AND cosmetic_id='bg-pulse'", (SID,)
+        "SELECT COUNT(*) FROM user_cosmetics WHERE steamid64=? AND cosmetic_id='bg-nebula'", (SID,)
     ).fetchone()[0] == 1
 print("successful purchases + idempotent delivery: ok")
 
@@ -156,7 +165,7 @@ print("successful purchases + idempotent delivery: ok")
 orig_cu = app.Handler.current_user
 try:
     app.Handler.current_user = lambda self, c: (SID, "tok")
-    for cid, field in (("bg-pulse", "background"), ("frame-lumen-blue", "frame"), ("badge-elo-eater", "badge")):
+    for cid in ("bg-pulse", "bg-gold-pulse", "bg-nebula", "frame-lumen-blue", "badge-elo-eater"):
         body = json.dumps({"id": cid}).encode()
         h = object.__new__(app.Handler)
         h.path = "/api/cosmetics/equip"
@@ -172,9 +181,9 @@ try:
         assert cap["status"] == 200 and cap["obj"].get("equipped") == cid, (cid, cap)
     with db.connect() as conn:
         row = conn.execute("SELECT background, frame, badge FROM users WHERE steamid64=?", (SID,)).fetchone()
-        assert row["background"] == "bg-pulse" and row["frame"] == "frame-lumen-blue" and row["badge"] == "badge-elo-eater"
+        assert row["background"] == "bg-nebula" and row["frame"] == "frame-lumen-blue" and row["badge"] == "badge-elo-eater"
         u = app.user_public(conn, SID, private=True)
-        assert u["background"] == "bg-pulse" and u["frame"] == "frame-lumen-blue" and u["badge"] == "badge-elo-eater" and u["badgeName"] == "Elo Eater"
+        assert u["background"] == "bg-nebula" and u["frame"] == "frame-lumen-blue" and u["badge"] == "badge-elo-eater" and u["badgeName"] == "Elo Eater"
         # /api/cosmetics reports the purchased items as owned.
         h2 = object.__new__(app.Handler)
         h2.client_address = ("127.0.0.1", 12345)
@@ -182,11 +191,12 @@ try:
         cap2 = {}
         h2.send_json = lambda obj, status=200, headers=None: cap2.update(obj=obj, status=status)
         h2.api_get("/api/cosmetics", {})
-        assert cap2["status"] == 200 and {"bg-pulse", "frame-lumen-blue", "badge-elo-eater", "badge-founder"}.issubset(
+        assert cap2["status"] == 200 and {"bg-pulse", "bg-gold-pulse", "bg-nebula", "frame-lumen-blue", "badge-elo-eater", "badge-founder"}.issubset(
             set(cap2["obj"]["owned"])
         ), cap2
         # Once webhook secret is configured the shop links are exposed and carry our link URLs.
-        assert cap2["obj"]["links"].get("bg-pulse", "").startswith("https://")
+        assert cap2["obj"]["links"].get("bg-nebula", "").startswith("https://")
+        assert "bg-pulse" not in cap2["obj"]["links"] and "bg-gold-pulse" not in cap2["obj"]["links"]
 finally:
     app.Handler.current_user = orig_cu
 print("equip purchased background/frame/badge on profile + shop ownership: ok")
@@ -261,7 +271,7 @@ cancel = post_webhook(event("evt_plus_cancel", "customer.subscription.deleted", 
 }, ))
 with db.connect() as conn:
     m2 = conn.execute("SELECT membership FROM users WHERE steamid64=?", (SID,)).fetchone()["membership"]
-    still_owned = owned(conn, "bg-pulse")
+    still_owned = owned(conn, "bg-nebula")
 print("plus cancel:", cancel["obj"], "membership", m2)
 assert cancel["status"] == 200 and m2 == "free" and still_owned
 # Cancelling Plus never touches purchased cosmetic inventory.

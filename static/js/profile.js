@@ -738,11 +738,8 @@
     const s = p.socials || {};
     let cos = { cosmetics: [], owned: [] };
     try { cos = await Q.get('/api/cosmetics'); } catch (_) {}
-    const fullAccess = !!(p.isCreator || p.isStaff);
     let bgs = [];
-    if (fullAccess) {
-      try { bgs = (await Q.get('/api/backgrounds')).backgrounds || []; } catch (_) {}
-    }
+    try { bgs = (await Q.get('/api/backgrounds')).backgrounds || []; } catch (_) {}
     const ownedIds = cos.owned || [];
     const options = function (kind, current) {
       const list = (cos.cosmetics || []).filter(function (c) {
@@ -842,12 +839,10 @@
         '<div class="field"><label for="voice-output-vol">Headset volume <span data-output-volume-val>100%</span></label>' +
           '<input id="voice-output-vol" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume"></div>' +
       '</div>' +
-      (fullAccess
-        ? '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
-          '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
-          '<div class="tiny muted" id="bg-upload-msg">Creator and staff only. Up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
-          '</div>'
-        : '') +
+      '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
+        '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
+        '<div class="tiny muted" id="bg-upload-msg">Upload a PNG, JPEG or WebP photo up to 3 MB. You can keep up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
+        '</div>' +
       '<div class="form-row">' +
       '<div class="field"><label>Twitch URL</label><input name="twitch" type="url" value="' + Q.esc(s.twitch || '') + '"></div>' +
       '<div class="field"><label>YouTube URL</label><input name="youtube" type="url" value="' + Q.esc(s.youtube || '') + '"></div>' +
