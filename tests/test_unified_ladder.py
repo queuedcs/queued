@@ -203,9 +203,11 @@ lb_js = text("static/js/leaderboard.js")
 assert "mode-seg" not in lb_js and "mode === 'duo'" not in lb_js and "d.pairs" not in lb_js and "Duo ELO" not in lb_js
 assert "?mode=" not in lb_js and "region=' + region" in lb_js
 profile_js = text("static/js/profile.js")
-for needle in ("Duo queue games", "duo-share", "st.duoPct", "st.duoMatches", "Most played duo partners", "Overall record",
-               "Solo + duo-queued", "Rank #", "duo games together", "Match history"):
+for needle in ("Duo queue games", "duo-share", "st.duoPct", "st.duoMatches", "Most played duo partners", "Overall stats",
+               "duo games together", "Match history"):
     assert needle in profile_js, "profile.js missing " + needle
+for gone in ("Overall record", "Solo + duo-queued", "Rank #", "Ranked matches"):
+    assert gone not in profile_js, "profile.js still has removed profile copy: " + gone
 assert ".duo-share {" in text("static/css/app.css") and ".duo-share-head strong {" in text("static/css/app.css")
 assert "Solo match history" not in profile_js and "Solo queue</h3>" not in profile_js and "duo ELO" not in profile_js
 assert "Solo ELO" not in text("static/js/compare.js") and "Solo ELO" not in profile_js

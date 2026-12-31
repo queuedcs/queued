@@ -821,7 +821,9 @@ tbody tr:hover { background: var(--accent-soft); }
 .players-directory-head { text-align: center; margin: 4px 0 16px; }
 .players-directory-title { margin: 0; font-family: var(--font-display); font-size: clamp(26px, 2.5vw, 32px); font-weight: 800; line-height: 1.05; letter-spacing: .08em; text-transform: uppercase; }
 .players-directory-title label { position: relative; display: inline-block; color: var(--text); cursor: pointer; }
-.players-directory-title label::after { content: ""; display: block; width: 52px; height: 2px; margin: 9px auto 0; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--accent), var(--gold), transparent); }
+.players-directory-title label::after, #play-friends-card .players-directory-title::after { content: ""; display: block; width: 52px; height: 2px; margin: 9px auto 0; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--accent), var(--gold), transparent); }
+#play-friends-card .play-friends-head { margin: 0 0 16px; }
+#play-friends-card .players-directory-title { margin: 0; }
 .players-search-field { margin-bottom: 16px; }
 .players-search-box { position: relative; display: flex; align-items: center; }
 .players-search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--accent); pointer-events: none; opacity: .9; }
@@ -1504,7 +1506,20 @@ tbody tr:hover { background: var(--accent-soft); }
 .chat-msg .bubble { display: inline-block; max-width: 100%; padding: 8px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--text); white-space: pre-wrap; word-break: break-word; font-size: 14px; }
 .chat-msg.mine { text-align: right; }
 .chat-msg.mine .bubble { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.attach-previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ticket-photos-field { align-items: center; text-align: center; }
+.ticket-file-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.ticket-file-btn {
+  min-height: 38px; padding: 8px 18px; border-radius: 999px;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-bright));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--panel-2)), var(--panel-2));
+  font-size: 13px; letter-spacing: .08em; cursor: pointer;
+}
+.ticket-file-btn svg { width: 15px; height: 15px; flex: none; }
+.ticket-file-btn:hover { background: var(--accent); border-color: var(--accent); color: #101722; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 22%, transparent); }
+.ticket-file-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ticket-file-name { font-size: 13px; }
+.ticket-file-hint { text-align: center; }
+.attach-previews { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .attach-previews img { width: 76px; height: 76px; object-fit: cover; border: 1px solid var(--line-bright); border-radius: 6px; }
 .ticket-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ticket-thread { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }

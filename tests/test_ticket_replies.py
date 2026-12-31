@@ -176,5 +176,15 @@ assert '<div class="ticket-submit-row"><button class="btn btn-primary" type="sub
 for needle in (".ticket-submit-row { display: flex; justify-content: center; }",
                ".ticket-reply-form { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }"):
     assert needle in css, "app.css missing centered support form style " + needle
+# Photos / screenshots upload: centered copy + styled Choose files button outside any boxed container.
+for needle in ('class="field ticket-photos-field"', 'id="ticket-file-btn"', '>No file chosen</span>',
+               'PNG, JPEG, WebP or GIF · max 3 MB each', 'id="ticket-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>'):
+    assert needle in support_html, "support.html missing centered attachment upload markup " + needle
+for needle in ("ticket-file-btn", ".click()", "ticket-file-name", "'No file chosen'", "' image selected'", "' images selected'"):
+    assert needle in support_js, "support.js missing attachment upload wiring " + needle
+for needle in (".ticket-photos-field { align-items: center; text-align: center; }",
+               ".ticket-file-row { display: flex; align-items: center; justify-content: center;",
+               ".ticket-file-btn {", ".ticket-file-btn:hover {", ".ticket-file-name {", ".ticket-file-hint { text-align: center; }"):
+    assert needle in css, "app.css missing centered attachment upload style " + needle
 print("ticket communication portal static wiring: ok")
 print("TICKET REPLIES TEST: ALL PASS")

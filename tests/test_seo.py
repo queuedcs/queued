@@ -726,4 +726,40 @@ for needle in (
     assert needle in all_css, "app.css missing profile edit style " + needle
 print("profile edits: centered vouch panel, unwrapped code row, .rip header + clean preview, inventory head link: ok")
 
+# 11. Final page edits: profile stat headers, Play Friends List title, Support upload row.
+for needle in (
+    '<div class="panel-head"><h3>Overall stats</h3></div>',
+    '<div class="panel-head"><h3>ELO &amp; radar</h3></div>',
+):
+    assert needle in profile_js, "profile.js missing final stats header " + needle
+for gone in ("Overall record", "Rank #", "Solo + duo-queued", "Ranked matches"):
+    assert gone not in profile_js, "profile.js still has removed stats copy " + gone
+lobby_html = (ROOT / "static" / "lobby.html").read_text(encoding="utf-8")
+for needle in (
+    'class="players-directory-head play-friends-head"',
+    'class="players-directory-title">Friends List</h3>',
+):
+    assert needle in lobby_html, "lobby.html missing final Friends List title markup " + needle
+for needle in (
+    "#play-friends-card .play-friends-head { margin: 0 0 16px; }",
+    "#play-friends-card .players-directory-title { margin: 0; }",
+    "#play-friends-card .players-directory-title::after",
+):
+    assert needle in all_css, "app.css missing final Friends List title style " + needle
+support_html = (ROOT / "static" / "support.html").read_text(encoding="utf-8")
+for needle in (
+    'class="field ticket-photos-field"', 'id="ticket-file-btn"', '>No file chosen</span>',
+    'class="tiny muted ticket-file-hint">PNG, JPEG, WebP or GIF \u00b7 max 3 MB each</div>',
+    'id="ticket-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>',
+):
+    assert needle in support_html, "support.html missing final upload markup " + needle
+for needle in (
+    ".ticket-photos-field { align-items: center; text-align: center; }",
+    ".ticket-file-row { display: flex; align-items: center; justify-content: center;",
+    ".ticket-file-btn {", ".ticket-file-btn:hover {", ".ticket-file-btn:focus-visible {",
+    ".ticket-file-name { font-size: 13px; }", ".ticket-file-hint { text-align: center; }",
+):
+    assert needle in all_css, "app.css missing final upload style " + needle
+print("final page edits: profile Overall stats/ELO headers, Play Friends List title, Support upload row: ok")
+
 print("SEO TEST: ALL PASS")

@@ -17,6 +17,10 @@
   }
 
   function renderPreviews() {
+    const nameEl = document.getElementById('ticket-file-name');
+    if (nameEl) nameEl.textContent = attachments.length
+      ? attachments.length + (attachments.length === 1 ? ' image selected' : ' images selected')
+      : 'No file chosen';
     document.getElementById('attach-previews').innerHTML = attachments.map(function (a, i) {
       return '<div style="position:relative"><img src="' + a.url + '" alt="Attachment ' + (i + 1) + '">' +
         '<button type="button" class="icon-btn" data-rm="' + i + '" style="position:absolute;top:2px;right:2px;padding:2px 6px;font-size:11px">✕</button></div>';
@@ -92,6 +96,9 @@
       return;
     }
     document.getElementById('support-body').hidden = false;
+    document.getElementById('ticket-file-btn').addEventListener('click', function () {
+      document.getElementById('ticket-files').click();
+    });
     document.getElementById('ticket-files').addEventListener('change', function (e) {
       const files = Array.from(e.target.files || []);
       for (const f of files) {

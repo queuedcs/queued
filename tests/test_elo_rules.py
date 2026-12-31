@@ -461,8 +461,10 @@ for needle in ("Q.rankBadge = function", "Q.rankLevel = function", "Q.eloStreak 
     assert needle in app_js, "app.js missing rank/streak helper " + needle
 profile_js = text("static/js/profile.js")
 for needle in ("Q.rankBadge(p)", "Q.eloStreak(p.streak, p.streakDelta)", "Duo queue games", "duo-share", "st.duoPct",
-               "Most played duo partners", "Overall record", "Rank #", "Solo + duo-queued", "duo games together"):
+               "Most played duo partners", "Overall stats", "duo games together"):
     assert needle in profile_js, "profile.js missing " + needle
+for gone in ("Overall record", "Rank #", "Solo + duo-queued", "Ranked matches"):
+    assert gone not in profile_js, "profile.js still has removed profile copy: " + gone
 assert ".duo-share {" in text("static/css/app.css") and ".duo-share-head strong {" in text("static/css/app.css"), "app.css missing duo queue share styles"
 assert "Q.eloStreak(d.streak, d.streakDelta)" not in profile_js and "duo ELO" not in profile_js
 lb_js = text("static/js/leaderboard.js")

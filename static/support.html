@@ -24,9 +24,17 @@
         <form id="ticket-form">
           <div class="field"><label for="ticket-subject">Subject</label><textarea id="ticket-subject" name="subject" rows="2" maxlength="120" required placeholder="What happened?"></textarea></div>
           <div class="field"><label for="ticket-message">Message</label><textarea id="ticket-message" name="body" maxlength="4000" required placeholder="Match ID, SteamID64, or steps to reproduce…"></textarea></div>
-          <div class="field"><label>Photos / screenshots (optional, up to 3 images)</label>
-            <input id="ticket-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
-            <div class="tiny muted">PNG, JPEG, WebP or GIF · max 3 MB each</div>
+          <div class="field ticket-photos-field">
+            <label for="ticket-files">Photos / screenshots (optional, up to 3 images)</label>
+            <input id="ticket-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+            <div class="ticket-file-row">
+              <button type="button" class="btn btn-sm ticket-file-btn" id="ticket-file-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                Choose files
+              </button>
+              <span class="tiny muted ticket-file-name" id="ticket-file-name">No file chosen</span>
+            </div>
+            <div class="tiny muted ticket-file-hint">PNG, JPEG, WebP or GIF · max 3 MB each</div>
             <div class="attach-previews" id="attach-previews"></div>
           </div>
           <div class="ticket-submit-row"><button class="btn btn-primary" type="submit">Submit ticket</button></div>

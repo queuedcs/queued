@@ -313,10 +313,12 @@ for needle in ("::-webkit-scrollbar", "::-webkit-scrollbar-thumb", ".q-scrolling
 # Play Friends List: WHO'S AROUND / Friends online text removed, renamed Friends List,
 # shows the full friends list with green dots for online and red dots for offline users.
 assert "WHO'S AROUND" not in lobby_html and "Friends online" not in lobby_html
-assert '<h3>Friends List</h3>' in lobby_html and 'id="play-friends-card"' in lobby_html and 'id="play-friends"' in lobby_html
+assert 'id="play-friends-card"' in lobby_html and 'id="play-friends"' in lobby_html
+assert 'class="players-directory-head play-friends-head"' in lobby_html
+assert 'class="players-directory-title">Friends List</h3>' in lobby_html
 for needle in ("friend-presence-dot", "friend-state", "online ? 'online' : 'offline'", "loadFriends();"):
     assert needle in lobby_js, "lobby.js missing friends list presence " + needle
-for needle in ("#play-friends-card h3", ".friend-presence-dot", ".friend-presence-dot.online", ".friend-presence-dot.offline",
+for needle in ("#play-friends-card h3", "#play-friends-card .play-friends-head", "#play-friends-card .players-directory-title", "#play-friends-card .players-directory-title::after", ".friend-presence-dot", ".friend-presence-dot.online", ".friend-presence-dot.offline",
                ".friend-state.online", ".friend-state.offline", '[data-theme="light"] .friend-presence-dot.online'):
     assert needle in css, "app.css missing friends list presence style " + needle
 

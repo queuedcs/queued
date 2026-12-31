@@ -490,9 +490,7 @@
       '<div class="profile-layout">' +
         '<div id="tab-stats">' +
           '<div class="panel" style="margin-bottom:20px">' +
-            '<div class="panel-head"><h3>Overall record</h3><div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<span class="pill">Rank #' + Q.esc(p.ladderPlace || 'n/a') + '</span>' +
-              '<span class="pill pill-muted">Solo + duo-queued</span></div></div>' +
+            '<div class="panel-head"><h3>Overall stats</h3></div>' +
             '<div class="stat-grid">' +
               statCard('Matches', Q.fmt(st.matches)) +
               statCard('Wins', Q.fmt(st.wins), st.matches ? st.winrate + '% win rate' : 'n/a') +
@@ -511,7 +509,7 @@
               : '') +
           '</div>' +
           '<div class="panel" style="margin-bottom:20px"' + (showStats ? '' : ' hidden') + '>' +
-            '<div class="panel-head"><h3>ELO &amp; radar</h3><span class="tiny muted">Ranked matches</span></div>' +
+            '<div class="panel-head"><h3>ELO &amp; radar</h3></div>' +
             '<div class="two-charts">' +
               '<div class="chart-box"><canvas id="elo-canvas"></canvas></div>' +
               '<div class="chart-box"><canvas id="radar-canvas"></canvas></div>' +
