@@ -172,6 +172,7 @@ PUBLIC_PAGES = {
     "/profile": "profile.html",
     "/match": "match.html",
     "/beta": "beta.html",
+    "/partners": "partners.html",
 }
 
 # Founders' beta queue-night windows offered on /beta and stored with RSVPs.
@@ -1713,6 +1714,7 @@ class Handler(BaseHTTPRequestHandler):
             ("/leaderboard", "0.9", "daily"),
             ("/forum", "0.6", "daily"),
             ("/beta", "0.7", "weekly"),
+            ("/partners", "0.6", "monthly"),
         ]
         with connect() as conn:
             users = conn.execute(
