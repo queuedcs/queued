@@ -96,7 +96,7 @@ try:
     for needle in ("official-banner", "official-verified",
                    "official-link-grid", "official-promo-grid", "Queue up", "How it works",
                    "/how-it-works", "/leaderboard", "/forum", "/friends", "/shop", "/upgrade", "/support",
-                   "Queued on Discord.", "Join our community to discuss Queued, make friends and share feedback.", "https://discord.gg/Wc38gUtye", "Join Discord", "official-promo-discord", "Official Queued company profile"):
+                   "Queued on Discord.", "Join to discuss Queued, make friends and share feedback.", "https://discord.gg/Wc38gUtye", "Join Discord", "official-promo-discord", "Official Queued company profile"):
         assert needle in official_js, "profile.js official profile missing " + needle
     assert 'class="btn btn-lg btn-primary official-queue-btn" href="/lobby">Queue up</a>' in official_js
     assert 'btn-ghost" href="/how-it-works">How it works' not in official_js, "How it works button must not be in the official hero header"
