@@ -86,10 +86,14 @@ for needle in (".rank-level-md {", ".rank-level-sm {", ".rank-level-xs {", ".nam
                ".elo-chart-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }"):
     assert needle in css, "app.css missing level cube placement style: " + needle
 assert ".elo-lvl-name" not in css
-# Level 8 subtle ambient glow everywhere cubes appear.
+# Level 8 subtle ambient glow + swipe shine everywhere cubes appear.
 t8 = css[css.index(".rank-level.rank-t8 {"):css.index(".rank-level-md {")]
 assert "drop-shadow(0 0 7px" in t8 and "drop-shadow(0 0 18px" in t8
 assert ".rank-level.rank-t8 .rank-level-cube {" in t8 and "background: linear-gradient" in t8
+assert ".rank-level.rank-t8 .rank-level-cube::after {" in t8
+assert "animation: level8Shine 5.5s ease-in-out infinite;" in t8
+assert "@keyframes level8Shine {" in css
+assert ".rank-level.rank-t8 .rank-level-cube::after { animation: none; }" in css
 
 print("rank level cube + ELO platters + Player info SteamID + shared placements: ok")
 print("PROFILE RANK LEVEL TEST: ALL PASS")

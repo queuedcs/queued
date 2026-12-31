@@ -917,6 +917,26 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .rank-level.rank-t8 .rank-level-cube {
   background: linear-gradient(150deg, color-mix(in srgb, var(--rank-color) 42%, #2a1f0b), #1c1508 62%, #110c05 100%);
+  overflow: hidden;
+}
+/* Level 8 only: slow golden swipe shine across the cube, everywhere it appears. */
+.rank-level.rank-t8 .rank-level-cube::after {
+  content: ""; position: absolute; inset: -20% -70%; pointer-events: none;
+  background: linear-gradient(112deg,
+    transparent 38%,
+    rgba(255, 248, 224, 0) 43%,
+    rgba(255, 248, 224, .62) 50%,
+    rgba(255, 255, 255, .16) 55%,
+    transparent 62%);
+  clip-path: none;
+  transform: translateX(-130%) skewX(-16deg);
+  animation: level8Shine 5.5s ease-in-out infinite;
+}
+@keyframes level8Shine {
+  0%, 55% { transform: translateX(-130%) skewX(-16deg); opacity: 0; }
+  62% { opacity: 1; }
+  88% { transform: translateX(125%) skewX(-16deg); opacity: 1; }
+  100% { transform: translateX(125%) skewX(-16deg); opacity: 0; }
 }
 /* Compact level cubes for cards, lists, tables and stages. */
 .rank-level-md { width: 56px; height: 58px; padding: 2px; clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px); }
@@ -986,7 +1006,10 @@ tbody tr:hover { background: var(--accent-soft); }
 [data-theme="light"] .profile-subline .elo-stat strong {
   color: color-mix(in srgb, var(--rank-color) 62%, #08101b 38%); text-shadow: none;
 }
-@media (prefers-reduced-motion: reduce) { .rank-level { filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rank-level { filter: none; }
+  .rank-level.rank-t8 .rank-level-cube::after { animation: none; }
+}
 .profile-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
 .profile-badges > * {
   display: inline-flex; align-items: center; justify-content: center;
