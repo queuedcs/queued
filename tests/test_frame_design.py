@@ -32,6 +32,8 @@ for needle in (
     "border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);",
     "linear-gradient(var(--frame-fill), var(--frame-fill)) content-box",
     "linear-gradient(var(--frame-gap), var(--frame-gap)) border-box",
+    ".avatar-box:has(> img) { --frame-fill: var(--frame-gap); }",
+    ".avatar-box.frame-corner:has(> img), .avatar-box.frame-aurora:has(> img) { --frame-fill: transparent; }",
 ):
     assert needle in css, "missing thin frame geometry: " + needle
 for gone in (

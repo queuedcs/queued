@@ -880,6 +880,8 @@ tbody tr:hover { background: var(--accent-soft); }
   width: 100%; height: 100%; object-fit: cover; display: block;
   border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);
 }
+/* Photo corners reveal the frame colour, never the page or panel behind it. */
+.avatar-box:has(> img) { --frame-fill: var(--frame-gap); }
 .avatar-box.frame-none { --frame-line: var(--accent); --frame-glow: rgba(127, 182, 240, .15); }
 .avatar-box.frame-ice { --frame-line: var(--cyan); --frame-glow: rgba(155, 199, 239, .30); }
 .avatar-box.frame-void {
@@ -933,6 +935,7 @@ tbody tr:hover { background: var(--accent-soft); }
   box-shadow: 0 0 12px var(--frame-glow);
   animation: auroraEdge 9s ease-in-out infinite;
 }
+.avatar-box.frame-corner:has(> img), .avatar-box.frame-aurora:has(> img) { --frame-fill: transparent; }
 @keyframes auroraEdge {
   0%, 100% { background-position: 0 0, 0% 50%; }
   50% { background-position: 0 0, 100% 50%; }
