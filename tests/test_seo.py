@@ -666,9 +666,8 @@ finally:
 # 8. Creator frame: smoke effect removed, clean gold trim only.
 all_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 for needle in (
-    "/* Creator frame: clean gold trim only (no smoke effect). */",
-    ".frame-creator-smoke {\n  border-color: rgba(211, 188, 134, .82);",
-    ".avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); }",
+    "/* Creator frame: clean thin gold outline (no smoke effect). */",
+    ".avatar-box.frame-creator-smoke {\n  --frame-line: rgba(211, 188, 134, .86);\n  --frame-glow: rgba(200, 165, 94, .16);\n}",
 ):
     assert needle in all_css, "creator frame clean gold trim missing " + needle
 for gone in (

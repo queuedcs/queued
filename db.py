@@ -511,30 +511,30 @@ DEFAULT_COSMETICS = [
     ("bg-deep", "Deep Space", "background", "free", 0, "Midnight navy", "bg-deep", 3),
     ("bg-gilded", "Gilded Grid", "background", "free", 0, "Gold-lit tactical grid with warm shimmer", "bg-gilded", 4),
     ("bg-amber", "Amber Forge", "background", "free", 0, "Deep amber beams and golden glow", "bg-amber", 5),
-    ("frame-none", "Standard Issue", "frame", "free", 0, "Clean blue edge", "frame-none", 10),
-    ("frame-ice", "Ice Halo", "frame", "free", 0, "Glowing ice border", "frame-ice", 11),
-    ("frame-corner", "Holo Edge", "frame", "free", 0, "Shifting holographic edge", "frame-corner", 12),
+    ("frame-none", "Standard Issue", "frame", "free", 0, "Clean blue thin outline", "frame-none", 10),
+    ("frame-ice", "Ice Halo", "frame", "free", 0, "Thin ice blue outline with a soft halo", "frame-ice", 11),
+    ("frame-corner", "Holo Edge", "frame", "free", 0, "Thin shifting holographic outline", "frame-corner", 12),
     ("badge-first", "First Blood", "badge", "free", 0, "Played your first Queued match", "badge-first", 21),
     ("badge-veteran", "Lone Wolf", "badge", "free", 0, "Complete 25 platform matches", "badge-veteran", 22),
     ("badge-elo-eater", "Elo Eater", "badge", "paid", 199, "Paid-only gold badge with a shining swipe", "badge-elo-eater", 24),
     ("bg-pulse", "Pulse Grid", "background", "free", 0, "Animated blue pulse banner", "bg-pulse", 30),
     ("bg-nebula", "Nebula Drift", "background", "paid", 99, "Deep violet nebula with drifting starlight", "bg-nebula", 31),
     ("bg-gold-pulse", "Gold Pulse", "background", "free", 0, "Pulsing gold grid with warm glow", "bg-gold-pulse", 32),
-    ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Animated ice-light avatar frame", "frame-aurora", 31),
+    ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Thin animated ice light outline", "frame-aurora", 31),
     ("badge-founder", "Founder", "badge", "free", 0, "Early Queued supporter badge", "badge-founder", 32),
-    ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Pulsing blue light frame", "frame-lumen-blue", 33),
-    ("frame-lumen-ice", "Lumen Ice", "frame", "paid", 199, "Cool ice-white glow frame", "frame-lumen-ice", 34),
-    ("frame-lumen-gold", "Lumen Gold", "frame", "paid", 299, "Warm gold glow frame", "frame-lumen-gold", 35),
-    ("frame-lumen-steel", "Lumen Steel", "frame", "paid", 99, "Clean steel glow frame", "frame-lumen-steel", 36),
-    ("frame-creator-smoke", "Creator Smoke", "frame", "creator", 0, "Creator-only drifting smoke overlay", "frame-creator-smoke", 37),
-    ("frame-lumen-red", "Lumen Red", "frame", "paid", 199, "Pulsing red light frame", "frame-lumen-red", 38),
-    ("frame-lumen-purple", "Lumen Violet", "frame", "paid", 199, "Pulsing violet light frame", "frame-lumen-purple", 39),
-    ("frame-lumen-green", "Lumen Green", "frame", "paid", 99, "Pulsing green light frame", "frame-lumen-green", 40),
-    ("frame-lumen-amber", "Lumen Amber", "frame", "paid", 99, "Pulsing amber light frame", "frame-lumen-amber", 41),
-    ("frame-mono", "Monochrome", "frame", "paid", 299, "Sharp black-and-white edge", "frame-mono", 42),
-    ("frame-void-glow", "Void Glow", "frame", "paid", 99, "All-black frame with a dark glow", "frame-void-glow", 43),
-    ("frame-void", "Void", "frame", "paid", 99, "All-black frame, no glow", "frame-void", 44),
-    ("frame-white", "Whiteout", "frame", "paid", 99, "All-white frame, no glow", "frame-white", 45),
+    ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Thin blue outline with a soft pulse", "frame-lumen-blue", 33),
+    ("frame-lumen-ice", "Lumen Ice", "frame", "paid", 199, "Thin ice white outline with a cool glow", "frame-lumen-ice", 34),
+    ("frame-lumen-gold", "Lumen Gold", "frame", "paid", 299, "Thin warm gold outline with a soft glow", "frame-lumen-gold", 35),
+    ("frame-lumen-steel", "Lumen Steel", "frame", "paid", 99, "Thin steel outline with a clean glow", "frame-lumen-steel", 36),
+    ("frame-creator-smoke", "Creator Smoke", "frame", "creator", 0, "Creator only thin gold outline", "frame-creator-smoke", 37),
+    ("frame-lumen-red", "Lumen Red", "frame", "paid", 199, "Thin red outline with a soft pulse", "frame-lumen-red", 38),
+    ("frame-lumen-purple", "Lumen Violet", "frame", "paid", 199, "Thin violet outline with a soft pulse", "frame-lumen-purple", 39),
+    ("frame-lumen-green", "Lumen Green", "frame", "paid", 99, "Thin green outline with a soft pulse", "frame-lumen-green", 40),
+    ("frame-lumen-amber", "Lumen Amber", "frame", "paid", 99, "Thin amber outline with a soft pulse", "frame-lumen-amber", 41),
+    ("frame-mono", "Monochrome", "frame", "paid", 299, "Thin monochrome outline with a sharp edge", "frame-mono", 42),
+    ("frame-void-glow", "Void Glow", "frame", "paid", 99, "Thin black outline with a dark glow", "frame-void-glow", 43),
+    ("frame-void", "Void", "frame", "paid", 99, "Thin solid black outline", "frame-void", 44),
+    ("frame-white", "Whiteout", "frame", "paid", 99, "Thin crisp white outline", "frame-white", 45),
 ]
 
 
@@ -804,8 +804,13 @@ def init_db() -> None:
                    VALUES (?,?,?,?,?,?,?,?)""",
                 row,
             )
-        conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Shifting holographic edge' WHERE id='frame-corner' AND name='Corner Brackets'")
+        conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Thin shifting holographic outline' WHERE id='frame-corner' AND name='Corner Brackets'")
         conn.execute("UPDATE cosmetics SET name='Lone Wolf', description='Complete 25 platform matches' WHERE id='badge-veteran'")
+        for frame_id, frame_desc in [(r[0], r[5]) for r in DEFAULT_COSMETICS if r[2] == "frame"]:
+            conn.execute(
+                "UPDATE cosmetics SET description=? WHERE id=? AND kind='frame'",
+                (frame_desc, frame_id),
+            )
         # Final badge catalog: No Badge and the old 10-match Lone Wolf are retired; Founder is free.
         conn.execute("UPDATE cosmetics SET tier='free', price_cents=0 WHERE id='badge-founder'")
         conn.execute(
