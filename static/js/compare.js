@@ -16,10 +16,10 @@
 
   function playerMeta(p) {
     const bits = [];
-    if (p.qidLabel) bits.push(p.qidLabel);
-    if (p.vanity) bits.push('@' + p.vanity);
-    if (p.elo != null) bits.push(Q.fmt(p.elo) + ' ELO');
-    return bits.join(' · ');
+    if (p.qidLabel) bits.push('<span class="player-meta-qid">' + Q.esc(p.qidLabel) + '</span>');
+    if (p.vanity) bits.push('<span class="player-meta-vanity">@' + Q.esc(p.vanity) + '</span>');
+    if (p.elo != null) bits.push('<span class="player-meta-elo">' + Q.fmt(p.elo) + ' <b>ELO</b></span>');
+    return bits.join('<span class="player-meta-dot" aria-hidden="true">·</span>');
   }
 
   function avatar(p, size) {
@@ -63,7 +63,7 @@
   }
 
   function slotLabel(slot) {
-    return slot === 'a' ? 'Player A' : 'Player B';
+    return slot === 'a' ? 'Player 1' : 'Player 2';
   }
 
   function slotIdent(p) {
@@ -117,7 +117,7 @@
       return '<button type="button" class="player-suggest-item' + (i === 0 ? ' active' : '') + '" role="option" data-pick-sid="' + Q.esc(p.steamid64) + '">' +
         avatar(p, 28) +
         '<span class="ps-main"><strong class="name-with-level">' + Q.esc(Q.nameOf(p)) + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
-        '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></span></button>';
+        '<span class="player-meta">' + playerMeta(p) + '</span></span></button>';
     }).join('');
     box.hidden = false;
     input.setAttribute('aria-expanded', 'true');
@@ -139,9 +139,9 @@
         if (pickedEl) {
           pickedEl.innerHTML = avatar(p, 42) +
             '<div class="compare-picked-main"><strong class="name-with-level">' + Q.esc(Q.nameOf(p)) + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
-            '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></div>' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-swap-slot="' + (slot === 'a' ? 'b' : 'a') + '" title="Move to ' + slotLabel(slot === 'a' ? 'b' : 'a') + '">' +
-            (slot === 'a' ? '→ B' : '→ A') + '</button>';
+            '<span class="player-meta">' + playerMeta(p) + '</span></div>' +
+            '<button type="button" class="btn btn-sm btn-ghost compare-swap-btn" data-swap-slot="' + (slot === 'a' ? 'b' : 'a') + '" title="Move to ' + slotLabel(slot === 'a' ? 'b' : 'a') + '" aria-label="Move ' + Q.esc(Q.nameOf(p)) + ' to ' + slotLabel(slot === 'a' ? 'b' : 'a') + '">' +
+            (slot === 'a' ? '→ 2' : '← 1') + '</button>';
           pickedEl.hidden = false;
         }
         if (pickerEl) pickerEl.hidden = true;
@@ -188,10 +188,10 @@
       return '<div class="player-row' + (inA || inB ? ' in-slot' : '') + '" data-player-id="' + Q.esc(p.steamid64) + '" data-player-name="' + Q.esc(Q.nameOf(p)) + '">' +
         avatar(p, 38) +
         '<div class="player-row-main"><strong class="name-with-level"><a href="' + profileUrl(p) + '">' + Q.esc(Q.nameOf(p)) + '</a>' + Q.rankLevel(p, 'rank-level-xs') + '</strong>' +
-        '<span class="tiny muted">' + Q.esc(playerMeta(p)) + '</span></div>' +
+        '<span class="player-meta">' + playerMeta(p) + '</span></div>' +
         '<div class="player-row-actions">' +
-          '<button type="button" class="btn btn-sm btn-ghost slot-pick' + (inA ? ' active' : '') + '" data-slot-pick="a" aria-pressed="' + (inA ? 'true' : 'false') + '" title="' + (inA ? 'Remove from Player A slot' : 'Add to Player A slot') + '" aria-label="Player A slot: ' + Q.esc(Q.nameOf(p)) + '">A</button>' +
-          '<button type="button" class="btn btn-sm btn-ghost slot-pick' + (inB ? ' active' : '') + '" data-slot-pick="b" aria-pressed="' + (inB ? 'true' : 'false') + '" title="' + (inB ? 'Remove from Player B slot' : 'Add to Player B slot') + '" aria-label="Player B slot: ' + Q.esc(Q.nameOf(p)) + '">B</button>' +
+          '<button type="button" class="btn btn-sm btn-ghost slot-pick' + (inA ? ' active' : '') + '" data-slot-pick="a" aria-pressed="' + (inA ? 'true' : 'false') + '" title="' + (inA ? 'Remove from Player 1 slot' : 'Add to Player 1 slot') + '" aria-label="Player 1 slot: ' + Q.esc(Q.nameOf(p)) + '">1</button>' +
+          '<button type="button" class="btn btn-sm btn-ghost slot-pick' + (inB ? ' active' : '') + '" data-slot-pick="b" aria-pressed="' + (inB ? 'true' : 'false') + '" title="' + (inB ? 'Remove from Player 2 slot' : 'Add to Player 2 slot') + '" aria-label="Player 2 slot: ' + Q.esc(Q.nameOf(p)) + '">2</button>' +
         '</div></div>';
     }).join('');
   }
@@ -238,7 +238,7 @@
       }
       box.innerHTML = '<div class="compare-grid">' + card(out[0]) + card(out[1]) + '</div>' +
         '<div class="panel" style="margin-top:18px"><div class="panel-head"><h3>Stat overlay</h3>' +
-        '<span class="tiny muted"><span style="color:var(--accent)">■ Player A</span> &nbsp; <span style="color:var(--cyan)">■ Player B</span></span></div>' +
+        '<span class="tiny muted"><span style="color:var(--accent)">■ Player 1</span> &nbsp; <span style="color:var(--gold)">■ Player 2</span></span></div>' +
         '<div class="chart-box"><canvas id="compare-canvas" style="height:260px"></canvas></div></div>';
       Q.drawCompareRadar($('compare-canvas'), out[0].stats, out[1].stats);
     }).catch(function () {

@@ -436,7 +436,7 @@ compare_html = (ROOT / "static" / "compare.html").read_text(encoding="utf-8")
 assert 'id="player-count-pill"' not in compare_html and 'id="player-count"' not in compare_html, "account count pills should be removed from Players"
 assert 'id="player-count-pill"' not in (ROOT / "static" / "js" / "compare.js").read_text(encoding="utf-8")
 assert 'id="player-count"' not in (ROOT / "static" / "js" / "compare.js").read_text(encoding="utf-8")
-assert "Search player database" in compare_html and ">All players</h2>" in compare_html
+assert "Search all players" in compare_html and ">All players</h2>" not in compare_html and "Search player database" not in compare_html
 lobby_html_audit = (ROOT / "static" / "lobby.html").read_text(encoding="utf-8")
 assert "No download or EXE — opens in its own window in any browser.</p>" in lobby_html_audit
 assert "access-code gate" not in lobby_html_audit

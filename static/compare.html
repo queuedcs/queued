@@ -30,18 +30,18 @@
           </div>
           <div class="compare-slots" id="compare-slots">
             <div class="compare-slot" data-slot="a">
-              <div class="compare-slot-head"><span class="eyebrow">Player A</span><button class="btn btn-sm btn-ghost compare-remove" data-remove="a" type="button" hidden>Remove</button></div>
+              <div class="compare-slot-head"><span class="eyebrow"><span class="slot-badge">1</span>Player 1</span><button class="btn btn-sm btn-ghost compare-remove" data-remove="a" type="button" hidden>Remove</button></div>
               <div class="compare-slot-picked" data-picked="a" hidden></div>
               <div class="compare-slot-picker" data-picker="a">
-                <input id="a" type="text" autocomplete="off" spellcheck="false" placeholder="Search players by name, vanity, QID or SteamID64" aria-label="Add Player A" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-a">
+                <input id="a" type="text" autocomplete="off" spellcheck="false" placeholder="Search players by name, vanity, QID or SteamID64" aria-label="Add Player 1" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-a">
                 <div class="player-suggest" id="suggest-a" role="listbox" hidden></div>
               </div>
             </div>
             <div class="compare-slot" data-slot="b">
-              <div class="compare-slot-head"><span class="eyebrow">Player B</span><button class="btn btn-sm btn-ghost compare-remove" data-remove="b" type="button" hidden>Remove</button></div>
+              <div class="compare-slot-head"><span class="eyebrow"><span class="slot-badge">2</span>Player 2</span><button class="btn btn-sm btn-ghost compare-remove" data-remove="b" type="button" hidden>Remove</button></div>
               <div class="compare-slot-picked" data-picked="b" hidden></div>
               <div class="compare-slot-picker" data-picker="b">
-                <input id="b" type="text" autocomplete="off" spellcheck="false" placeholder="Search players by name, vanity, QID or SteamID64" aria-label="Add Player B" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-b">
+                <input id="b" type="text" autocomplete="off" spellcheck="false" placeholder="Search players by name, vanity, QID or SteamID64" aria-label="Add Player 2" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-b">
                 <div class="player-suggest" id="suggest-b" role="listbox" hidden></div>
               </div>
             </div>
@@ -49,12 +49,16 @@
         </div>
         <div id="result"><div class="empty"><strong>Pick two players to compare</strong>Search a slot above or add players from the database list.</div></div>
       </div>
-      <aside class="panel players-directory-panel" aria-label="All Queued players">
+      <aside class="panel players-directory-panel" aria-label="Search all Queued players">
         <div class="players-directory-head">
-          <h2>All players</h2>
-          <label for="player-search">Search player database</label>
+          <h2 class="players-directory-title"><label for="player-search">Search all players</label></h2>
         </div>
-        <div class="field players-search-field"><input id="player-search" type="text" autocomplete="off" spellcheck="false" placeholder="Name, vanity, QID or SteamID64…"></div>
+        <div class="field players-search-field">
+          <div class="players-search-box">
+            <span class="players-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></span>
+            <input id="player-search" type="text" autocomplete="off" spellcheck="false" placeholder="Name, vanity, QID or SteamID64…">
+          </div>
+        </div>
         <div id="player-directory" class="player-directory"></div>
         <div id="player-directory-empty" class="empty" hidden><strong>No players match</strong>Try a different name, vanity, QID or SteamID64.</div>
       </aside>

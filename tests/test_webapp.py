@@ -331,7 +331,8 @@ for needle in ("DEFAULT_ALERT_SRC = '/assets/audio/match-alert.mp3'", "ALERT_DUR
 for needle in ('id="alert-test" type="button">Test match found alert</button>',
                'class="alert-test-row"', 'id="alert-volume" type="range" min="0" max="100" step="5" value="100"',
                'id="alert-volume-val"', 'class="field alert-file-field"',
-               'id="alert-file" accept="audio/*"'):
+               'id="alert-file" accept="audio/*"',
+               '<label class="alert-mute-toggle"><input type="checkbox" id="alert-mute"><span>Mute</span></label>'):
     assert needle in lobby_html, "lobby.html missing alert button/volume/note " + needle
 assert "Server list and ping appear here once real game servers are configured." not in lobby_html
 assert "alert-server-note" not in lobby_html
@@ -340,7 +341,10 @@ for needle in (
     ".alert-test-row { display: flex; align-items: center; justify-content: center;",
     ".alert-volume { display: inline-flex; align-items: center;",
     '.alert-volume input[type="range"] { width: 118px;',
+    ".alert-mute-toggle { display: inline-flex;",
+    ".alert-mute-toggle input:checked::after { left: 18px;",
     ".alert-file-field { align-items: center; text-align: center; }",
+    "#alert-file { display: block; width: fit-content; max-width: 100%; margin: 0 auto; padding: 0; border: 0; background: transparent;",
     "#alert-file::file-selector-button",
 ):
     assert needle in css, "app.css missing centered alert row/volume style " + needle

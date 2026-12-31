@@ -90,11 +90,14 @@ for needle in (
     'id="a"', 'id="b"', 'id="suggest-a"', 'id="suggest-b"',
     'id="compare-slot-status"', 'id="clear-compare"', 'data-remove="a"', 'data-remove="b"',
     'id="result"', 'id="player-search"', 'id="player-directory"', 'id="player-directory-empty"',
-    'class="players-directory-head"', '<h2>All players</h2>', '<label for="player-search">Search player database</label>',
-    'class="field players-search-field"',
+    'class="players-directory-head"', 'class="players-directory-title"><label for="player-search">Search all players</label>',
+    'class="field players-search-field"', 'class="players-search-box"', 'class="players-search-icon"',
+    'class="slot-badge">1</span>Player 1', 'class="slot-badge">2</span>Player 2',
     "/js/charts.js", "/js/compare.js",
 ):
     assert needle in html, "compare.html missing " + needle
+for gone in ("All players", "Search player database", "Player A", "Player B"):
+    assert gone not in html, "compare.html still has old header/label: " + gone
 assert 'id="player-count-pill"' not in html, "account count pill outside All players should be removed"
 assert 'id="player-count"' not in html, "All players account count pill should be removed"
 assert "player-count" not in text("static/js/compare.js"), "compare.js still updates a removed account count"
@@ -118,21 +121,28 @@ meta_fn = js[js.index("function playerMeta(p)"):js.index("function avatar(p, siz
 assert "p.qidLabel" in meta_fn and "p.vanity" in meta_fn and "p.elo" in meta_fn
 assert "p.region" not in meta_fn and "p.rank" not in meta_fn, "player subtext should not show region or level"
 assert "avatar(p, 38)" in js and "avatar(p, 42)" in js
+for needle in ("player-meta-qid", "player-meta-vanity", "player-meta-elo", "player-meta-dot",
+               "compare-swap-btn", "'→ 2'", "'← 1'", "Player 1", "Player 2"):
+    assert needle in js, "compare.js missing new compare/meta wiring " + needle
+assert "Player A" not in js and "Player B" not in js, "compare.js still uses Player A/B labels"
+assert "'⇄ B'" not in js and "'⇄ A'" not in js, "swap arrows should point to destination side"
 
 css = text("static/css/app.css")
 for needle in (
     ".players-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);",
     "@media (max-width: 960px) { .players-layout { grid-template-columns: 1fr; } }",
-    ".compare-slots { display: grid; grid-template-columns: 1fr 1fr;",
+    ".compare-slots { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 38px; }",
     ".compare-slot-picked", ".compare-picked-main", ".compare-slot-picker",
     ".player-suggest { position: absolute;", ".player-suggest[hidden] { display: none; }",
     ".player-suggest-item:hover, .player-suggest-item.active",
     ".player-directory {", ".player-row {", ".player-row.in-slot",
     ".player-row-actions .btn.active",
     '[data-theme="light"] .player-row-actions .btn.active',
-    ".players-directory-head { text-align: center;", ".players-directory-head h2 {",
-    ".players-directory-head label {", ".players-search-field input { text-align: center;",
-    ".compare-slot::before", ".player-row:hover", ".player-row .ps-avatar",
+    ".players-directory-head { text-align: center;", ".players-directory-title {",
+    ".players-directory-title label {", ".players-search-box input { width: 100%;",
+    ".compare-slot::before", ".compare-slots::after { content: \"VS\";", ".compare-slot[data-slot=\"b\"] { --slot-accent: var(--gold); }",
+    ".slot-badge {", ".compare-swap-btn {", ".player-meta {", ".player-meta-qid {", ".player-meta-vanity {",
+    ".player-meta-elo {", ".player-meta-elo b {", ".player-row:hover", ".player-row .ps-avatar",
 ):
     assert needle in css, "app.css missing compare players style " + needle
 
