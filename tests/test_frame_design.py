@@ -21,15 +21,14 @@ db_src = (ROOT / "db.py").read_text(encoding="utf-8")
 # 1. Shared thin outline geometry and clean PFP inset.
 for needle in (
     "--avatar-r: 12px;",
-    "--avatar-pad: 1.5px;",
+    "--avatar-pad: 3px;",
     "--frame-fill: var(--panel-3);",
     "--frame-line: var(--accent);",
     "--frame-gap: var(--frame-line);",
-    "border: 1.5px solid var(--frame-line);",
-    "border-radius: var(--avatar-r);",
+    "border: 0; border-radius: var(--avatar-r);",
     "padding: var(--avatar-pad);",
     "box-shadow: 0 0 12px var(--frame-glow);",
-    "border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);",
+    "border-radius: calc(var(--avatar-r) - var(--avatar-pad));",
     "linear-gradient(var(--frame-fill), var(--frame-fill)) content-box",
     "linear-gradient(var(--frame-gap), var(--frame-gap)) border-box",
     ".avatar-box:has(> img) { --frame-fill: var(--frame-gap); }",
@@ -45,6 +44,10 @@ for gone in (
     "box-shadow: 0 0 0 1px rgba(4, 9, 17, .55);",
     "background: #070c14",
     "--frame-gap: #0a111b;",
+    "border: 1.5px solid var(--frame-line);",
+    "border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);",
+    "--avatar-pad: 1.5px;",
+    "--avatar-pad: 2px;",
 ):
     assert gone not in css, "old frame styling still present: " + gone
 
@@ -79,6 +82,9 @@ for needle in (
     "@keyframes auroraEdge {",
 ):
     assert needle in css, "missing frame redesign rule: " + needle
+
+for old_pulse in ("0 0 8px rgba(var(--glow)", "0 0 16px rgba(var(--glow)", "0 0 8px rgba(0, 0, 0", "0 0 16px rgba(0, 0, 0"):
+    assert old_pulse not in css, "frame glow pulse must keep a constant size: " + old_pulse
 
 # 3. Reduced motion turns all frame animations off.
 reduced_start = css.index("@media (prefers-reduced-motion: reduce) {\n  .avatar-box.frame-lumen-blue")

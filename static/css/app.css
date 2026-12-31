@@ -71,7 +71,7 @@ td { vertical-align: middle; }
   color: var(--text-2); font-size: 11px;
 }
 .frame-opt.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
-.frame-opt .avatar-box { --avatar-r: 9px; --avatar-pad: 1.5px; width: 54px; height: 54px; margin: 0; font-size: 18px; }
+.frame-opt .avatar-box { --avatar-r: 9px; width: 54px; height: 54px; margin: 0; font-size: 18px; }
 .frame-opt-name { font-family: var(--font-display); letter-spacing: .06em; text-transform: uppercase; line-height: 1.1; text-align: center; }
 .brand small { font-family: var(--font-body); font-size: 10px; letter-spacing: .24em; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .creator-chip { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
@@ -862,7 +862,7 @@ tbody tr:hover { background: var(--accent-soft); }
 /* Frames: thin hairline outlines with an inner edge matching the frame color so the PFP stays the focus. */
 .avatar-box {
   --avatar-r: 12px;
-  --avatar-pad: 1.5px;
+  --avatar-pad: 3px;
   --frame-fill: var(--panel-3);
   --frame-line: var(--accent);
   --frame-gap: var(--frame-line);
@@ -871,14 +871,14 @@ tbody tr:hover { background: var(--accent-soft); }
   background:
     linear-gradient(var(--frame-fill), var(--frame-fill)) content-box,
     linear-gradient(var(--frame-gap), var(--frame-gap)) border-box;
-  border: 1.5px solid var(--frame-line); border-radius: var(--avatar-r);
+  border: 0; border-radius: var(--avatar-r);
   padding: var(--avatar-pad); box-shadow: 0 0 12px var(--frame-glow);
   display: grid; place-items: center; overflow: hidden; font-family: var(--font-display);
   font-size: 40px; font-weight: 800; color: var(--accent);
 }
 .avatar-box img {
   width: 100%; height: 100%; object-fit: cover; display: block;
-  border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);
+  border-radius: calc(var(--avatar-r) - var(--avatar-pad));
 }
 /* Photo corners reveal the frame colour, never the page or panel behind it. */
 .avatar-box:has(> img) { --frame-fill: var(--frame-gap); }
@@ -904,16 +904,15 @@ tbody tr:hover { background: var(--accent-soft); }
   animation: lumenPulse 5.5s ease-in-out infinite;
 }
 @keyframes lumenPulse {
-  0%, 100% { box-shadow: 0 0 8px rgba(var(--glow), .12); }
-  50% { box-shadow: 0 0 16px rgba(var(--glow), .32); }
+  0%, 100% { box-shadow: 0 0 12px rgba(var(--glow), .14); }
+  50% { box-shadow: 0 0 12px rgba(var(--glow), .34); }
 }
 @keyframes voidPulse {
-  0%, 100% { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .08), 0 0 8px rgba(0, 0, 0, .55); }
-  50% { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .16), 0 0 16px rgba(0, 0, 0, .9); }
+  0%, 100% { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .10), 0 0 12px rgba(0, 0, 0, .55); }
+  50% { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 0 12px rgba(0, 0, 0, .88); }
 }
 .avatar-box.frame-corner {
   --frame-line: transparent; --frame-glow: rgba(127, 182, 240, .18);
-  border-color: transparent;
   background:
     linear-gradient(var(--frame-fill), var(--frame-fill)) content-box,
     linear-gradient(120deg, #7fb6f0, #c8a55e, #9bc7ef, #a98be8, #7fb6f0) border-box;
@@ -927,7 +926,6 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .avatar-box.frame-aurora {
   --frame-line: transparent; --frame-glow: rgba(127, 182, 240, .22);
-  border-color: transparent;
   background:
     linear-gradient(var(--frame-fill), var(--frame-fill)) content-box,
     linear-gradient(135deg, #8fd4ff, #7fb6f0, #a98be8, #e6f6ff, #8fd4ff) border-box;
@@ -1249,7 +1247,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .captain-tag { font-family: var(--font-display); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
 .tp-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tp-main a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.match-av { --avatar-r: 8px; --avatar-pad: 1.5px; width: 34px; height: 34px; margin: 0; font-size: 12px; flex: none; }
+.match-av { --avatar-r: 8px; width: 34px; height: 34px; margin: 0; font-size: 12px; flex: none; }
 .veto-center { min-width: 0; }
 .map-feature {
   position: relative; min-height: 190px; border: 1px solid var(--line-bright); border-radius: 14px;
