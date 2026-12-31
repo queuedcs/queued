@@ -103,7 +103,16 @@ for gone in ("All players", "Search player database", "Player A", "Player B"):
     assert gone not in html, "compare.html still has old header/label: " + gone
 assert 'id="player-count-pill"' not in html, "account count pill outside All players should be removed"
 assert 'id="player-count"' not in html, "All players account count pill should be removed"
-assert "player-count" not in text("static/js/compare.js"), "compare.js still updates a removed account count"
+compare_js = text("static/js/compare.js")
+assert "player-count" not in compare_js, "compare.js still updates a removed account count"
+# Filled compare slots expose the picked player so the right-click player menu works on them.
+for needle in (
+    "slotEl.setAttribute('data-player-id', p.steamid64 || '');",
+    "slotEl.setAttribute('data-player-name', Q.nameOf(p));",
+    "slotEl.removeAttribute('data-player-id');",
+    "slotEl.removeAttribute('data-player-name');",
+):
+    assert needle in compare_js, "compare.js missing compare slot player menu wiring: " + needle
 for old in ("Head to head", "Compare players", 'id="go"', "Enter two Queued players"):
     assert old not in html, "compare.html still has old design text " + old
 

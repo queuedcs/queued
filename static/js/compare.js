@@ -135,6 +135,8 @@
       const p = state.slots[slot];
       slotEl.classList.toggle('filled', !!p);
       if (p) {
+        slotEl.setAttribute('data-player-id', p.steamid64 || '');
+        slotEl.setAttribute('data-player-name', Q.nameOf(p));
         count += 1;
         if (pickedEl) {
           pickedEl.innerHTML = avatar(p, 42) +
@@ -149,6 +151,8 @@
         hideSuggest(slot);
         if (input) input.value = '';
       } else {
+        slotEl.removeAttribute('data-player-id');
+        slotEl.removeAttribute('data-player-name');
         if (pickedEl) { pickedEl.hidden = true; pickedEl.innerHTML = ''; }
         if (pickerEl) pickerEl.hidden = false;
         if (removeBtn) removeBtn.hidden = true;
