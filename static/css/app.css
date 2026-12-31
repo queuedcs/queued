@@ -2372,7 +2372,7 @@ tbody tr:hover { background: var(--accent-soft); }
   position: absolute; right: 18px; bottom: -18px; opacity: .13; pointer-events: none;
   color: var(--accent); width: 132px; height: 132px;
 }
-.official-promo-discord .official-promo-ic { color: #5865f2; opacity: .18; }
+.official-promo-discord .official-promo-ic { width: 110px; height: 110px; right: 30px; bottom: -4px; color: #5865f2; opacity: .18; }
 .official-promo-yt .official-promo-ic { color: #ff5b5b; opacity: .18; }
 .official-promo-ic svg { width: 100%; height: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
@@ -2398,4 +2398,5 @@ tbody tr:hover { background: var(--accent-soft); }
   .official-bio { font-size: 13.5px; }
   .official-promo { padding: 20px 18px; min-height: 0; }
   .official-promo-ic { width: 104px; height: 104px; right: 10px; bottom: -14px; }
+  .official-promo-discord .official-promo-ic { width: 88px; height: 88px; right: 18px; bottom: -2px; }
 }
