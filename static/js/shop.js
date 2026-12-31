@@ -6,7 +6,7 @@
   function preview(c) {
     if (c.kind === 'background') return '<div class="cos-preview ' + Q.esc(c.css_value) + '" style="width:100%"></div>';
     if (c.kind === 'frame') return '<div class="cos-preview"><div class="avatar-box ' + Q.esc(c.css_value) + '" style="margin:0;width:56px;height:56px;font-size:20px">Q</div></div>';
-    return '<div class="cos-preview"><span class="rank-badge"><span class="rank-dot"></span>' + Q.esc(c.name) + '</span></div>';
+    return '<div class="cos-preview"><span class="badge-chip ' + Q.esc(c.id) + '"><span class="badge-star" aria-hidden="true">★</span>' + Q.esc(c.name) + '</span></div>';
   }
 
   function money(cents) {

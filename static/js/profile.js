@@ -434,7 +434,7 @@
       (p.isStaff ? Q.staffBadge(p.staffTitle) : '') +
       (p.isFounderFriend && !p.isCreator ? Q.founderFriendBadge() : '') +
       (p.referredBy ? '<a class="social-link" href="/u/' + encodeURIComponent(p.referredBy.vanity || p.referredBy.steamid64) + '">Vouched by ' + Q.esc(p.referredBy.display_name) + '</a>' : '') +
-      (p.badge && p.badge !== 'badge-none' ? '<span class="badge-chip">✦ ' + Q.esc(p.badge.replace('badge-', '')) + '</span>' : '') +
+      (p.badge && p.badge !== 'badge-none' && (p.badgeName || p.badge) ? '<span class="badge-chip ' + Q.esc(p.badge) + '"><span class="badge-star" aria-hidden="true">★</span>' + Q.esc(p.badgeName || p.badge.replace('badge-', '')) + '</span>' : '') +
       (rep.count ? '<span class="pill" title="Community rating"><span class="stars">' + stars(rep.average) + '</span> ' + Q.esc(rep.average) + ' · ' + rep.count + '</span>' : '');
     const bgEntry = bgUrl
       ? ((Q.session && Q.session.config && Q.session.config.backdrops) || []).filter(function (b) { return b.image === bgUrl; })[0]

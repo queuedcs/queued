@@ -632,22 +632,57 @@ finally:
     else:
         config.CFG["PRIVATE_ACCESS_KEY"] = saved_key
 
-# 8. Creator Smoke frame: muted rising wisps that dissipate (not a bright static glow).
-smoke_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+# 8. Creator frame: smoke effect removed, clean gold trim only.
+all_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 for needle in (
-    "/* Creator Smoke: muted smoke curling upward inside the PFP frame, dissipating near the top. */",
-    ".frame-creator-smoke::before {", "creatorSmokeRise 8s linear infinite",
-    "creatorSmokeWisp 8s linear infinite", "filter: blur(2.6px) saturate(.9)",
-    "filter: blur(1.3px)", "creatorSmokeRing 7.5s ease-in-out infinite",
-    ".avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); overflow: hidden; }",
-    ".profile-head.creator .avatar-box.frame-creator-smoke {",
-    '[data-theme="light"] .frame-creator-smoke {',
-    "mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, .78) 80%, rgba(0, 0, 0, .2) 94%, transparent 100%);",
-    ".frame-creator-smoke::before { animation: none; opacity: .78;",
+    "/* Creator frame: clean gold trim only (no smoke effect). */",
+    ".frame-creator-smoke {\n  border-color: rgba(211, 188, 134, .82);",
+    ".avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); }",
 ):
-    assert needle in smoke_css, "creator smoke frame style missing " + needle
-for gone in ("smokeA 11s", "smokeB 14s", "creatorRing 5s", "rgba(255, 217, 138, .85)", "mix-blend-mode: screen"):
-    assert gone not in smoke_css, "old bright creator smoke style still present: " + gone
-print("creator smoke frame: muted rising wisps + reduced-motion: ok")
+    assert needle in all_css, "creator frame clean gold trim missing " + needle
+for gone in (
+    ".frame-creator-smoke::before", ".frame-creator-smoke::after",
+    "creatorSmokeRise", "creatorSmokeWisp", "creatorSmokeRing", "--smoke-rgb",
+    ".profile-head.creator .avatar-box.frame-creator-smoke",
+):
+    assert gone not in all_css, "creator frame smoke effect still present: " + gone
+print("creator frame: smoke removed, clean gold trim: ok")
+
+# 9. Final badge edits: star icons, free Founder, no No Badge, Lone Wolf rename, paid Elo Eater.
+db_py = (ROOT / "db.py").read_text(encoding="utf-8")
+for needle in (
+    '"badge-first", "First Blood", "badge", "free"',
+    '"badge-veteran", "Lone Wolf", "badge", "free"',
+    '"badge-elo-eater", "Elo Eater", "badge", "paid", 199',
+    '"badge-founder", "Founder", "badge", "free", 0',
+    "badge TEXT NOT NULL DEFAULT 'badge-first'",
+):
+    assert needle in db_py, "badge catalog missing " + needle
+for gone in (
+    '"badge-none", "No Badge"', '"badge-solo", "Lone Wolf"',
+    '"badge-veteran", "25 Matches"', '"badge-founder", "Founder", "badge", "paid"',
+):
+    assert gone not in db_py, "retired badge catalog row still present: " + gone
+app_js_b = (ROOT / "static" / "js" / "app.js").read_text(encoding="utf-8")
+assert "diamond: '★'" in app_js_b and "|| '★'" in app_js_b and "diamond: '◆'" not in app_js_b
+assert "u[\"badgeName\"]" in (ROOT / "app.py").read_text(encoding="utf-8")
+profile_b = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
+for needle in ("badgeName", "badge-chip ' + Q.esc(p.badge)", "badge-star", "★"):
+    assert needle in profile_b, "profile badge rendering missing " + needle
+shop_b = (ROOT / "static" / "js" / "shop.js").read_text(encoding="utf-8")
+for needle in ("badge-chip ' + Q.esc(c.id)", "badge-star", "★"):
+    assert needle in shop_b, "shop badge preview missing " + needle
+for needle in (
+    ".badge-chip .badge-star {", ".badge-chip.badge-elo-eater {",
+    ".badge-chip.badge-elo-eater::after {", "@keyframes eloEaterSwipe",
+    ".badge-chip.badge-elo-eater::after { animation: none; display: none; }",
+):
+    assert needle in all_css, "badge CSS missing " + needle
+badge_links = json.loads((ROOT / "owner" / "cosmetic_links.json").read_text(encoding="utf-8"))
+badge_prices = json.loads((ROOT / "owner" / "cosmetic_prices.json").read_text(encoding="utf-8"))
+assert badge_links.get("badge-elo-eater") == "https://buy.stripe.com/8x2fZi6Cy47cfM22GqeAg02"
+assert badge_prices.get("badge-elo-eater") == "price_1UrfcTJBiMK05ItdcDYchgYT"
+assert "badge-founder" not in badge_links and "badge-founder" not in badge_prices
+print("badges final catalog: ★ icons, free Founder, No Badge/old Lone Wolf removed, Lone Wolf rename, paid gold Elo Eater: ok")
 
 print("SEO TEST: ALL PASS")

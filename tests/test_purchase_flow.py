@@ -89,7 +89,21 @@ assert paid["bg-pulse"] == ("background", 99)
 assert paid["bg-nebula"] == ("background", 99)
 assert paid["bg-gold-pulse"] == ("background", 99)
 assert paid["frame-lumen-blue"] == ("frame", 199)
-assert paid["badge-founder"] == ("badge", 199)
+assert paid["badge-elo-eater"] == ("badge", 199)
+assert "badge-founder" not in paid, "Founder badge must be free now"
+with db.connect() as conn:
+    free_badges = {r["id"]: r["name"] for r in conn.execute(
+        "SELECT id,name FROM cosmetics WHERE kind='badge' AND tier='free' AND active=1"
+    )}
+    all_badges = {r["id"] for r in conn.execute("SELECT id FROM cosmetics WHERE kind='badge'")}
+    u0 = app.user_public(conn, SID)
+print("free badges:", free_badges)
+assert free_badges.get("badge-founder") == "Founder"
+assert free_badges.get("badge-veteran") == "Lone Wolf"
+assert "badge-first" in free_badges
+assert "badge-none" not in all_badges and "badge-solo" not in all_badges, "retired badges must be removed"
+assert {"badge-first", "badge-founder"}.issubset(set(u0["ownedCosmetics"]))
+assert "badge-elo-eater" not in u0["ownedCosmetics"], "paid Elo Eater badge must not be owned for free"
 
 # 1. Invalid signature is rejected before any DB write.
 bad = post_webhook(link_buy("evt_bad_sig", "bg-pulse", 99), signature="t=1,v1=" + "0" * 64)
@@ -110,7 +124,7 @@ for eid, cid, amount in (
     ("evt_buy_nebula", "bg-nebula", 99),
     ("evt_buy_goldpulse", "bg-gold-pulse", 99),
     ("evt_buy_frame", "frame-lumen-blue", 199),
-    ("evt_buy_badge", "badge-founder", 199),
+    ("evt_buy_badge", "badge-elo-eater", 199),
 ):
     cap = post_webhook(link_buy(eid, cid, amount))
     print("purchase", cid, cap)
@@ -124,7 +138,7 @@ for eid, cid, amount in (
 with db.connect() as conn:
     u = app.user_public(conn, SID, private=True)
     print("inventory after purchases:", sorted(u["ownedCosmetics"]))
-    assert {"bg-pulse", "bg-nebula", "bg-gold-pulse", "frame-lumen-blue", "badge-founder"}.issubset(set(u["ownedCosmetics"]))
+    assert {"bg-pulse", "bg-nebula", "bg-gold-pulse", "frame-lumen-blue", "badge-elo-eater", "badge-founder"}.issubset(set(u["ownedCosmetics"]))
 
 # Duplicate webhook delivery is idempotent (no second inventory row / event).
 dup = post_webhook(link_buy("evt_buy_bg", "bg-pulse", 99))
@@ -142,7 +156,7 @@ print("successful purchases + idempotent delivery: ok")
 orig_cu = app.Handler.current_user
 try:
     app.Handler.current_user = lambda self, c: (SID, "tok")
-    for cid, field in (("bg-pulse", "background"), ("frame-lumen-blue", "frame"), ("badge-founder", "badge")):
+    for cid, field in (("bg-pulse", "background"), ("frame-lumen-blue", "frame"), ("badge-elo-eater", "badge")):
         body = json.dumps({"id": cid}).encode()
         h = object.__new__(app.Handler)
         h.path = "/api/cosmetics/equip"
@@ -158,9 +172,9 @@ try:
         assert cap["status"] == 200 and cap["obj"].get("equipped") == cid, (cid, cap)
     with db.connect() as conn:
         row = conn.execute("SELECT background, frame, badge FROM users WHERE steamid64=?", (SID,)).fetchone()
-        assert row["background"] == "bg-pulse" and row["frame"] == "frame-lumen-blue" and row["badge"] == "badge-founder"
+        assert row["background"] == "bg-pulse" and row["frame"] == "frame-lumen-blue" and row["badge"] == "badge-elo-eater"
         u = app.user_public(conn, SID, private=True)
-        assert u["background"] == "bg-pulse" and u["frame"] == "frame-lumen-blue" and u["badge"] == "badge-founder"
+        assert u["background"] == "bg-pulse" and u["frame"] == "frame-lumen-blue" and u["badge"] == "badge-elo-eater" and u["badgeName"] == "Elo Eater"
         # /api/cosmetics reports the purchased items as owned.
         h2 = object.__new__(app.Handler)
         h2.client_address = ("127.0.0.1", 12345)
@@ -168,7 +182,7 @@ try:
         cap2 = {}
         h2.send_json = lambda obj, status=200, headers=None: cap2.update(obj=obj, status=status)
         h2.api_get("/api/cosmetics", {})
-        assert cap2["status"] == 200 and {"bg-pulse", "frame-lumen-blue", "badge-founder"}.issubset(
+        assert cap2["status"] == 200 and {"bg-pulse", "frame-lumen-blue", "badge-elo-eater", "badge-founder"}.issubset(
             set(cap2["obj"]["owned"])
         ), cap2
         # Once webhook secret is configured the shop links are exposed and carry our link URLs.

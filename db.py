@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
     accent TEXT NOT NULL DEFAULT '#7fb6f0',
     background TEXT NOT NULL DEFAULT 'bg-grid',
     frame TEXT NOT NULL DEFAULT 'frame-none',
-    badge TEXT NOT NULL DEFAULT 'badge-none',
+    badge TEXT NOT NULL DEFAULT 'badge-first',
     theme TEXT NOT NULL DEFAULT 'dark',
     socials TEXT NOT NULL DEFAULT '{}',
     show_rip INTEGER NOT NULL DEFAULT 1,
@@ -514,15 +514,14 @@ DEFAULT_COSMETICS = [
     ("frame-none", "Standard Issue", "frame", "free", 0, "Clean blue edge", "frame-none", 10),
     ("frame-ice", "Ice Halo", "frame", "free", 0, "Glowing ice border", "frame-ice", 11),
     ("frame-corner", "Holo Edge", "frame", "free", 0, "Shifting holographic edge", "frame-corner", 12),
-    ("badge-none", "No Badge", "badge", "free", 0, "Keep it clean", "badge-none", 20),
     ("badge-first", "First Blood", "badge", "free", 0, "Played your first Queued match", "badge-first", 21),
-    ("badge-veteran", "25 Matches", "badge", "free", 0, "Complete 25 platform matches", "badge-veteran", 22),
-    ("badge-solo", "Lone Wolf", "badge", "free", 0, "10 solo queue matches", "badge-solo", 23),
+    ("badge-veteran", "Lone Wolf", "badge", "free", 0, "Complete 25 platform matches", "badge-veteran", 22),
+    ("badge-elo-eater", "Elo Eater", "badge", "paid", 199, "Paid-only gold badge with a shining swipe", "badge-elo-eater", 24),
     ("bg-pulse", "Pulse Grid", "background", "paid", 99, "Animated blue pulse banner", "bg-pulse", 30),
     ("bg-nebula", "Nebula Drift", "background", "paid", 99, "Deep violet nebula with drifting starlight", "bg-nebula", 31),
     ("bg-gold-pulse", "Gold Pulse", "background", "paid", 99, "Pulsing gold grid with warm glow", "bg-gold-pulse", 32),
     ("frame-aurora", "Aurora Edge", "frame", "paid", 299, "Animated ice-light avatar frame", "frame-aurora", 31),
-    ("badge-founder", "Founder", "badge", "paid", 199, "Early Queued supporter badge", "badge-founder", 32),
+    ("badge-founder", "Founder", "badge", "free", 0, "Early Queued supporter badge", "badge-founder", 32),
     ("frame-lumen-blue", "Lumen Blue", "frame", "paid", 199, "Pulsing blue light frame", "frame-lumen-blue", 33),
     ("frame-lumen-ice", "Lumen Ice", "frame", "paid", 199, "Cool ice-white glow frame", "frame-lumen-ice", 34),
     ("frame-lumen-gold", "Lumen Gold", "frame", "paid", 299, "Warm gold glow frame", "frame-lumen-gold", 35),
@@ -777,9 +776,20 @@ def init_db() -> None:
                 row,
             )
         conn.execute("UPDATE cosmetics SET name='Holo Edge', description='Shifting holographic edge' WHERE id='frame-corner' AND name='Corner Brackets'")
-        conn.execute("UPDATE cosmetics SET name='25 Matches', description='Complete 25 platform matches' WHERE id='badge-veteran' AND name='Veteran'")
+        conn.execute("UPDATE cosmetics SET name='Lone Wolf', description='Complete 25 platform matches' WHERE id='badge-veteran'")
+        # Final badge catalog: No Badge and the old 10-match Lone Wolf are retired; Founder is free.
+        conn.execute("UPDATE cosmetics SET tier='free', price_cents=0 WHERE id='badge-founder'")
+        conn.execute(
+            """DELETE FROM cosmetics WHERE id IN ('badge-none','badge-solo')
+               AND id NOT IN (SELECT cosmetic_id FROM user_cosmetics)"""
+        )
+        conn.execute("UPDATE cosmetics SET active=0 WHERE id IN ('badge-none','badge-solo')")
+        conn.execute(
+            """UPDATE users SET badge='badge-first'
+               WHERE badge IS NULL OR trim(badge)='' OR badge IN ('badge-none','badge-solo')"""
+        )
         for cid, cents in {
-            "bg-pulse": 99, "bg-nebula": 99, "bg-gold-pulse": 99, "frame-aurora": 299, "badge-founder": 199,
+            "bg-pulse": 99, "bg-nebula": 99, "bg-gold-pulse": 99, "frame-aurora": 299, "badge-elo-eater": 199,
             "frame-lumen-blue": 199, "frame-lumen-ice": 199, "frame-lumen-gold": 299,
             "frame-lumen-steel": 99, "frame-lumen-red": 199, "frame-lumen-purple": 199,
             "frame-lumen-green": 99, "frame-lumen-amber": 99, "frame-mono": 299,

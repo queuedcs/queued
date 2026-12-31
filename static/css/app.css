@@ -762,79 +762,10 @@ tbody tr:hover { background: var(--accent-soft); }
   0%, 100% { box-shadow: 0 0 0 2px rgba(var(--glow), .3), 0 0 14px rgba(var(--glow), .45); }
   50% { box-shadow: 0 0 0 3px rgba(var(--glow), .45), 0 0 26px rgba(var(--glow), .75); }
 }
-/* Creator Smoke: muted smoke curling upward inside the PFP frame, dissipating near the top. */
+/* Creator frame: clean gold trim only (no smoke effect). */
 .frame-creator-smoke {
-  --smoke-rgb: 100, 118, 142;
-  --smoke-warm-rgb: 202, 168, 106;
-  position: relative;
-  isolation: isolate;
   border-color: rgba(211, 188, 134, .82);
   box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32);
-  animation: creatorSmokeRing 7.5s ease-in-out infinite;
-}
-.frame-creator-smoke::before,
-.frame-creator-smoke::after {
-  content: "";
-  position: absolute;
-  inset: -18%;
-  pointer-events: none;
-  transform-origin: 50% 88%;
-  will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, .78) 80%, rgba(0, 0, 0, .2) 94%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, .78) 80%, rgba(0, 0, 0, .2) 94%, transparent 100%);
-}
-.frame-creator-smoke::before {
-  z-index: 2;
-  background:
-    radial-gradient(34% 18% at 50% 86%, rgba(var(--smoke-warm-rgb), .34), transparent 74%),
-    radial-gradient(18% 30% at 16% 76%, rgba(var(--smoke-rgb), .80), transparent 72%),
-    radial-gradient(18% 28% at 84% 64%, rgba(var(--smoke-rgb), .74), transparent 72%),
-    radial-gradient(22% 30% at 30% 78%, rgba(var(--smoke-rgb), .66), transparent 72%),
-    radial-gradient(24% 28% at 56% 58%, rgba(20, 30, 44, .24), transparent 74%),
-    radial-gradient(22% 30% at 62% 68%, rgba(var(--smoke-rgb), .58), transparent 74%),
-    radial-gradient(22% 28% at 44% 48%, rgba(var(--smoke-rgb), .50), transparent 76%),
-    radial-gradient(22% 28% at 68% 36%, rgba(var(--smoke-rgb), .42), transparent 80%),
-    radial-gradient(18% 24% at 36% 22%, rgba(var(--smoke-rgb), .32), transparent 82%),
-    radial-gradient(18% 26% at 44% 56%, rgba(238, 244, 252, .18), transparent 78%);
-  filter: blur(2.6px) saturate(.9);
-  opacity: 0;
-  animation: creatorSmokeRise 8s linear infinite;
-  animation-delay: -1.1s;
-}
-.frame-creator-smoke::after {
-  z-index: 3;
-  background:
-    radial-gradient(12% 28% at 22% 82%, rgba(var(--smoke-rgb), .86), transparent 72%),
-    radial-gradient(13% 28% at 66% 72%, rgba(var(--smoke-rgb), .76), transparent 74%),
-    radial-gradient(12% 30% at 84% 54%, rgba(var(--smoke-rgb), .70), transparent 76%),
-    radial-gradient(12% 30% at 36% 54%, rgba(var(--smoke-rgb), .64), transparent 76%),
-    radial-gradient(13% 28% at 72% 38%, rgba(var(--smoke-rgb), .55), transparent 78%),
-    radial-gradient(12% 26% at 44% 22%, rgba(var(--smoke-rgb), .42), transparent 82%),
-    radial-gradient(10% 22% at 54% 62%, rgba(18, 28, 42, .24), transparent 78%);
-  filter: blur(1.3px);
-  opacity: 0;
-  animation: creatorSmokeWisp 8s linear infinite;
-  animation-delay: -5.1s;
-}
-@keyframes creatorSmokeRing {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32); }
-  50% { box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 22px rgba(2, 8, 16, .36), 0 0 12px rgba(var(--smoke-rgb), .10); }
-}
-@keyframes creatorSmokeRise {
-  0% { opacity: 0; transform: translate3d(-3%, 6%, 0) scale(.97, .95) rotate(-2deg); }
-  8% { opacity: .95; }
-  34% { opacity: .82; transform: translate3d(0, 0, 0) scale(1, 1.01) rotate(0deg); }
-  64% { opacity: .54; transform: translate3d(3%, -9%, 0) scale(1.04, 1.08) rotate(3deg); }
-  88% { opacity: .18; transform: translate3d(1%, -16%, 0) scale(1.07, 1.12) rotate(5deg); }
-  100% { opacity: 0; transform: translate3d(0, -19%, 0) scale(1.08, 1.14) rotate(3deg); }
-}
-@keyframes creatorSmokeWisp {
-  0% { opacity: 0; transform: translate3d(3%, 6%, 0) scale(.97, .95) rotate(2deg); }
-  8% { opacity: .96; }
-  34% { opacity: .84; transform: translate3d(0, 0, 0) scale(1.01, 1.01) rotate(0deg); }
-  64% { opacity: .56; transform: translate3d(-3%, -9%, 0) scale(1.04, 1.08) rotate(-3deg); }
-  88% { opacity: .18; transform: translate3d(-1%, -16%, 0) scale(1.07, 1.12) rotate(-5deg); }
-  100% { opacity: 0; transform: translate3d(0, -19%, 0) scale(1.08, 1.14) rotate(-3deg); }
 }
 .account-chip.creator-pfp img { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(200, 165, 94, .5); }
 @media (prefers-reduced-motion: reduce) {
@@ -842,16 +773,34 @@ tbody tr:hover { background: var(--accent-soft); }
   .frame-lumen-blue, .frame-lumen-ice, .frame-lumen-gold, .frame-lumen-steel,
   .frame-lumen-red, .frame-lumen-purple, .frame-lumen-green, .frame-lumen-amber,
   .frame-void-glow, .frame-corner { animation: none; }
-  .frame-creator-smoke { animation: none; }
-  .frame-creator-smoke::before { animation: none; opacity: .78; transform: translate3d(0, -2%, 0) scale(1, 1.02) rotate(0deg); }
-  .frame-creator-smoke::after { animation: none; opacity: .48; transform: translate3d(0, -4%, 0) scale(1.01, 1.03) rotate(2deg); }
   .ach-badge, .ach-badge::after { animation: none; }
+  .badge-chip.badge-elo-eater::after { animation: none; display: none; }
 }
 .badge-chip {
+  position: relative; overflow: hidden;
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
   background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 4px;
   font-family: var(--font-display); font-size: 12px; font-weight: 700;
   letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+}
+.badge-chip .badge-star { flex: none; font-size: 11px; line-height: 1; color: currentColor; }
+.cos-preview .badge-chip { padding: 6px 12px; font-size: 13px; }
+.badge-chip.badge-elo-eater {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 72%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--gold) 24%, var(--panel-2)), color-mix(in srgb, var(--gold) 9%, var(--panel-2)));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 26%, transparent);
+  font-weight: 800;
+}
+.badge-chip.badge-elo-eater::after {
+  content: ""; position: absolute; top: -25%; bottom: -25%; width: 46%; left: -65%;
+  background: linear-gradient(100deg, transparent, rgba(255, 245, 210, .62), transparent);
+  transform: skewX(-20deg); pointer-events: none;
+  animation: eloEaterSwipe 4.2s ease-in-out infinite;
+}
+@keyframes eloEaterSwipe {
+  0%, 55% { left: -65%; }
+  100% { left: 140%; }
 }
 .badge-creator {
   color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent);
@@ -956,12 +905,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .avatar-box.frame-lumen-blue, .avatar-box.frame-lumen-ice, .avatar-box.frame-lumen-gold,
 .avatar-box.frame-lumen-steel, .avatar-box.frame-lumen-red, .avatar-box.frame-lumen-purple,
 .avatar-box.frame-lumen-green, .avatar-box.frame-lumen-amber { border-color: rgba(var(--glow), .9); }
-.avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); overflow: hidden; }
-.profile-head.creator .avatar-box.frame-creator-smoke {
-  border-color: rgba(211, 188, 134, .82);
-  box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32);
-  animation: creatorSmokeRing 7.5s ease-in-out infinite;
-}
+.avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); }
 .avatar-box.frame-mono { border-color: #e6edf7; }
 .avatar-box.frame-void-glow, .avatar-box.frame-void { border-color: #000; }
 .avatar-box.frame-white { border-color: #fff; }
@@ -2139,12 +2083,7 @@ tbody tr:hover { background: var(--accent-soft); }
 [data-theme="light"] .tenure-card.tone-onyx { --tone: #4c5a70; }
 [data-theme="light"] .tenure-card.tone-legacy { --tone: #8a6a22; }
 [data-theme="light"] .match-ready-stamp { background: var(--gold); color: #fff8e6; }
-[data-theme="light"] .frame-creator-smoke {
-  --smoke-rgb: 104, 122, 146;
-  --smoke-warm-rgb: 168, 132, 68;
-}
-[data-theme="light"] .avatar-box.frame-creator-smoke,
-[data-theme="light"] .profile-head.creator .avatar-box.frame-creator-smoke { border-color: rgba(166, 132, 68, .78); }
+[data-theme="light"] .avatar-box.frame-creator-smoke { border-color: rgba(166, 132, 68, .78); }
 /* The champion top-rank card keeps its gold medal/text but gets the dark-blue outline on light. */
 [data-theme="light"] #live-counts .stat.top-stat {
   border-color: var(--line-bright);

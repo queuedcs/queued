@@ -576,6 +576,11 @@ def user_public(conn, steamid64: str, private: bool = False) -> dict:
     u["rank"], u["rankColor"] = rank_for(u["elo"])
     u["rankTier"] = rank_index(u["elo"])
     u["streak"], u["streakDelta"] = elo_streak(conn, steamid64)
+    badge_id = str(u.get("badge") or "")
+    badge_row = conn.execute(
+        "SELECT name FROM cosmetics WHERE id=? AND kind='badge' AND active=1", (badge_id,)
+    ).fetchone() if badge_id else None
+    u["badgeName"] = badge_row["name"] if badge_row else ""
     u["qidLabel"] = qid_label(u.get("qid"))
     u["isCreator"] = is_creator(steamid64)
     u["isStaff"] = is_staff(steamid64)
@@ -3299,8 +3304,8 @@ class Handler(BaseHTTPRequestHandler):
                     code = secrets.token_hex(4).upper()
                 conn.execute(
                     """INSERT INTO users (steamid64, qid, invite_code, invited_by, display_name,
-                                          avatar, country, steam_profile_url, elo, peak_elo, created_at, last_seen_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                          avatar, country, steam_profile_url, elo, peak_elo, badge, created_at, last_seen_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         steamid,
                         qid,
@@ -3312,6 +3317,7 @@ class Handler(BaseHTTPRequestHandler):
                         str(profile.get("steam_profile_url") or "")[:300],
                         ELO_START,
                         ELO_START,
+                        "badge-first",
                         now(),
                         now(),
                     ),

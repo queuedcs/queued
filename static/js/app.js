@@ -320,7 +320,7 @@
   };
 
   Q.badgeIcon = function (shape) {
-    return ({ diamond: '◆', circle: '●', hex: '⬢', shield: '🛡' })[shape] || '◆';
+    return ({ diamond: '★', circle: '●', hex: '⬢', shield: '🛡' })[shape] || '★';
   };
 
   Q.badgesHtml = function (badges) {
