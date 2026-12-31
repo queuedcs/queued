@@ -171,7 +171,12 @@ PUBLIC_PAGES = {
     "/support": "support.html",
     "/profile": "profile.html",
     "/match": "match.html",
+    "/beta": "beta.html",
 }
+
+# Founders' beta queue-night windows offered on /beta and stored with RSVPs.
+BETA_WINDOWS = ("jan16-eu", "jan16-na", "jan17-asia", "jan23-next")
+BETA_REGIONS = ("NA", "EU", "ASIA")
 
 
 def absolute_url(path: str) -> str:
@@ -1321,6 +1326,44 @@ def resolve_invite_code(conn, code: str) -> str | None:
     return row["steamid64"] if can_vouch(conn, row["steamid64"]) else None
 
 
+def beta_code_state(row, ts: int | None = None) -> str:
+    """Return ok / inactive / expired / used_up for a beta_access_codes row."""
+    if not row:
+        return "missing"
+    ts = now() if ts is None else ts
+    if not int(row["active"] or 0):
+        return "inactive"
+    if int(row["expires_at"] or 0) and int(row["expires_at"]) <= ts:
+        return "expired"
+    if int(row["uses"] or 0) >= int(row["max_uses"] or 0):
+        return "used_up"
+    return "ok"
+
+
+def resolve_beta_code(conn, code: str):
+    """Return an active, unexpired, unused-up beta code row, or None."""
+    code = (code or "").strip().upper()
+    if not code:
+        return None
+    row = conn.execute("SELECT * FROM beta_access_codes WHERE code=?", (code,)).fetchone()
+    return row if row and beta_code_state(row) == "ok" else None
+
+
+def beta_code_inviter(conn, row) -> str:
+    """Real SteamID64 recorded as invited_by for a beta code redemption."""
+    candidates = [str(row["created_by"] or "").strip(), str(CFG.get("CREATOR_STEAMID64", "")).strip()]
+    for sid in candidates:
+        if sid and conn.execute("SELECT 1 FROM users WHERE steamid64=?", (sid,)).fetchone():
+            return sid
+    return ""
+
+
+def clean_text_field(value, limit: int) -> str:
+    """Single-line, control-character-free user text capped at limit chars."""
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", str(value or ""))
+    return re.sub(r"\s+", " ", text).strip()[:limit]
+
+
 def safe_local_path(raw: str, default: str = "/") -> str:
     """Return a safe local redirect target (path + query). Reject control characters."""
     raw = str(raw or "").strip()
@@ -1662,6 +1705,7 @@ class Handler(BaseHTTPRequestHandler):
             ("/how-it-works", "0.8", "weekly"),
             ("/leaderboard", "0.9", "daily"),
             ("/forum", "0.6", "daily"),
+            ("/beta", "0.7", "weekly"),
         ]
         with connect() as conn:
             users = conn.execute(
@@ -2039,7 +2083,14 @@ class Handler(BaseHTTPRequestHandler):
                 code = (q.get("code") or [""])[0].strip()
                 target = resolve_invite_code(conn, code)
                 inviter = agent_of(conn, target) if target else None
-                self.send_json({"valid": bool(inviter), "inviter": inviter})
+                beta = False
+                if not inviter:
+                    beta_row = resolve_beta_code(conn, code)
+                    if beta_row:
+                        beta_sid = beta_code_inviter(conn, beta_row)
+                        inviter = agent_of(conn, beta_sid) if beta_sid else None
+                        beta = bool(inviter)
+                self.send_json({"valid": bool(inviter), "inviter": inviter, "beta": beta})
                 return
             if path == "/api/auth/steam/login":
                 next_path = safe_local_path((q.get("next") or ["/lobby"])[0], "/lobby")
@@ -2931,6 +2982,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "invalid or oversized request"}, 400)
                 return
 
+            if path == "/api/beta/rsvp":
+                self.beta_rsvp(conn, sid, data)
+                return
             if path == "/api/pings":
                 if not sid:
                     self.send_json({"error": "sign in with Steam first"}, 401)
@@ -4228,16 +4282,87 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Your account already has queue access"}, 409)
             return
         target = resolve_invite_code(conn, code)
-        if not target or target == sid:
-            self.send_json({"error": "That access code is not active. Use a code from a verified player's profile."}, 400)
+        if target and target != sid:
+            conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (target, sid))
+            conn.execute(
+                "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
+                (sid, "redeem-access-code", target, now()),
+            )
+            conn.commit()
+            self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})
             return
-        conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (target, sid))
+        beta = resolve_beta_code(conn, code)
+        if not beta:
+            self.send_json({"error": "That access code is not active. Use a code from a verified player's profile or an active beta code."}, 400)
+            return
+        inviter = beta_code_inviter(conn, beta)
+        if not inviter or inviter == sid:
+            self.send_json({"error": "That beta code is not linked to a valid inviter. Ask the owner to recreate it."}, 400)
+            return
+        st = now()
+        cur = conn.execute(
+            """UPDATE beta_access_codes SET uses=uses+1, last_used_at=?
+               WHERE code=? AND active=1 AND uses < max_uses
+                 AND (expires_at=0 OR expires_at > ?)""",
+            (st, beta["code"], st),
+        )
+        if cur.rowcount != 1:
+            conn.rollback()
+            self.send_json({"error": "That beta code has expired or reached its use limit."}, 409)
+            return
+        conn.execute(
+            """INSERT INTO beta_code_redemptions (steamid64, code, redeemed_at) VALUES (?,?,?)
+               ON CONFLICT(steamid64) DO UPDATE SET code=excluded.code, redeemed_at=excluded.redeemed_at""",
+            (sid, beta["code"], st),
+        )
+        conn.execute("UPDATE users SET invited_by=? WHERE steamid64=?", (inviter, sid))
         conn.execute(
             "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-            (sid, "redeem-access-code", target, now()),
+            (sid, "redeem-beta-code", beta["code"], st),
         )
         conn.commit()
-        self.send_json({"ok": True, "user": user_public(conn, sid, private=True)})
+        self.send_json({"ok": True, "user": user_public(conn, sid, private=True), "beta": True})
+
+    def beta_rsvp(self, conn, sid, data):
+        """Public RSVP from /beta; stored for the private Owner Console only."""
+        if not rate_ok("ip:" + self.client_ip(), "beta-rsvp", 10, 3600):
+            self.send_json({"error": "Too many RSVP attempts. Try again later."}, 429)
+            return
+        # Hidden honeypot field: pretend success, store nothing.
+        if clean_text_field(data.get("website"), 80):
+            self.send_json({"ok": True})
+            return
+        name = clean_text_field(data.get("steam_name"), 64)
+        contact = clean_text_field(data.get("contact"), 160)
+        region = str(data.get("region") or "").strip().upper()
+        window = str(data.get("window") or "").strip().lower()
+        timezone = clean_text_field(data.get("timezone"), 60)
+        source = clean_text_field(data.get("source"), 80)
+        note = clean_text_field(data.get("note"), 500)
+        has_gear = data.get("has_gear") in (True, 1, "1", "true", "on", "yes")
+        if len(name) < 2:
+            self.send_json({"error": "Enter your Steam display name."}, 400)
+            return
+        if not sid and len(contact) < 2:
+            self.send_json({"error": "Add a Discord username or Steam profile link so we can send your beta code."}, 400)
+            return
+        if region not in BETA_REGIONS:
+            self.send_json({"error": "Choose your region: NA, EU or Asia."}, 400)
+            return
+        if window not in BETA_WINDOWS:
+            self.send_json({"error": "Choose which queue night you can attend."}, 400)
+            return
+        if not has_gear:
+            self.send_json({"error": "Confirm you have CS2 and a working mic + headset."}, 400)
+            return
+        conn.execute(
+            """INSERT INTO beta_signups
+               (steam_name, contact, region, window_key, timezone, has_gear, source, note, user_steamid64, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (name, contact, region, window, timezone, 1, source, note, sid or "", now()),
+        )
+        conn.commit()
+        self.send_json({"ok": True, "window": window})
 
     def create_cosmetic_checkout(self, conn, sid, data):
         if not stripe_webhooks_ready():

@@ -442,6 +442,40 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at INTEGER NOT NULL
 );
 
+-- Limited-use, optionally expiring beta access codes (created in Owner Console).
+CREATE TABLE IF NOT EXISTS beta_access_codes (
+    code TEXT PRIMARY KEY,
+    label TEXT NOT NULL DEFAULT '',
+    max_uses INTEGER NOT NULL DEFAULT 10,
+    uses INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS beta_code_redemptions (
+    steamid64 TEXT PRIMARY KEY REFERENCES users(steamid64) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    redeemed_at INTEGER NOT NULL
+);
+
+-- Public RSVPs submitted from /beta; visible only in the private Owner Console.
+CREATE TABLE IF NOT EXISTS beta_signups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    steam_name TEXT NOT NULL DEFAULT '',
+    contact TEXT NOT NULL DEFAULT '',
+    region TEXT NOT NULL DEFAULT '',
+    window_key TEXT NOT NULL DEFAULT '',
+    timezone TEXT NOT NULL DEFAULT '',
+    has_gear INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    user_steamid64 TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_stripe_payment_key
     ON stripe_events(payment_key) WHERE payment_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(steamid64);
@@ -464,6 +498,8 @@ CREATE INDEX IF NOT EXISTS idx_reputation_target ON reputation(target);
 CREATE INDEX IF NOT EXISTS idx_ticket_replies_ticket ON ticket_replies(ticket_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_subscription_history_user ON subscription_history(steamid64);
 CREATE INDEX IF NOT EXISTS idx_profile_backgrounds_user ON profile_backgrounds(steamid64, created_at);
+CREATE INDEX IF NOT EXISTS idx_beta_code_redemptions_code ON beta_code_redemptions(code);
+CREATE INDEX IF NOT EXISTS idx_beta_signups_created ON beta_signups(created_at);
 
 """
 
