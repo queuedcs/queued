@@ -20,6 +20,7 @@
         '<div class="kv"><span>Discord (optional)</span><span>' +
           (u.discordLinked ? Q.esc(u.discordName || 'Linked')
             : (cfg.discordConfigured ? '<a href="/api/auth/discord/login">Connect Discord</a>' : 'Not linked')) +
+          ' · <a href="https://discord.gg/kH34jE8V8X" target="_blank" rel="noopener noreferrer">Join Queued Discord ↗</a>' +
         '</span></div>' +
         '<div class="kv"><span>Signed in</span><span>' + Q.timeAgo(u.last_seen_at) + '</span></div>' +
         (u.steam_profile_url ? '<a class="btn btn-sm btn-ghost" style="margin-top:14px" href="' + Q.esc(u.steam_profile_url) + '" target="_blank" rel="noopener noreferrer">Open Steam profile ↗</a>' : '') +

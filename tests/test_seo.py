@@ -216,7 +216,14 @@ assert "real matches, real stats." not in app_js and "Invite-only solo queue ran
 footer_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 assert ".footer-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }" in footer_css, "footer row should be centered"
 assert ".footer-links { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }" in footer_css, "footer links should be centered"
-print("footer tagline: ranked matchmaking + real rewards, centered: ok")
+for needle in (
+    '<a href="https://www.youtube.com/@queuedcs" target="_blank" rel="noopener noreferrer">YouTube</a>',
+    '<a href="https://discord.gg/kH34jE8V8X" target="_blank" rel="noopener noreferrer">Discord</a>',
+):
+    assert needle in app_js, "footer missing social link: " + needle
+account_js = (ROOT / "static" / "js" / "account.js").read_text(encoding="utf-8")
+assert 'https://discord.gg/kH34jE8V8X' in account_js and "Join Queued Discord" in account_js, "account page missing Discord community link"
+print("footer tagline: ranked matchmaking + real rewards, centered + social links: ok")
 
 # Friends is account-scoped: not a header tab, lives in the signed-in account dropdown
 # between "Your profile" and "Account & access code".
