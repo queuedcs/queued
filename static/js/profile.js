@@ -367,10 +367,19 @@
         return;
       }
       const clean = function (s) { return String(s == null ? '' : s).replace(/\s*[—–]\s*/g, ' · '); };
+      const cleanTitle = function (s) {
+        return clean(s).replace(/\s*\|\s*csst\.at\s*$/i, '').replace(/\bcsst\.at\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+      };
       let html = '';
       Object.keys(d.sources || {}).forEach(function (src) {
         const obj = d.sources[src];
         if (!obj || obj.unavailable) return;
+        if (src === 'csst.at') {
+          const title = cleanTitle(obj.title);
+          if (title) html += '<div class="rip-public-title">' + Q.esc(title) + '</div>';
+          html += '<img class="rip-public-shot" src="/api/rip/image/' + encodeURIComponent(steamid64) + '" alt="' + Q.esc(title || '.rip profile preview') + '" loading="lazy">';
+          return;
+        }
         html += '<div class="rip-source"><h4>' + Q.esc(src) + '</h4>';
         if (obj.title) html += '<div style="font-weight:600;margin-bottom:4px">' + Q.esc(clean(obj.title)) + '</div>';
         if (obj.summary) html += '<div class="tiny muted" style="margin-bottom:8px">' + Q.esc(clean(obj.summary)) + '</div>';
@@ -388,6 +397,9 @@
         html += '</div>';
       });
       el.innerHTML = html || '<div class="tiny muted">No public stats returned for this SteamID64.</div>';
+      el.querySelectorAll('.rip-public-shot').forEach(function (img) {
+        img.addEventListener('error', function () { img.hidden = true; });
+      });
     } catch (e) {
       el.innerHTML = '<div class="tiny muted">Could not fetch .rip intel right now.</div>';
     }

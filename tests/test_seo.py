@@ -701,15 +701,29 @@ for needle in (
     assert needle in profile_js, "profile.js missing final profile edit " + needle
 for gone in (
     "unlock queueing, and you are recorded as their voucher.",
-    "Public CS2 stats aggregated by csst.at.", "steamcommunity.rip", "csst.at",
+    "Public CS2 stats aggregated by csst.at.", "steamcommunity.rip",
     ">CS2 items</span>", '<div class="invite-box">\' + sc.html',
 ):
     assert gone not in profile_js, "profile.js still has removed copy/container: " + gone
+pub_start = profile_js.index("if (src === 'csst.at')")
+pub_end = profile_js.index("html += '<div class=\"rip-source\">", pub_start)
+pub_branch = profile_js[pub_start:pub_end]
+for needle in ("cleanTitle(obj.title)", "rip-public-title", "rip-public-shot", "/api/rip/image/", "encodeURIComponent(steamid64)"):
+    assert needle in pub_branch, "public .rip branch missing " + needle
+for gone in ("obj.summary", "rip-source", "obj.image", "Q.esc(src)"):
+    assert gone not in pub_branch, "public .rip branch still renders removed/old markup: " + gone
+app_src = (ROOT / "app.py").read_text(encoding="utf-8")
+for needle in (
+    'if path.startswith("/api/rip/image/")', "def rip_og_image(self, conn, steamid64: str):",
+    'parsed.netloc != "csst.at"', 'not parsed.path.startswith("/og/")',
+):
+    assert needle in app_src, "app.py missing .rip image proxy " + needle
 for needle in (
     ".vouch-panel .vouch-copy {", ".vouch-panel .vouch-voucher {", ".vouch-code-row {",
-    ".rip-open-btn {", ".inv-head { flex-wrap: wrap; row-gap: 8px; }", ".inv-head-link {",
+    ".rip-open-btn {", ".rip-public-title {", ".rip-public-shot {", ".rip-public-shot[hidden] {",
+    ".inv-head { flex-wrap: wrap; row-gap: 8px; }", ".inv-head-link {",
 ):
     assert needle in all_css, "app.css missing profile edit style " + needle
-print("profile edits: centered vouch panel, unwrapped code row, .rip header button, inventory head link: ok")
+print("profile edits: centered vouch panel, unwrapped code row, .rip header + clean preview, inventory head link: ok")
 
 print("SEO TEST: ALL PASS")

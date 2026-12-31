@@ -2596,6 +2596,22 @@ class Handler(BaseHTTPRequestHandler):
                     "checkoutEnabled": bool(CFG.get("STRIPE_SECRET_KEY") and stripe_webhooks_ready()),
                 })
                 return
+            if path.startswith("/api/rip/image/"):
+                if not rate_ok("ip:" + self.client_ip(), "rip-image", 120, 600):
+                    self.send_json({"error": "Too many .rip image requests. Try again later."}, 429)
+                    return
+                ident = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+                target = resolve_user(conn, ident)
+                if not target:
+                    self.send_json({"error": "player not found"}, 404)
+                    return
+                if target != sid and not has_full_access(sid or ""):
+                    pref = conn.execute("SELECT show_rip FROM users WHERE steamid64=?", (target,)).fetchone()
+                    if pref and not pref["show_rip"]:
+                        self.send_json({"error": "This player keeps .rip intel private."}, 404)
+                        return
+                self.rip_og_image(conn, target)
+                return
             if path.startswith("/api/rip/"):
                 if not rate_ok("ip:" + self.client_ip(), "rip-lookup", 60, 600):
                     self.send_json({"error": "Too many .rip lookups. Try again later."}, 429)
@@ -2830,6 +2846,42 @@ class Handler(BaseHTTPRequestHandler):
         fp = STEAM_IMG_DIR / (icon + ext)
         fp.write_bytes(raw)
         self.send_bytes(raw, 200, ctype, {"Cache-Control": "public, max-age=2592000"})
+
+    def rip_og_image(self, conn, steamid64: str):
+        """Proxy the public .rip OG preview image (csst.at blocks browser hotlinks)."""
+        cache_dir = DATA / "rip_og"
+        cache_path = cache_dir / (steamid64 + ".img")
+        if cache_path.exists() and time.time() - cache_path.stat().st_mtime < 3600:
+            raw = cache_path.read_bytes()
+            ctype = "image/png" if raw[:8] == b"\x89PNG\r\n\x1a\n" else ("image/jpeg" if raw[:2] == b"\xff\xd8" else "image/webp")
+            self.send_bytes(raw, 200, ctype, {"Cache-Control": "public, max-age=1800"})
+            return
+        data = self.rip_public(conn, steamid64)
+        src = str(((data.get("sources") or {}).get("csst.at") or {}).get("image") or "").strip()
+        parsed = urllib.parse.urlparse(src)
+        if parsed.scheme != "https" or parsed.netloc != "csst.at" or not parsed.path.startswith("/og/"):
+            self.send_json({"error": "no .rip preview image"}, 404)
+            return
+        try:
+            req = urllib.request.Request(src, headers={
+                "User-Agent": "Mozilla/5.0 (Queued/1.0)",
+                "Accept": "image/png,image/jpeg,image/webp",
+            })
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                raw = resp.read(3 * 1024 * 1024 + 1)
+        except Exception:
+            self.send_json({"error": "preview image unavailable"}, 502)
+            return
+        if len(raw) > 3 * 1024 * 1024 or ctype not in ("image/png", "image/jpeg", "image/webp"):
+            self.send_json({"error": "invalid preview image"}, 502)
+            return
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cache_path.write_bytes(raw)
+        except Exception:
+            pass
+        self.send_bytes(raw, 200, ctype, {"Cache-Control": "public, max-age=1800"})
 
     def rip_public(self, conn, ident: str) -> dict:
         """Read the public csst.at (.rip) profile page for headline stats.
