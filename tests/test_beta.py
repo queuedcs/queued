@@ -255,6 +255,9 @@ for needle in (
     "Saturday, January 16, 2027", "20:00 CET", "01:00 UTC Sunday", "13:00 UTC",
     "Free to join. Submit this and we'll follow up on Discord with your limited use beta code and final confirmation. Don't have Discord?",
     "Join the Queued Discord or make a Queued profile so we can reach you.",
+    "<h2>Be ready for beta test</h2>",
+    "<div class=\"eyebrow\">Founders' Beta Night</div>",
+    'class="beta-discord-ic"', 'M20.317 4.37',
     "send your limited use beta code before the queue night",
     "A browser — no Queued download or EXE, and no separate anti-cheat client. Stable internet connection",
     "verify voice check before play page.",
@@ -274,7 +277,8 @@ for gone in (
     "How it works", "Four steps to the first match", "What we're testing",
     "Real queue. Real server. Real ELO.", "limited-use", "beta-two-col", "beta-step-grid",
     "finish the Before Play voice check before your window.", "accept, map veto, connecting and the match",
-    "add your Steam profile", "before the window. *",
+    "add your Steam profile", "before the window. *", "Ready on the night", "Founders' Queue Night",
+    "/assets/steam.svg",
 ):
     assert gone not in beta_html, "beta.html still has removed beta copy/section: " + gone
 assert "<script>" not in beta_html and "<script " in beta_html
@@ -300,6 +304,7 @@ for gone in ("renderMatchCount", "beta-hero-status", "limited-use"):
 css = text("static/css/app.css")
 for needle in (
     ".beta-hero { display: grid;", ".beta-status-card {", ".beta-needs-panel {",
+    ".beta-discord-ic { width: 22px; height: 22px; flex: none; display: block; color: #fff; }",
     ".beta-form-grid { display: grid; grid-template-columns: 1fr 1fr;",
     ".beta-gear-check {", '.beta-gear-check input[type="checkbox"] {',
     '.beta-gear-check input[type="checkbox"]:checked {', ".beta-form-actions {",
