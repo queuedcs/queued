@@ -1,4 +1,4 @@
-/* Queued profile: every real platform match stat + .rip (csst.at) intel + customization. */
+/* Queued profile: every real platform match stat + .rip intel + customization. */
 (function () {
   'use strict';
   const Q = window.Q;
@@ -133,10 +133,11 @@
   function vouchPanel(p) {
     if (p.canVouch && p.vouchCode) {
       const sc = Q.secretCode(p.vouchCode);
-      return '<div class="panel" style="margin-top:20px">' +
+      return '<div class="panel vouch-panel" style="margin-top:20px">' +
         '<div class="panel-head"><h3>Vouch for a player</h3><span class="pill">Access code</span></div>' +
-        '<p class="tiny muted">Share this access code with someone you trust. They enter it on the Play page to unlock queueing, and you are recorded as their voucher.</p>' +
-        '<div class="invite-box">' + sc.html + Q.copyCodeButton(sc.id) + '</div></div>';
+        '<p class="vouch-copy tiny muted">Share this access code with someone you trust. They enter it on the Play page to unlock matchmaking.</p>' +
+        '<strong class="access-voucher-note vouch-voucher">You are recorded as their voucher.</strong>' +
+        '<div class="vouch-code-row">' + sc.html + Q.copyCodeButton(sc.id) + '</div></div>';
     }
     if (p.isOwn) {
       const msg = p.canMatchmake
@@ -224,7 +225,7 @@
     if (p.show_rip && p.steamid64 && Q.session && Q.session.config) {
       out.push(socialChip('rip', '.rip stats', {
         href: Q.session.config.csstRipBase + encodeURIComponent(p.steamid64),
-        title: 'Public CS2 stats on csst.at'
+        title: 'Public CS2 stats on .rip'
       }));
     }
     if (opts.site) out.push(socialChip('site', 'queuedcs.com', { href: '/', title: 'Queued website', internal: true }));
@@ -350,10 +351,9 @@
 
   function renderRip(p) {
     const link = Q.session.config.csstRipBase + encodeURIComponent(p.steamid64);
-    let html = '<div class="panel"><div class="panel-head"><h3>.rip stats</h3><span class="pill pill-muted">csst.at</span></div>' +
-      '<p class="tiny muted">Public CS2 stats aggregated by csst.at. Swap <span class="mono">steamcommunity.com</span> for <span class="mono">steamcommunity.rip</span> to open it yourself.</p>' +
-      '<a class="btn btn-sm btn-ghost" href="' + Q.esc(link) + '" target="_blank" rel="noopener noreferrer">Open .rip profile ↗</a>' +
-      '<div style="margin-top:14px" id="rip-live"></div></div>';
+    let html = '<div class="panel rip-panel"><div class="panel-head"><h3>.rip stats</h3>' +
+      '<a class="btn btn-sm btn-ghost rip-open-btn" href="' + Q.esc(link) + '" target="_blank" rel="noopener noreferrer">Open .rip profile ↗</a></div>' +
+      '<div id="rip-live"></div></div>';
     return html;
   }
 
@@ -521,8 +521,10 @@
           duoSection(p) +
         '</div>' +
         '<div id="tab-skins" hidden>' +
-          '<div class="panel" style="margin-bottom:20px">' +
-            '<div class="panel-head"><h3>Steam inventory</h3><span class="pill pill-muted">CS2 items</span></div>' +
+          '<div class="panel skins-panel" style="margin-bottom:20px">' +
+            '<div class="panel-head inv-head"><h3>Steam inventory</h3>' +
+              '<a class="inv-head-link" id="steam-inv-link" href="' + Q.esc('https://steamcommunity.com/profiles/' + encodeURIComponent(p.steamid64) + '/inventory/#730_2') + '" target="_blank" rel="noopener noreferrer">Steam inventory ↗</a>' +
+            '</div>' +
             '<div id="steam-inv"><div class="tiny muted">Open this tab to load the public inventory…</div></div>' +
           '</div>' +
 
@@ -686,6 +688,13 @@
     }
   }
 
+  function setInventoryHead(count, linkUrl) {
+    const a = document.getElementById('steam-inv-link');
+    if (!a) return;
+    if (linkUrl) a.setAttribute('href', linkUrl);
+    a.textContent = Q.fmt(count || 0) + ' CS2 item(s) · Steam inventory ↗';
+  }
+
   async function loadInventory(p) {
     const el = document.getElementById('steam-inv');
     if (!el || el.dataset.loaded === '1') return;
@@ -693,11 +702,10 @@
     el.innerHTML = '<div class="tiny muted">Loading Steam inventory…</div>';
     try {
       const d = await Q.get('/api/inventory/' + encodeURIComponent(p.vanity || p.steamid64));
-      const link = '<a href="' + Q.esc(d.link) + '" target="_blank" rel="noopener noreferrer">Steam inventory ↗</a>';
+      setInventoryHead(d.count || 0, d.link);
       if (!d.items || !d.items.length) {
         el.innerHTML = '<div class="empty"><strong>No public CS2 items</strong>' +
-          Q.esc(d.note || 'Steam returned no items.') +
-          '<div style="margin-top:12px">' + link + '</div></div>';
+          Q.esc(d.note || 'Steam returned no items.') + '</div>';
         return;
       }
       el.innerHTML =
@@ -707,8 +715,7 @@
             '<div class="inv-name">' + Q.esc(it.name) + '</div>' +
             (it.count > 1 ? '<span class="inv-count">x' + it.count + '</span>' : '') +
             '</div>';
-        }).join('') + '</div>' +
-        '<div class="tiny muted" style="margin-top:10px">' + Q.fmt(d.count) + ' CS2 item(s) · ' + link + '</div>';
+        }).join('') + '</div>';
     } catch (e) {
       el.dataset.loaded = '';
       el.innerHTML = '<div class="tiny muted">' + Q.esc(e.message) + '</div>';

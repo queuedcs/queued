@@ -685,4 +685,31 @@ assert badge_prices.get("badge-elo-eater") == "price_1UrfcTJBiMK05ItdcDYchgYT"
 assert "badge-founder" not in badge_links and "badge-founder" not in badge_prices
 print("badges final catalog: ★ icons, free Founder, No Badge/old Lone Wolf removed, Lone Wolf rename, paid gold Elo Eater: ok")
 
+# 10. Profile page edits: vouch panel centered + code row unwrapped, .rip header button, Steam inventory head link.
+profile_js = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
+for needle in (
+    "Share this access code with someone you trust. They enter it on the Play page to unlock matchmaking.",
+    'class="panel vouch-panel"', 'class="vouch-copy tiny muted"',
+    'class="access-voucher-note vouch-voucher">You are recorded as their voucher.</strong>',
+    'class="vouch-code-row">\' + sc.html + Q.copyCodeButton(sc.id)',
+    "Open .rip profile ↗", 'class="panel rip-panel"', 'class="btn btn-sm btn-ghost rip-open-btn"',
+    'class="panel-head inv-head"><h3>Steam inventory</h3>',
+    'class="inv-head-link" id="steam-inv-link"', "Steam inventory ↗",
+    "CS2 item(s) · Steam inventory ↗", "function setInventoryHead(count, linkUrl)",
+    "setInventoryHead(d.count || 0, d.link)",
+):
+    assert needle in profile_js, "profile.js missing final profile edit " + needle
+for gone in (
+    "unlock queueing, and you are recorded as their voucher.",
+    "Public CS2 stats aggregated by csst.at.", "steamcommunity.rip", "csst.at",
+    ">CS2 items</span>", '<div class="invite-box">\' + sc.html',
+):
+    assert gone not in profile_js, "profile.js still has removed copy/container: " + gone
+for needle in (
+    ".vouch-panel .vouch-copy {", ".vouch-panel .vouch-voucher {", ".vouch-code-row {",
+    ".rip-open-btn {", ".inv-head { flex-wrap: wrap; row-gap: 8px; }", ".inv-head-link {",
+):
+    assert needle in all_css, "app.css missing profile edit style " + needle
+print("profile edits: centered vouch panel, unwrapped code row, .rip header button, inventory head link: ok")
+
 print("SEO TEST: ALL PASS")
