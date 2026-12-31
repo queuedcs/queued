@@ -259,7 +259,7 @@ for needle in (
     "<div class=\"eyebrow\">Founders' Beta Night</div>",
     'class="beta-discord-ic"', 'M20.317 4.37',
     "send your limited use beta code before the queue night",
-    "A browser — no Queued download or EXE, and no separate anti-cheat client. Stable internet connection",
+    "Stable internet connection. (no download or EXE needed)",
     "verify voice check before play page.",
     "60–90 minutes</strong> for queue, map veto and the match.",
     "I have CS2 installed and a working mic + headset, and I'll finish the Before Play voice check before the window.</span>",
@@ -278,7 +278,7 @@ for gone in (
     "Real queue. Real server. Real ELO.", "limited-use", "beta-two-col", "beta-step-grid",
     "finish the Before Play voice check before your window.", "accept, map veto, connecting and the match",
     "add your Steam profile", "before the window. *", "Ready on the night", "Founders' Queue Night",
-    "/assets/steam.svg",
+    "/assets/steam.svg", "A browser — no Queued download or EXE, and no separate anti-cheat client",
 ):
     assert gone not in beta_html, "beta.html still has removed beta copy/section: " + gone
 assert "<script>" not in beta_html and "<script " in beta_html
@@ -296,9 +296,10 @@ for needle in (
     "/api/referral", "/api/beta/rsvp", "beta-code-input", "beta-code-submit", "beta-access-panel",
     "beta-rsvp-form", "beta-rsvp-success", "Q.steamButton('Sign in with Steam', '/beta')",
     "WINDOW_LABELS", "jan16-eu", "jan17-asia", "jan23-next", "has_gear", "website",
+    "Sign in with Steam, then enter your beta code on this page or in the Play page access gate. (Queued will never ask for your steam username or password)",
 ):
     assert needle in beta_js, "beta.js missing " + needle
-for gone in ("renderMatchCount", "beta-hero-status", "limited-use"):
+for gone in ("renderMatchCount", "beta-hero-status", "limited-use", "Sign-in only shares your public SteamID64, name and avatar - never your Steam password."):
     assert gone not in beta_js, "beta.js still has removed beta wiring/copy: " + gone
 
 css = text("static/css/app.css")

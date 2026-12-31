@@ -26,7 +26,7 @@
     return '<div class="beta-access-copy">' +
       '<div class="eyebrow">Beta access</div>' +
       '<h2>Sign in with Steam to unlock queueing</h2>' +
-      '<p class="tiny muted">' + Q.esc(copy || 'Sign in with Steam, then enter your beta code on this page or in the Play page access gate. Sign-in only shares your public SteamID64, name and avatar - never your Steam password.') + '</p>' +
+      '<p class="tiny muted">' + Q.esc(copy || 'Sign in with Steam, then enter your beta code on this page or in the Play page access gate. (Queued will never ask for your steam username or password)') + '</p>' +
       '<div class="beta-cta-row">' + Q.steamButton('Sign in with Steam', '/beta') + '<a class="btn btn-ghost" href="/how-it-works">How Queued works</a></div>' +
       '</div>';
   }
