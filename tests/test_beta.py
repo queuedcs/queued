@@ -254,7 +254,12 @@ for needle in (
     "Queued is an invite only, browser only CS2 solo queue matchmaking system. We're running <strong>Queue Nights</strong> to get real matches going. Free to play. Steam profile + CS2 account + a mic required.",
     "Saturday, January 16, 2027", "20:00 CET", "01:00 UTC Sunday", "13:00 UTC",
     "Free to join. Submit this and we'll follow up on Discord with your limited use beta code and final confirmation. Don't have Discord?",
+    "Join the Queued Discord or make a Queued profile so we can reach you.",
     "send your limited use beta code before the queue night",
+    "A browser — no Queued download or EXE, and no separate anti-cheat client. Stable internet connection",
+    "verify voice check before play page.",
+    "60–90 minutes</strong> for queue, map veto and the match.",
+    "I have CS2 installed and a working mic + headset, and I'll finish the Before Play voice check before the window.</span>",
     'id="beta-access-panel"', 'id="beta-rsvp-form"', 'id="beta-name"', 'id="beta-contact"',
     'id="beta-region"', 'id="beta-window"', 'id="beta-timezone"', 'id="beta-source"', 'id="beta-note"',
     'id="beta-gear"', 'id="beta-website"', 'id="beta-rsvp-success"',
@@ -268,6 +273,8 @@ for gone in (
     "<span class=\"pill pill-muted\">Founders' Beta</span>",
     "How it works", "Four steps to the first match", "What we're testing",
     "Real queue. Real server. Real ELO.", "limited-use", "beta-two-col", "beta-step-grid",
+    "finish the Before Play voice check before your window.", "accept, map veto, connecting and the match",
+    "add your Steam profile", "before the window. *",
 ):
     assert gone not in beta_html, "beta.html still has removed beta copy/section: " + gone
 assert "<script>" not in beta_html and "<script " in beta_html
@@ -303,6 +310,12 @@ for needle in (
     assert needle in css, "app.css missing beta style " + needle
 for gone in (".beta-step-grid", ".beta-hero-note", ".beta-two-col", ".beta-region-pills"):
     assert gone not in css, "app.css still has removed beta style " + gone
+h1_start = css.index(".beta-hero-copy h1 {")
+h1_rule = css[h1_start:css.index("}", h1_start)]
+assert "white-space: nowrap;" in h1_rule and "clamp(22px, 4.2vw, 55px)" in h1_rule, "beta hero title must stay on one line"
+gear_start = css.index(".beta-gear-check {")
+gear_rule = css[gear_start:css.index("}", gear_start)]
+assert "border: 0;" in gear_rule and "background: none;" in gear_rule and "padding: 0;" in gear_rule, "beta gear checkbox must not sit inside a boxed container"
 
 print("beta page + footer-only link + JS/CSS wiring: ok")
 print("BETA TEST: ALL PASS")
