@@ -35,18 +35,16 @@
     <section class="beta-hero">
       <div class="beta-hero-copy">
         <div class="eyebrow">Founders' Beta &middot; Season One</div>
-        <h1>Be one of the first <span class="beta-gold">10 players.</span></h1>
-        <p class="beta-lead">Queued is an invite-only, browser-only CS2 solo queue ladder. A match starts when 10 solo players in the same region queue at the same time, so we're running <strong>Founders' Queue Nights</strong> to get real matches going. Free to play. Steam + CS2 + a mic required.</p>
+        <h1>Be part of the <span class="beta-gold">beta test</span></h1>
+        <p class="beta-lead">Queued is an invite only, browser only CS2 solo queue matchmaking system. We're running <strong>Queue Nights</strong> to get real matches going. Free to play. Steam profile + CS2 account + a mic required.</p>
         <div class="beta-cta-row">
           <a class="btn btn-primary btn-lg" href="#rsvp">RSVP for Queue Night</a>
           <a class="btn btn-steam btn-lg" href="https://discord.gg/kH34jE8V8X" target="_blank" rel="noopener noreferrer"><img src="/assets/steam.svg" alt="" width="22" height="22"><span>Join the Queued Discord</span></a>
         </div>
-        <div class="beta-hero-note tiny muted">No fake matches. No fake players. <span id="beta-hero-status">Help us start the ladder for real.</span></div>
       </div>
       <aside class="beta-status-card" aria-label="Queue night schedule">
         <div class="beta-status-head">
           <span class="eyebrow">Next Queue Night</span>
-          <span class="pill pill-muted">Founders' Beta</span>
         </div>
         <div class="beta-night-date">Saturday, January 16, 2027</div>
         <div class="beta-slot-list">
@@ -68,34 +66,6 @@
     </section>
 
     <section class="beta-section">
-      <div class="section-head">
-        <div><div class="eyebrow">How it works</div><h2 class="how-title">Four steps to the first match</h2></div>
-      </div>
-      <div class="beta-step-grid">
-        <div class="card beta-step">
-          <div class="num">01</div>
-          <h3>RSVP below</h3>
-          <p>Pick your region and the queue night you can make. We use it to size the window and send your beta code.</p>
-        </div>
-        <div class="card beta-step">
-          <div class="num">02</div>
-          <h3>Sign in with Steam</h3>
-          <p>Sign in with Steam, then enter your beta code on this page or in the Play page access gate.</p>
-        </div>
-        <div class="card beta-step">
-          <div class="num">03</div>
-          <h3>Finish the voice check</h3>
-          <p>Before the window, open Play and complete the Before Play microphone, headset and push-to-talk check.</p>
-        </div>
-        <div class="card beta-step">
-          <div class="num">04</div>
-          <h3>Queue together at T-0</h3>
-          <p>Ten solo players in one region hit Queue up together. Accept within 30 seconds, veto maps, connect and play.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="beta-section">
       <div class="panel beta-access-panel" id="beta-access-panel">
         <div class="beta-access-loading">
           <div class="eyebrow">Beta access</div>
@@ -110,8 +80,8 @@
       </div>
     </section>
 
-    <section class="beta-section beta-two-col">
-      <div class="panel">
+    <section class="beta-section">
+      <div class="panel beta-needs-panel">
         <div class="eyebrow">What you need</div>
         <h2>Ready on the night</h2>
         <ul class="beta-checklist">
@@ -121,13 +91,6 @@
           <li><strong>60–90 minutes</strong> for queue, accept, map veto, connecting and the match.</li>
           <li><strong>Free to play.</strong> No purchase needed; shop cosmetics are optional.</li>
         </ul>
-      </div>
-      <div class="panel">
-        <div class="eyebrow">What we're testing</div>
-        <h2>Real queue. Real server. Real ELO.</h2>
-        <p>Solo 5v5: ten players in one region queue, accept within 30 seconds, captains veto the 10-map pool, then everyone connects to the match server. Stats and ELO come from the game server, not screenshots.</p>
-        <p class="tiny muted">Everyone starts at 3,500 ELO (Level 3), and new testers are automatically in the same ELO band. The ladder stays real: every player is a Steam sign-in and every result comes from the game server. Your feedback decides what gets fixed before the next queue night.</p>
-        <div class="beta-region-pills"><span>NA</span><span>EU</span><span>Asia</span></div>
       </div>
     </section>
 
@@ -140,7 +103,7 @@
           </div>
           <span class="pill pill-muted">Jan 16–17</span>
         </div>
-        <p class="tiny muted beta-rsvp-intro">Free to join. Submit this and we'll follow up on Discord with your limited-use beta code and final confirmation. Don't have Discord? Join the Queued Discord or add your Steam profile so we can reach you.</p>
+        <p class="tiny muted beta-rsvp-intro">Free to join. Submit this and we'll follow up on Discord with your limited use beta code and final confirmation. Don't have Discord? Join the Queued Discord or add your Steam profile so we can reach you.</p>
         <form id="beta-rsvp-form" method="post" action="/api/beta/rsvp">
           <div class="beta-form-grid">
             <div class="field">
@@ -199,7 +162,7 @@
         <div class="beta-rsvp-success" id="beta-rsvp-success" hidden>
           <div class="eyebrow">You're on the list</div>
           <h3>Watch the Queued Discord for your beta code.</h3>
-          <p id="beta-rsvp-success-text">Your RSVP is saved. We'll confirm your window and send your limited-use beta code before the queue night.</p>
+          <p id="beta-rsvp-success-text">Your RSVP is saved. We'll confirm your window and send your limited use beta code before the queue night.</p>
           <div class="beta-cta-row">
             <a class="btn btn-primary" href="https://discord.gg/kH34jE8V8X" target="_blank" rel="noopener noreferrer">Open Queued Discord</a>
             <button class="btn btn-ghost" id="beta-rsvp-again" type="button">RSVP another player</button>

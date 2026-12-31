@@ -250,15 +250,26 @@ assert app.PUBLIC_PAGES.get("/beta") == "beta.html"
 beta_html = text("static/beta.html")
 for needle in (
     'data-theme="dark"', 'rel="canonical" href="https://www.queuedcs.com/beta"',
-    "Be one of the first", "Founders' Queue Nights", "Saturday, January 16, 2027",
-    "20:00 CET", "01:00 UTC Sunday", "13:00 UTC",
+    '<h1>Be part of the <span class="beta-gold">beta test</span></h1>',
+    "Queued is an invite only, browser only CS2 solo queue matchmaking system. We're running <strong>Queue Nights</strong> to get real matches going. Free to play. Steam profile + CS2 account + a mic required.",
+    "Saturday, January 16, 2027", "20:00 CET", "01:00 UTC Sunday", "13:00 UTC",
+    "Free to join. Submit this and we'll follow up on Discord with your limited use beta code and final confirmation. Don't have Discord?",
+    "send your limited use beta code before the queue night",
     'id="beta-access-panel"', 'id="beta-rsvp-form"', 'id="beta-name"', 'id="beta-contact"',
     'id="beta-region"', 'id="beta-window"', 'id="beta-timezone"', 'id="beta-source"', 'id="beta-note"',
-    'id="beta-gear"', 'id="beta-website"', 'id="beta-rsvp-success"', 'id="beta-hero-status"',
+    'id="beta-gear"', 'id="beta-website"', 'id="beta-rsvp-success"',
     'value="jan16-eu"', 'value="jan16-na"', 'value="jan17-asia"', 'value="jan23-next"',
-    'name="website"', "No fake matches. No fake players.",
+    'name="website"', 'class="panel beta-needs-panel"', 'class="check-row beta-gear-check"',
 ):
     assert needle in beta_html, "beta.html missing " + needle
+for gone in (
+    "Be one of the first", "10 players.", "Founders' Queue Nights",
+    "No fake matches. No fake players.", 'id="beta-hero-status"', "beta-hero-note",
+    "<span class=\"pill pill-muted\">Founders' Beta</span>",
+    "How it works", "Four steps to the first match", "What we're testing",
+    "Real queue. Real server. Real ELO.", "limited-use", "beta-two-col", "beta-step-grid",
+):
+    assert gone not in beta_html, "beta.html still has removed beta copy/section: " + gone
 assert "<script>" not in beta_html and "<script " in beta_html
 assert 'href="/beta"' not in beta_html.split("</head>")[0]
 
@@ -274,18 +285,24 @@ for needle in (
     "/api/referral", "/api/beta/rsvp", "beta-code-input", "beta-code-submit", "beta-access-panel",
     "beta-rsvp-form", "beta-rsvp-success", "Q.steamButton('Sign in with Steam', '/beta')",
     "WINDOW_LABELS", "jan16-eu", "jan17-asia", "jan23-next", "has_gear", "website",
-    "renderMatchCount", "beta-hero-status",
 ):
     assert needle in beta_js, "beta.js missing " + needle
+for gone in ("renderMatchCount", "beta-hero-status", "limited-use"):
+    assert gone not in beta_js, "beta.js still has removed beta wiring/copy: " + gone
 
 css = text("static/css/app.css")
 for needle in (
-    ".beta-hero { display: grid;", ".beta-status-card {", ".beta-step-grid {",
+    ".beta-hero { display: grid;", ".beta-status-card {", ".beta-needs-panel {",
     ".beta-form-grid { display: grid; grid-template-columns: 1fr 1fr;",
+    ".beta-gear-check {", '.beta-gear-check input[type="checkbox"] {',
+    '.beta-gear-check input[type="checkbox"]:checked {', ".beta-form-actions {",
+    "flex-direction: column; align-items: center; justify-content: center;",
     ".beta-honeypot { position: absolute; left: -9999px;",
     ".beta-rsvp-success[hidden]", "@media (max-width: 980px)",
 ):
     assert needle in css, "app.css missing beta style " + needle
+for gone in (".beta-step-grid", ".beta-hero-note", ".beta-two-col", ".beta-region-pills"):
+    assert gone not in css, "app.css still has removed beta style " + gone
 
 print("beta page + footer-only link + JS/CSS wiring: ok")
 print("BETA TEST: ALL PASS")

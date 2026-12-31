@@ -52,7 +52,7 @@
     box.innerHTML = '<div class="beta-access-copy">' +
       '<div class="eyebrow">Unlock queue access</div>' +
       '<h2>Enter your beta code, ' + name + '.</h2>' +
-      '<p class="tiny muted">Your Steam account is signed in. Paste the limited-use beta code you received from the Queued Discord or the founder to unlock queueing on this account.</p>' +
+      '<p class="tiny muted">Your Steam account is signed in. Paste the limited use beta code you received from the Queued Discord or the founder to unlock queueing on this account.</p>' +
       '<div class="beta-code-row">' +
         '<input id="beta-code-input" type="text" maxlength="40" placeholder="BETA-XXXXXX" aria-label="Beta access code" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
         '<button class="btn btn-primary" id="beta-code-submit" type="button">Unlock queueing</button>' +
@@ -148,7 +148,7 @@
         await Q.post('/api/beta/rsvp', payload);
         const winLabel = WINDOW_LABELS[payload.window] || 'your queue night';
         if (successText) {
-          successText.textContent = 'Saved for ' + winLabel + '. We will confirm your window and send your limited-use beta code before the queue night. Join the Queued Discord so you do not miss it.';
+          successText.textContent = 'Saved for ' + winLabel + '. We will confirm your window and send your limited use beta code before the queue night. Join the Queued Discord so you do not miss it.';
         }
         form.hidden = true;
         if (success) success.hidden = false;
@@ -174,19 +174,7 @@
     }
   }
 
-  function renderMatchCount() {
-    const el = $('beta-hero-status');
-    if (!el) return;
-    const counts = Q.session && Q.session.config && Q.session.config.counts;
-    const matches = counts ? Number(counts.matches) : NaN;
-    if (!Number.isFinite(matches)) return;
-    el.textContent = matches === 0
-      ? '0 matches played so far - help us start the ladder for real.'
-      : matches + ' real match' + (matches === 1 ? '' : 'es') + ' played so far - help us fill the next queue night.';
-  }
-
   Q.ready.then(function () {
-    renderMatchCount();
     renderAccess();
     initRsvpForm();
   });
