@@ -776,6 +776,20 @@ tbody tr:hover { background: var(--accent-soft); }
 .avatar-edit-preview { width: 68px; height: 68px; margin: 0; font-size: 26px; }
 .avatar-edit-controls { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
 .avatar-edit-controls #avatar-msg { max-width: 520px; }
+.bg-upload-field { align-items: center; text-align: center; }
+.bg-upload-field label { text-align: center; }
+.bg-file-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.bg-file-btn {
+  min-height: 38px; padding: 8px 18px; border-radius: 999px;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-bright));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--panel-2)), var(--panel-2));
+  font-size: 13px; letter-spacing: .08em; cursor: pointer;
+}
+.bg-file-btn svg { width: 15px; height: 15px; flex: none; }
+.bg-file-btn:hover { background: var(--accent); border-color: var(--accent); color: #101722; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 22%, transparent); }
+.bg-file-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bg-file-name { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-upload-msg { text-align: center; max-width: 560px; }
 @media (max-width: 720px) { .compare-grid { grid-template-columns: 1fr; } }
 /* Players page: compare slots + autofill + all-accounts directory. */
 .players-head { align-items: flex-end; }

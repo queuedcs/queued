@@ -839,10 +839,18 @@
         '<div class="field"><label for="voice-output-vol">Headset volume <span data-output-volume-val>100%</span></label>' +
           '<input id="voice-output-vol" type="range" min="0" max="200" step="5" data-output-volume aria-label="Headset volume"></div>' +
       '</div>' +
-      '<div class="field"><label>Upload your own background (PNG, JPEG or WebP)</label>' +
-        '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp">' +
-        '<div class="tiny muted" id="bg-upload-msg">Upload a PNG, JPEG or WebP photo up to 3 MB. You can keep up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
+      '<div class="field bg-upload-field">' +
+        '<label for="bg-file">Upload your own background (PNG, JPEG or WebP)</label>' +
+        '<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp" hidden>' +
+        '<div class="bg-file-row">' +
+          '<button type="button" class="btn btn-sm bg-file-btn" id="bg-file-btn">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>' +
+            'Choose background' +
+          '</button>' +
+          '<span class="tiny muted bg-file-name" id="bg-file-name">No file chosen</span>' +
         '</div>' +
+        '<div class="tiny muted bg-upload-msg" id="bg-upload-msg">Upload a PNG, JPEG or WebP photo up to 3 MB. You can keep up to 8 uploaded backgrounds. A background you set is public on your profile. Nothing uploads until you pick a file.</div>' +
+      '</div>' +
       '<div class="form-row">' +
       '<div class="field"><label>Twitch URL</label><input name="twitch" type="url" value="' + Q.esc(s.twitch || '') + '"></div>' +
       '<div class="field"><label>YouTube URL</label><input name="youtube" type="url" value="' + Q.esc(s.youtube || '') + '"></div>' +
@@ -963,13 +971,23 @@
       }
     });
     const fileInput = modal.el.querySelector('#bg-file');
+    const fileBtn = modal.el.querySelector('#bg-file-btn');
+    const fileName = modal.el.querySelector('#bg-file-name');
+    if (fileBtn && fileInput) fileBtn.addEventListener('click', function () { fileInput.click(); });
     if (fileInput) fileInput.addEventListener('change', async function () {
       const f = fileInput.files && fileInput.files[0];
       const msg = modal.el.querySelector('#bg-upload-msg');
       const submit = modal.el.querySelector('button[type=submit]');
       if (!f) return;
-      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) < 0) { msg.textContent = 'Use a PNG, JPEG or WebP image.'; return; }
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) < 0) {
+        msg.textContent = 'Use a PNG, JPEG or WebP image.';
+        if (fileName) fileName.textContent = 'No file chosen';
+        fileInput.value = '';
+        return;
+      }
+      if (fileName) fileName.textContent = f.name || 'Image selected';
       if (submit) submit.disabled = true;
+      if (fileBtn) fileBtn.disabled = true;
       try {
         msg.textContent = 'Resizing…';
         const data = await compressImage(f);
@@ -993,6 +1011,7 @@
         msg.textContent = e.message || 'Upload failed';
       } finally {
         if (submit) submit.disabled = false;
+        if (fileBtn) fileBtn.disabled = false;
       }
     });
     modal.el.querySelector('#custom-form').addEventListener('submit', async function (e) {

@@ -230,7 +230,23 @@ print("existing account backfill + migration normalization: ok")
 profile_src = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
 assert "Creator and staff only" not in profile_src
 assert "Upload your own background" in profile_src and 'id="bg-file"' in profile_src
+for needle in (
+    'class="field bg-upload-field"', 'id="bg-file-btn"', "Choose background",
+    'id="bg-file-name"', "No file chosen", "fileInput.click()",
+    "bg-file-btn", "bg-file-name", "bg-upload-msg",
+):
+    assert needle in profile_src, "missing centered background upload UI: " + needle
 assert "await Q.get('/api/backgrounds')" in profile_src
+css_src = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+for needle in (
+    ".bg-upload-field { align-items: center; text-align: center; }",
+    ".bg-upload-field label { text-align: center; }",
+    ".bg-file-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }",
+    ".bg-file-btn {\n  min-height: 38px; padding: 8px 18px; border-radius: 999px;",
+    ".bg-file-btn:hover { background: var(--accent); border-color: var(--accent); color: #101722;",
+    ".bg-upload-msg { text-align: center; max-width: 560px; }",
+):
+    assert needle in css_src, "app.css missing centered background upload style: " + needle
 app_src = (ROOT / "app.py").read_text(encoding="utf-8")
 assert "Background uploads are limited to the creator and staff" not in app_src
 assert "grant_free_backgrounds(conn, steamid)" in app_src
