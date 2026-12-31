@@ -199,7 +199,7 @@ assert "['/leaderboard', 'Leaderboards']" not in app_js and ">Leaderboards</a>" 
 print("Leaderboard + Players tab labels: ok")
 
 # Global footer tagline uses "ranked matchmaking platform" and carries the free CS2 skins phrase.
-assert "Invite only, solo queue ranked matchmaking platform. Verified Steam identities, real matches, real rewards, and free CS2 skins for top 10 players at the end of each season.</div>" in app_js, "footer tagline missing free CS2 skins phrase"
+assert "Invite only, solo queue ranked matchmaking platform. Verified Steam identities, real matches, real rewards, and free CS2 skins for top players at the end of each season.</div>" in app_js, "footer tagline missing free CS2 skins phrase"
 assert "real matches, real stats." not in app_js and "Invite-only solo queue ranking platform." not in app_js, "old footer tagline still present"
 footer_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 assert ".footer-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }" in footer_css, "footer row should be centered"
