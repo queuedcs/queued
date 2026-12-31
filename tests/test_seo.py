@@ -616,4 +616,23 @@ finally:
     else:
         config.CFG["PRIVATE_ACCESS_KEY"] = saved_key
 
+# 8. Creator Smoke frame: muted rising wisps that dissipate (not a bright static glow).
+smoke_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+for needle in (
+    "/* Creator Smoke: muted smoke that curls upward from the rim and dissipates. */",
+    ".frame-creator-smoke::before {", "creatorSmokeRise 8s linear infinite",
+    "creatorSmokeWisp 8s linear infinite", "filter: blur(5px) saturate(.82)",
+    "filter: blur(3px)", "creatorSmokeRing 7.5s ease-in-out infinite",
+    ".avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); overflow: visible; }",
+    ".avatar-box.frame-creator-smoke > img { border-radius: inherit; }",
+    ".profile-head.creator .avatar-box.frame-creator-smoke {",
+    '[data-theme="light"] .frame-creator-smoke {',
+    "mask-image: linear-gradient(to top, #000 0%, #000 60%, rgba(0, 0, 0, .85) 82%, rgba(0, 0, 0, .35) 95%, transparent 100%);",
+    ".frame-creator-smoke::before { animation: none; opacity: .72;",
+):
+    assert needle in smoke_css, "creator smoke frame style missing " + needle
+for gone in ("smokeA 11s", "smokeB 14s", "creatorRing 5s", "rgba(255, 217, 138, .85)", "mix-blend-mode: screen"):
+    assert gone not in smoke_css, "old bright creator smoke style still present: " + gone
+print("creator smoke frame: muted rising wisps + reduced-motion: ok")
+
 print("SEO TEST: ALL PASS")
