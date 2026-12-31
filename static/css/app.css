@@ -71,7 +71,7 @@ td { vertical-align: middle; }
   color: var(--text-2); font-size: 11px;
 }
 .frame-opt.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
-.frame-opt .avatar-box { --avatar-r: 9px; --avatar-pad: 2px; width: 54px; height: 54px; margin: 0; font-size: 18px; }
+.frame-opt .avatar-box { --avatar-r: 9px; --avatar-pad: 1.5px; width: 54px; height: 54px; margin: 0; font-size: 18px; }
 .frame-opt-name { font-family: var(--font-display); letter-spacing: .06em; text-transform: uppercase; line-height: 1.1; text-align: center; }
 .brand small { font-family: var(--font-body); font-size: 10px; letter-spacing: .24em; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .creator-chip { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
@@ -859,15 +859,19 @@ tbody tr:hover { background: var(--accent-soft); }
   background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 12px 12px; flex-wrap: wrap;
   position: relative; z-index: 2;
 }
-/* Frames: thin hairline outlines around a slim matte gap so the PFP stays the focus. */
+/* Frames: thin hairline outlines with an inner edge matching the frame color so the PFP stays the focus. */
 .avatar-box {
   --avatar-r: 12px;
-  --avatar-pad: 2.5px;
-  --frame-gap: #0a111b;
+  --avatar-pad: 1.5px;
+  --frame-fill: var(--panel-3);
   --frame-line: var(--accent);
+  --frame-gap: var(--frame-line);
   --frame-glow: rgba(127, 182, 240, .15);
   width: 108px; height: 108px; margin-top: 0; flex: none; position: relative; z-index: 3;
-  background: var(--frame-gap); border: 1.5px solid var(--frame-line); border-radius: var(--avatar-r);
+  background:
+    linear-gradient(var(--frame-fill), var(--frame-fill)) content-box,
+    linear-gradient(var(--frame-gap), var(--frame-gap)) border-box;
+  border: 1.5px solid var(--frame-line); border-radius: var(--avatar-r);
   padding: var(--avatar-pad); box-shadow: 0 0 12px var(--frame-glow);
   display: grid; place-items: center; overflow: hidden; font-family: var(--font-display);
   font-size: 40px; font-weight: 800; color: var(--accent);
@@ -875,21 +879,20 @@ tbody tr:hover { background: var(--accent-soft); }
 .avatar-box img {
   width: 100%; height: 100%; object-fit: cover; display: block;
   border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);
-  box-shadow: 0 0 0 1px rgba(4, 9, 17, .55);
 }
 .avatar-box.frame-none { --frame-line: var(--accent); --frame-glow: rgba(127, 182, 240, .15); }
 .avatar-box.frame-ice { --frame-line: var(--cyan); --frame-glow: rgba(155, 199, 239, .30); }
 .avatar-box.frame-void {
-  --frame-line: #000; --frame-glow: rgba(0, 0, 0, .45); background: #070c14;
+  --frame-line: #000; --frame-glow: rgba(0, 0, 0, .45);
   box-shadow: 0 0 0 .5px rgba(255, 255, 255, .14), 0 0 10px rgba(0, 0, 0, .45);
 }
 .avatar-box.frame-void-glow {
-  --frame-line: #000; --frame-glow: rgba(0, 0, 0, .65); background: #070c14;
+  --frame-line: #000; --frame-glow: rgba(0, 0, 0, .65);
   animation: voidPulse 5s ease-in-out infinite;
 }
-.avatar-box.frame-white { --frame-line: #fff; --frame-glow: rgba(255, 255, 255, .12); background: #070c14; }
+.avatar-box.frame-white { --frame-line: #fff; --frame-glow: rgba(255, 255, 255, .12); }
 .avatar-box.frame-mono {
-  --frame-line: #f2f6fc; --frame-glow: rgba(230, 237, 247, .12); background: #070c14;
+  --frame-line: #f2f6fc; --frame-glow: rgba(230, 237, 247, .12);
   box-shadow: 0 0 0 .5px rgba(242, 246, 252, .38), 0 0 10px rgba(230, 237, 247, .12);
 }
 .avatar-box.frame-lumen-blue, .avatar-box.frame-lumen-ice, .avatar-box.frame-lumen-gold, .avatar-box.frame-lumen-steel,
@@ -910,7 +913,7 @@ tbody tr:hover { background: var(--accent-soft); }
   --frame-line: transparent; --frame-glow: rgba(127, 182, 240, .18);
   border-color: transparent;
   background:
-    linear-gradient(var(--frame-gap), var(--frame-gap)) padding-box,
+    linear-gradient(var(--frame-fill), var(--frame-fill)) content-box,
     linear-gradient(120deg, #7fb6f0, #c8a55e, #9bc7ef, #a98be8, #7fb6f0) border-box;
   background-size: auto, 300% 300%;
   box-shadow: 0 0 12px var(--frame-glow);
@@ -924,7 +927,7 @@ tbody tr:hover { background: var(--accent-soft); }
   --frame-line: transparent; --frame-glow: rgba(127, 182, 240, .22);
   border-color: transparent;
   background:
-    linear-gradient(var(--frame-gap), var(--frame-gap)) padding-box,
+    linear-gradient(var(--frame-fill), var(--frame-fill)) content-box,
     linear-gradient(135deg, #8fd4ff, #7fb6f0, #a98be8, #e6f6ff, #8fd4ff) border-box;
   background-size: auto, 280% 280%;
   box-shadow: 0 0 12px var(--frame-glow);
@@ -1243,7 +1246,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .captain-tag { font-family: var(--font-display); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
 .tp-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tp-main a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.match-av { --avatar-r: 8px; --avatar-pad: 2px; width: 34px; height: 34px; margin: 0; font-size: 12px; flex: none; }
+.match-av { --avatar-r: 8px; --avatar-pad: 1.5px; width: 34px; height: 34px; margin: 0; font-size: 12px; flex: none; }
 .veto-center { min-width: 0; }
 .map-feature {
   position: relative; min-height: 190px; border: 1px solid var(--line-bright); border-radius: 14px;

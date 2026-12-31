@@ -1,5 +1,6 @@
-"""Frame redesign: all avatar frames share a thin hairline outline with a slim
-matte gap around the PFP, tuned per tier, with updated catalog descriptions."""
+"""Frame redesign: all avatar frames share a thin hairline outline with an inner
+edge matching the frame color around the PFP, tuned per tier, with updated
+catalog descriptions."""
 import shutil
 import sys
 from pathlib import Path
@@ -20,15 +21,17 @@ db_src = (ROOT / "db.py").read_text(encoding="utf-8")
 # 1. Shared thin outline geometry and clean PFP inset.
 for needle in (
     "--avatar-r: 12px;",
-    "--avatar-pad: 2.5px;",
-    "--frame-gap: #0a111b;",
+    "--avatar-pad: 1.5px;",
+    "--frame-fill: var(--panel-3);",
     "--frame-line: var(--accent);",
+    "--frame-gap: var(--frame-line);",
     "border: 1.5px solid var(--frame-line);",
     "border-radius: var(--avatar-r);",
     "padding: var(--avatar-pad);",
     "box-shadow: 0 0 12px var(--frame-glow);",
     "border-radius: calc(var(--avatar-r) - var(--avatar-pad) - 1.5px);",
-    "box-shadow: 0 0 0 1px rgba(4, 9, 17, .55);",
+    "linear-gradient(var(--frame-fill), var(--frame-fill)) content-box",
+    "linear-gradient(var(--frame-gap), var(--frame-gap)) border-box",
 ):
     assert needle in css, "missing thin frame geometry: " + needle
 for gone in (
@@ -37,8 +40,11 @@ for gone in (
     "border-width: 1px;",
     ".frame-ice { box-shadow: 0 0 0 3px var(--accent-soft)",
     "0 0 0 4px #e6edf7",
+    "box-shadow: 0 0 0 1px rgba(4, 9, 17, .55);",
+    "background: #070c14",
+    "--frame-gap: #0a111b;",
 ):
-    assert gone not in css, "old thick frame styling still present: " + gone
+    assert gone not in css, "old frame styling still present: " + gone
 
 # 2. Every frame has a thin outline treatment and coherent per-frame tuning.
 frames = {
