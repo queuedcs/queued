@@ -288,7 +288,7 @@
     const discordPromo = '<section class="official-promo official-promo-discord">' +
       '<div class="eyebrow">Community</div>' +
       '<h3>Queued on Discord.</h3>' +
-      '<p>Join the community to talk Queue Nights, grab beta codes and share feedback.</p>' +
+      '<p>Join our community to discuss Queued, make friends and share feedback.</p>' +
       '<a class="btn btn-sm" href="https://discord.gg/Wc38gUtye" target="_blank" rel="noopener noreferrer">Join Discord ↗</a>' +
       '<span class="official-promo-ic" aria-hidden="true">' + OFFICIAL_ICONS.discord + '</span>' +
     '</section>';
