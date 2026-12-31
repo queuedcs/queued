@@ -869,7 +869,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .ps-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ps-main strong { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-main .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player-directory { display: flex; flex-direction: column; gap: 9px; max-height: 600px; overflow-y: auto; padding-right: 4px; }
+.player-directory { display: flex; flex-direction: column; gap: 9px; max-height: 600px; overflow-y: auto; padding-right: 4px; padding-top: 10px; }
 .player-row { display: flex; align-items: center; gap: 11px; padding: 10px 11px; background: linear-gradient(150deg, var(--panel-2), var(--bg-2) 82%); border: 1px solid var(--line); border-radius: 11px; transition: border-color .15s, transform .15s, background .15s; }
 .player-row:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-bright)); transform: translateY(-1px); }
 .player-row .ps-avatar { border-radius: 8px; border: 1px solid var(--line-bright); background: var(--panel-3); font-size: 14px; }

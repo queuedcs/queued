@@ -645,6 +645,7 @@
 
   function initPlayerContextMenu() {
     document.addEventListener('click', function (e) {
+      if (document.body.hasAttribute('data-no-left-player-menu')) return;
       if (e.button !== 0 || !e.detail || e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const target = playerTargetFromEvent(e, true);

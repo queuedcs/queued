@@ -93,9 +93,12 @@ for needle in (
     'class="players-directory-head"', 'class="players-directory-title"><label for="player-search">Search all players</label>',
     'class="field players-search-field"', 'class="players-search-box"', 'class="players-search-icon"',
     'class="slot-badge">1</span>Player 1', 'class="slot-badge">2</span>Player 2',
-    "/js/charts.js", "/js/compare.js",
+    "/js/charts.js", "/js/compare.js", "<body data-no-left-player-menu>",
 ):
     assert needle in html, "compare.html missing " + needle
+app_js = text("static/js/app.js")
+assert "if (document.body.hasAttribute('data-no-left-player-menu')) return;" in app_js, "app.js missing Players page left-click guard"
+assert app_js.index("document.addEventListener('click', function (e) {") < app_js.index("if (document.body.hasAttribute('data-no-left-player-menu')) return;"), "Players page left-click guard must be inside the player menu click handler"
 for gone in ("All players", "Search player database", "Player A", "Player B"):
     assert gone not in html, "compare.html still has old header/label: " + gone
 assert 'id="player-count-pill"' not in html, "account count pill outside All players should be removed"
@@ -145,6 +148,7 @@ for needle in (
     ".player-meta-elo {", ".player-meta-elo b {", ".player-row:hover", ".player-row .ps-avatar",
 ):
     assert needle in css, "app.css missing compare players style " + needle
+assert ".player-directory { display: flex; flex-direction: column; gap: 9px; max-height: 600px; overflow-y: auto; padding-right: 4px; padding-top: 10px; }" in css, "Players directory list must start 10px lower"
 
 # FAQ title + leaderboard copy/style wiring live in the pages too.
 home = text("static/index.html")
@@ -153,5 +157,5 @@ lb = text("static/leaderboard.html")
 assert ">Leaderboard</h1>" in lb and "CS2 Rankings" not in lb
 lb_js = text("static/js/leaderboard.js")
 assert "Q.seasonBanner(document.getElementById('season-panel'), { hype: 'Get ready to play' })" in lb_js
-print("compare/players redesign + FAQ title + Leaderboard copy wiring: ok")
+print("compare/players redesign + left-click menu off + directory spacing + FAQ title + Leaderboard copy wiring: ok")
 print("PLAYERS COMPARE TEST: ALL PASS")
