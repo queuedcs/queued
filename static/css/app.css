@@ -725,77 +725,79 @@ tbody tr:hover { background: var(--accent-soft); }
   0%, 100% { box-shadow: 0 0 0 2px rgba(var(--glow), .3), 0 0 14px rgba(var(--glow), .45); }
   50% { box-shadow: 0 0 0 3px rgba(var(--glow), .45), 0 0 26px rgba(var(--glow), .75); }
 }
-/* Creator Smoke: muted smoke that curls upward from the rim and dissipates. */
+/* Creator Smoke: muted smoke curling upward inside the PFP frame, dissipating near the top. */
 .frame-creator-smoke {
-  --smoke-rgb: 210, 222, 236;
-  --smoke-warm-rgb: 224, 190, 124;
+  --smoke-rgb: 100, 118, 142;
+  --smoke-warm-rgb: 202, 168, 106;
   position: relative;
   isolation: isolate;
   border-color: rgba(211, 188, 134, .82);
-  box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32), 0 0 16px rgba(var(--smoke-rgb), .10);
+  box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32);
   animation: creatorSmokeRing 7.5s ease-in-out infinite;
 }
 .frame-creator-smoke::before,
 .frame-creator-smoke::after {
   content: "";
   position: absolute;
+  inset: -18%;
   pointer-events: none;
-  transform-origin: 50% 82%;
+  transform-origin: 50% 88%;
   will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 60%, rgba(0, 0, 0, .85) 82%, rgba(0, 0, 0, .35) 95%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 0%, #000 60%, rgba(0, 0, 0, .85) 82%, rgba(0, 0, 0, .35) 95%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, .78) 80%, rgba(0, 0, 0, .2) 94%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, .78) 80%, rgba(0, 0, 0, .2) 94%, transparent 100%);
 }
 .frame-creator-smoke::before {
-  inset: -72% -46% -12% -46%;
-  z-index: 1;
-  background:
-    radial-gradient(18% 22% at 50% 96%, rgba(var(--smoke-warm-rgb), .30), transparent 74%),
-    radial-gradient(16% 28% at 16% 82%, rgba(var(--smoke-rgb), .52), transparent 72%),
-    radial-gradient(16% 28% at 85% 72%, rgba(var(--smoke-rgb), .50), transparent 72%),
-    radial-gradient(15% 30% at 26% 60%, rgba(var(--smoke-rgb), .46), transparent 74%),
-    radial-gradient(16% 28% at 74% 48%, rgba(var(--smoke-rgb), .44), transparent 74%),
-    radial-gradient(15% 26% at 34% 34%, rgba(var(--smoke-rgb), .38), transparent 76%),
-    radial-gradient(16% 26% at 64% 22%, rgba(var(--smoke-rgb), .32), transparent 80%),
-    radial-gradient(14% 24% at 46% 10%, rgba(var(--smoke-rgb), .20), transparent 82%);
-  filter: blur(5px) saturate(.82);
-  opacity: 0;
-  animation: creatorSmokeRise 8s linear infinite;
-  animation-delay: -1.2s;
-}
-.frame-creator-smoke::after {
-  inset: -56% -40% -8% -40%;
   z-index: 2;
   background:
-    radial-gradient(10% 26% at 26% 88%, rgba(var(--smoke-rgb), .50), transparent 72%),
-    radial-gradient(11% 26% at 72% 80%, rgba(var(--smoke-rgb), .42), transparent 74%),
-    radial-gradient(10% 28% at 32% 60%, rgba(var(--smoke-rgb), .38), transparent 76%),
-    radial-gradient(12% 26% at 68% 46%, rgba(var(--smoke-rgb), .34), transparent 78%),
-    radial-gradient(11% 26% at 38% 30%, rgba(var(--smoke-rgb), .28), transparent 80%),
-    radial-gradient(12% 24% at 60% 16%, rgba(var(--smoke-rgb), .20), transparent 84%);
-  filter: blur(3px);
+    radial-gradient(34% 18% at 50% 86%, rgba(var(--smoke-warm-rgb), .34), transparent 74%),
+    radial-gradient(18% 30% at 16% 76%, rgba(var(--smoke-rgb), .80), transparent 72%),
+    radial-gradient(18% 28% at 84% 64%, rgba(var(--smoke-rgb), .74), transparent 72%),
+    radial-gradient(22% 30% at 30% 78%, rgba(var(--smoke-rgb), .66), transparent 72%),
+    radial-gradient(24% 28% at 56% 58%, rgba(20, 30, 44, .24), transparent 74%),
+    radial-gradient(22% 30% at 62% 68%, rgba(var(--smoke-rgb), .58), transparent 74%),
+    radial-gradient(22% 28% at 44% 48%, rgba(var(--smoke-rgb), .50), transparent 76%),
+    radial-gradient(22% 28% at 68% 36%, rgba(var(--smoke-rgb), .42), transparent 80%),
+    radial-gradient(18% 24% at 36% 22%, rgba(var(--smoke-rgb), .32), transparent 82%),
+    radial-gradient(18% 26% at 44% 56%, rgba(238, 244, 252, .18), transparent 78%);
+  filter: blur(2.6px) saturate(.9);
+  opacity: 0;
+  animation: creatorSmokeRise 8s linear infinite;
+  animation-delay: -1.1s;
+}
+.frame-creator-smoke::after {
+  z-index: 3;
+  background:
+    radial-gradient(12% 28% at 22% 82%, rgba(var(--smoke-rgb), .86), transparent 72%),
+    radial-gradient(13% 28% at 66% 72%, rgba(var(--smoke-rgb), .76), transparent 74%),
+    radial-gradient(12% 30% at 84% 54%, rgba(var(--smoke-rgb), .70), transparent 76%),
+    radial-gradient(12% 30% at 36% 54%, rgba(var(--smoke-rgb), .64), transparent 76%),
+    radial-gradient(13% 28% at 72% 38%, rgba(var(--smoke-rgb), .55), transparent 78%),
+    radial-gradient(12% 26% at 44% 22%, rgba(var(--smoke-rgb), .42), transparent 82%),
+    radial-gradient(10% 22% at 54% 62%, rgba(18, 28, 42, .24), transparent 78%);
+  filter: blur(1.3px);
   opacity: 0;
   animation: creatorSmokeWisp 8s linear infinite;
-  animation-delay: -5.2s;
+  animation-delay: -5.1s;
 }
 @keyframes creatorSmokeRing {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32), 0 0 14px rgba(var(--smoke-rgb), .08); }
-  50% { box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 22px rgba(2, 8, 16, .38), 0 0 22px rgba(var(--smoke-rgb), .15); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32); }
+  50% { box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 22px rgba(2, 8, 16, .36), 0 0 12px rgba(var(--smoke-rgb), .10); }
 }
 @keyframes creatorSmokeRise {
-  0% { opacity: 0; transform: translate3d(-4%, 20%, 0) scale(.8, .72) rotate(-6deg); }
-  7% { opacity: .94; }
-  30% { opacity: .74; transform: translate3d(0, 2%, 0) scale(.94, 1) rotate(-1deg); }
-  58% { opacity: .52; transform: translate3d(4%, -20%, 0) scale(1.04, 1.16) rotate(4deg); }
-  85% { opacity: .20; transform: translate3d(7%, -40%, 0) scale(1.12, 1.28) rotate(8deg); }
-  100% { opacity: 0; transform: translate3d(4%, -52%, 0) scale(1.17, 1.36) rotate(11deg); }
+  0% { opacity: 0; transform: translate3d(-3%, 6%, 0) scale(.97, .95) rotate(-2deg); }
+  8% { opacity: .95; }
+  34% { opacity: .82; transform: translate3d(0, 0, 0) scale(1, 1.01) rotate(0deg); }
+  64% { opacity: .54; transform: translate3d(3%, -9%, 0) scale(1.04, 1.08) rotate(3deg); }
+  88% { opacity: .18; transform: translate3d(1%, -16%, 0) scale(1.07, 1.12) rotate(5deg); }
+  100% { opacity: 0; transform: translate3d(0, -19%, 0) scale(1.08, 1.14) rotate(3deg); }
 }
 @keyframes creatorSmokeWisp {
-  0% { opacity: 0; transform: translate3d(5%, 18%, 0) scale(.84, .76) rotate(6deg); }
-  7% { opacity: .92; }
-  30% { opacity: .72; transform: translate3d(-1%, 0, 0) scale(.96, 1.02) rotate(1deg); }
-  58% { opacity: .50; transform: translate3d(-5%, -18%, 0) scale(1.04, 1.14) rotate(-4deg); }
-  85% { opacity: .20; transform: translate3d(-8%, -38%, 0) scale(1.1, 1.26) rotate(-8deg); }
-  100% { opacity: 0; transform: translate3d(-4%, -52%, 0) scale(1.14, 1.34) rotate(-11deg); }
+  0% { opacity: 0; transform: translate3d(3%, 6%, 0) scale(.97, .95) rotate(2deg); }
+  8% { opacity: .96; }
+  34% { opacity: .84; transform: translate3d(0, 0, 0) scale(1.01, 1.01) rotate(0deg); }
+  64% { opacity: .56; transform: translate3d(-3%, -9%, 0) scale(1.04, 1.08) rotate(-3deg); }
+  88% { opacity: .18; transform: translate3d(-1%, -16%, 0) scale(1.07, 1.12) rotate(-5deg); }
+  100% { opacity: 0; transform: translate3d(0, -19%, 0) scale(1.08, 1.14) rotate(-3deg); }
 }
 .account-chip.creator-pfp img { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(200, 165, 94, .5); }
 @media (prefers-reduced-motion: reduce) {
@@ -803,8 +805,8 @@ tbody tr:hover { background: var(--accent-soft); }
   .frame-lumen-red, .frame-lumen-purple, .frame-lumen-green, .frame-lumen-amber,
   .frame-void-glow, .frame-corner { animation: none; }
   .frame-creator-smoke { animation: none; }
-  .frame-creator-smoke::before { animation: none; opacity: .72; transform: translate3d(-2%, -10%, 0) scale(.98, 1.04) rotate(-2deg); }
-  .frame-creator-smoke::after { animation: none; opacity: .42; transform: translate3d(2%, -18%, 0) scale(1, 1.08) rotate(3deg); }
+  .frame-creator-smoke::before { animation: none; opacity: .78; transform: translate3d(0, -2%, 0) scale(1, 1.02) rotate(0deg); }
+  .frame-creator-smoke::after { animation: none; opacity: .48; transform: translate3d(0, -4%, 0) scale(1.01, 1.03) rotate(2deg); }
   .ach-badge, .ach-badge::after { animation: none; }
 }
 .badge-chip {
@@ -916,11 +918,10 @@ tbody tr:hover { background: var(--accent-soft); }
 .avatar-box.frame-lumen-blue, .avatar-box.frame-lumen-ice, .avatar-box.frame-lumen-gold,
 .avatar-box.frame-lumen-steel, .avatar-box.frame-lumen-red, .avatar-box.frame-lumen-purple,
 .avatar-box.frame-lumen-green, .avatar-box.frame-lumen-amber { border-color: rgba(var(--glow), .9); }
-.avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); overflow: visible; }
-.avatar-box.frame-creator-smoke > img { border-radius: inherit; }
+.avatar-box.frame-creator-smoke { border-color: rgba(211, 188, 134, .82); overflow: hidden; }
 .profile-head.creator .avatar-box.frame-creator-smoke {
   border-color: rgba(211, 188, 134, .82);
-  box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32), 0 0 16px rgba(var(--smoke-rgb), .10);
+  box-shadow: 0 0 0 1px rgba(7, 12, 20, .55), 0 8px 20px rgba(2, 8, 16, .32);
   animation: creatorSmokeRing 7.5s ease-in-out infinite;
 }
 .avatar-box.frame-mono { border-color: #e6edf7; }
@@ -2101,8 +2102,8 @@ tbody tr:hover { background: var(--accent-soft); }
 [data-theme="light"] .tenure-card.tone-legacy { --tone: #8a6a22; }
 [data-theme="light"] .match-ready-stamp { background: var(--gold); color: #fff8e6; }
 [data-theme="light"] .frame-creator-smoke {
-  --smoke-rgb: 72, 86, 104;
-  --smoke-warm-rgb: 156, 118, 52;
+  --smoke-rgb: 104, 122, 146;
+  --smoke-warm-rgb: 168, 132, 68;
 }
 [data-theme="light"] .avatar-box.frame-creator-smoke,
 [data-theme="light"] .profile-head.creator .avatar-box.frame-creator-smoke { border-color: rgba(166, 132, 68, .78); }
