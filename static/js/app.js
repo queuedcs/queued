@@ -372,7 +372,7 @@
     }, { passive: true });
   }
 
-  // ---------- Player context menu (right-click any profile representation) ----------
+  // ---------- Player context menu (left- or right-click any profile representation) ----------
   const PM_ICONS = {
     profile: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.6-4 3.7-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/></svg>',
     rate: '<svg class="q-pm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.6l-5.3 2.8 1.1-5.9L3.5 9.4l5.9-.8Z"/></svg>',
@@ -392,11 +392,16 @@
     }
   }
 
-  function playerTargetFromEvent(e) {
+  function playerTargetFromEvent(e, leftClick) {
     const t = e.target;
     if (!t || !t.closest) return null;
     if (t.closest('#q-player-menu')) return null;
     if (t.closest('button, input, textarea, select, [contenteditable="true"]')) return null;
+    if (leftClick) {
+      if (t.closest('a.btn, label, summary, [role="button"], .post-body')) return null;
+      const anyLink = t.closest('a[href]');
+      if (anyLink && (anyLink.getAttribute('href') || '').indexOf('/u/') !== 0) return null;
+    }
     const link = t.closest('a[href^="/u/"]');
     const tagged = t.closest('[data-player-id], [data-player-ident]');
     if (!tagged && !link) return null;
@@ -639,6 +644,20 @@
   }
 
   function initPlayerContextMenu() {
+    document.addEventListener('click', function (e) {
+      if (e.button !== 0 || !e.detail || e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const target = playerTargetFromEvent(e, true);
+      if (!target || skipPlayerMenuTarget(target)) return;
+      let x = e.clientX, y = e.clientY;
+      if (!x && !y && target.el && target.el.getBoundingClientRect) {
+        const r = target.el.getBoundingClientRect();
+        x = r.left + 16; y = r.top + 16;
+      }
+      e.preventDefault();
+      if (playerMenuEl) closePlayerMenu();
+      openPlayerMenu(target, x, y);
+    });
     document.addEventListener('contextmenu', function (e) {
       const target = playerTargetFromEvent(e);
       if (!target) return;

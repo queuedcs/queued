@@ -986,6 +986,7 @@
       if (await ensureLobby()) openFriendPicker();
     });
     $('slot-guest').addEventListener('click', async function () {
+      if ($('slot-guest').hasAttribute('data-player-id')) return;
       if (state.locked) { Q.toast('Unlock queueing with an access code first', true); return; }
       if (await ensureLobby()) openFriendPicker();
     });

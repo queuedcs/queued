@@ -339,6 +339,21 @@ for needle in ("q-player-menu", "initPlayerContextMenu", "contextmenu", "playerT
     assert needle in app_js, "app.js missing " + needle
 assert app_js.index('data-pmenu="rate"') < app_js.index('data-pmenu="friend"') < app_js.index('data-pmenu="mute"')
 assert app_js.count("data-player-id") >= 2
+# Player menu opens on left click as well as right click, without hijacking buttons,
+# non-profile links or forum post bodies.
+for needle in (
+    "left- or right-click any profile representation",
+    "function playerTargetFromEvent(e, leftClick)",
+    "playerTargetFromEvent(e, true)",
+    "if (e.button !== 0 || !e.detail || e.defaultPrevented) return;",
+    "if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;",
+    'a.btn, label, summary, [role="button"], .post-body',
+    "if (anyLink && (anyLink.getAttribute('href') || '').indexOf('/u/') !== 0) return null;",
+):
+    assert needle in app_js, "app.js missing left-click player menu wiring " + needle
+lobby_js = text("static/js/lobby.js")
+assert "if ($('slot-guest').hasAttribute('data-player-id')) return;" in lobby_js, "Play guest slot must not open friend picker for an occupied player slot"
+assert "if (await ensureLobby()) openFriendPicker();" in lobby_js, "Play empty guest slot must keep opening the friend picker"
 voice_js = text("static/js/voice.js")
 for needle in ("Q.isPeerBlocked", "Q.blockedPlayers", "Q.isPeerMuted(peer) || Q.isPeerBlocked(peer)",
                "!Q.isPeerBlocked(x)", "if (Q.isPeerBlocked(from)) return;"):
@@ -371,5 +386,5 @@ for needle in (".q-player-menu {", ".q-player-menu-head", ".q-player-menu-item",
                ".profile-friend-ask", ".profile-friend-remove", ".btn.btn-block-player",
                ".rate-card.rate-flash", "@keyframes playerMenuIn", "@keyframes rateFlash"):
     assert needle in css, "app.css missing " + needle
-print("player block/mute persistence + right-click menu static wiring: ok")
+print("player block/mute persistence + left/right-click menu static wiring: ok")
 print("PLAYER BLOCKS TEST: ALL PASS")
