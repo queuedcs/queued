@@ -188,20 +188,20 @@ MAP_POOL = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train"
 # Owner can override by editing owner/rewards.json; rewards are only shown as
 # earned when a real player has confirmed matches AND holds that ladder place.
 REWARD_FILE = OWNER / "rewards.json"
-# Field-Tested skins with Steam Community Market lows checked Dec 2026, so the
-# ladder descends realistically from ~$21 to ~$2. Values are snapshots, not
-# live quotes: the owner rechecks the real price before awarding at season end.
+# Knife rewards with Steam Community Market lows checked Dec 2026, so the
+# ladder descends from ~$150 to ~$100. Values are snapshots, not live quotes:
+# the owner rechecks the real price before awarding at season end.
 DEFAULT_REWARDS = [
-    {"place": 1, "skin": "Glock-18 | Water Elemental (FT)", "value": "$21", "image": "/assets/rewards/glock-water-elemental.png"},
-    {"place": 2, "skin": "Desert Eagle | Kumicho Dragon (FT)", "value": "$18", "image": "/assets/rewards/deagle-kumicho-dragon.png"},
-    {"place": 3, "skin": "AK-47 | Frontside Misty (FT)", "value": "$16", "image": "/assets/rewards/ak-frontside-misty.png"},
-    {"place": 4, "skin": "M4A4 | Desolate Space (FT)", "value": "$15", "image": "/assets/rewards/m4a4-desolate-space.png"},
-    {"place": 5, "skin": "AK-47 | Point Disarray (FT)", "value": "$13", "image": "/assets/rewards/ak-point-disarray.png"},
-    {"place": 6, "skin": "AWP | Fever Dream (FT)", "value": "$12", "image": "/assets/rewards/awp-fever-dream.png"},
-    {"place": 7, "skin": "M4A1-S | Nightmare (FT)", "value": "$10", "image": "/assets/rewards/m4a1s-nightmare.png"},
-    {"place": 8, "skin": "AK-47 | Phantom Disruptor (FT)", "value": "$6", "image": "/assets/rewards/ak-phantom-disruptor.png"},
-    {"place": 9, "skin": "AK-47 | Slate (FT)", "value": "$5", "image": "/assets/rewards/ak-slate.png"},
-    {"place": 10, "skin": "AWP | Worm God (FT)", "value": "$2", "image": "/assets/rewards/awp-worm-god.png"},
+    {"place": 1, "skin": "Survival Knife | Fade (Factory New)", "value": "$150", "image": "/assets/rewards/knife-survival-fade.png"},
+    {"place": 2, "skin": "Falchion Knife | Blue Steel (Field-Tested)", "value": "$145", "image": "/assets/rewards/knife-falchion-blue-steel.png"},
+    {"place": 3, "skin": "Kukri Knife | Slaughter (Field-Tested)", "value": "$140", "image": "/assets/rewards/knife-kukri-slaughter.png"},
+    {"place": 4, "skin": "Gut Knife | Fade (Factory New)", "value": "$135", "image": "/assets/rewards/knife-gut-fade.png"},
+    {"place": 5, "skin": "Shadow Daggers | Doppler (Factory New)", "value": "$130", "image": "/assets/rewards/knife-shadow-daggers-doppler.png"},
+    {"place": 6, "skin": "Paracord Knife | Tiger Tooth (Factory New)", "value": "$125", "image": "/assets/rewards/knife-paracord-tiger-tooth.png"},
+    {"place": 7, "skin": "Classic Knife | Blue Steel (Field-Tested)", "value": "$120", "image": "/assets/rewards/knife-classic-blue-steel.png"},
+    {"place": 8, "skin": "Huntsman Knife | Blue Steel (Field-Tested)", "value": "$115", "image": "/assets/rewards/knife-huntsman-blue-steel.png"},
+    {"place": 9, "skin": "Bowie Knife | Crimson Web (Field-Tested)", "value": "$110", "image": "/assets/rewards/knife-bowie-crimson-web.png"},
+    {"place": 10, "skin": "Shadow Daggers | Marble Fade (Factory New)", "value": "$100", "image": "/assets/rewards/knife-shadow-daggers-marble-fade.png"},
 ]
 
 

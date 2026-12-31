@@ -123,7 +123,7 @@ with db.connect() as conn:
     alpha = by_sid[A]
     print("unified ladder Alpha:", {k: alpha[k] for k in ("elo", "matches", "wins", "winrate", "reward")})
     assert alpha["elo"] == 3555 and alpha["matches"] == 5 and alpha["wins"] == 3, alpha
-    assert alpha["reward"] == "Glock-18 | Water Elemental (FT)"
+    assert alpha["reward"] == "Survival Knife | Fade (Factory New)"
     bravo = by_sid[B]
     assert bravo["elo"] == 3520 and bravo["matches"] == 2 and bravo["wins"] == 1, bravo
     ladder_names = [p["display_name"] for p in ladder["players"]]

@@ -179,5 +179,16 @@ assert ".reward-place.top-place { font-size: 30px; }" in css and "font-size: 24p
 assert "font-size: 19px;" in css, "price badge text should be bigger"
 assert ".reward-holder { margin-left: auto;" not in css and ".reward-weapon {" not in css, "old flex wrapper / auto-margin holder must be gone"
 assert "grid-template-columns: 46px minmax(0, 1fr) 124px;" in css and "width: 124px; height: 86px;" in css, "app.css missing mobile reward grid"
+import config
+rw = config.rank_rewards()
+assert len(rw) == 10, rw
+assert [r["value"] for r in rw] == ["$150", "$145", "$140", "$135", "$130", "$125", "$120", "$115", "$110", "$100"], [r["value"] for r in rw]
+assert [r["place"] for r in rw] == list(range(1, 11)), [r["place"] for r in rw]
+assert all(("Knife" in r["skin"] or "Daggers" in r["skin"]) for r in rw), [r["skin"] for r in rw]
+assert all(r["image"].startswith("/assets/rewards/knife-") for r in rw), [r["image"] for r in rw]
+assert all((ROOT / "static" / r["image"].lstrip("/")).is_file() for r in rw), "missing knife reward image"
+for gone in ("Glock-18", "Desert Eagle", "AK-47", "M4A4", "M4A1-S", "AWP |"):
+    assert all(gone not in r["skin"] for r in rw), "gun reward still in catalog: " + gone
+print("reward catalog: 10 knife rewards $150 to $100 with images: ok")
 print("reward holder static wiring (API, app.js, home.js, leaderboard.js, css): ok")
 print("REWARD HOLDERS TEST: ALL PASS")

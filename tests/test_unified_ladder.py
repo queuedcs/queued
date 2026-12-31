@@ -119,8 +119,8 @@ with db.connect() as conn:
     assert [r["holder"]["place"] for r in rewards] == list(range(1, 11))
     for i, p in enumerate(obj["players"]):
         assert p["place"] == i + 1 and p["reward"] == rewards[i]["skin"], (p["display_name"], p["reward"])
-    assert by[U4]["reward"] == "Glock-18 | Water Elemental (FT)"
-    assert by[U1]["reward"] == "Desert Eagle | Kumicho Dragon (FT)"
+    assert by[U4]["reward"] == "Survival Knife | Fade (Factory New)"
+    assert by[U1]["reward"] == "Falchion Knife | Blue Steel (Field-Tested)"
     print("2. unified leaderboard order + match counts + season reward holders: ok")
 
     # Legacy mode param ignored; region views share the same overall reward holders.
