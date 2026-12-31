@@ -780,7 +780,7 @@
     footer.className = 'site-footer';
     footer.innerHTML = '<div class="wrap footer-row">' +
       '<div><strong style="color:var(--text);letter-spacing:.1em">QUEUED</strong> · Invite only, solo queue ranked matchmaking platform. Verified Steam identities, real matches, real rewards, and free CS2 skins for top players at the end of each season.</div>' +
-      '<div class="footer-links"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/lobby">Play</a><a href="/leaderboard">Leaderboard</a><a href="/compare">Players</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a><a href="/beta">Beta Test</a><a href="https://www.youtube.com/@queuedcs" target="_blank" rel="noopener noreferrer">YouTube</a><a href="https://discord.gg/Wc38gUtye" target="_blank" rel="noopener noreferrer">Discord</a></div>' +
+      '<div class="footer-links"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/lobby">Play</a><a href="/leaderboard">Leaderboard</a><a href="/compare">Players</a><a href="/friends">Friends</a><a href="/forum">Forum</a><a href="/account">Account</a><a href="/support">Support</a><a href="/shop">Shop</a><a href="/beta">Beta Test</a><a href="https://www.youtube.com/@queuedcs" target="_blank" rel="noopener noreferrer">YouTube</a><a href="https://x.com/Queuedcs" target="_blank" rel="noopener noreferrer">X</a><a href="https://discord.gg/Wc38gUtye" target="_blank" rel="noopener noreferrer">Discord</a></div>' +
       '</div>';
     document.body.appendChild(footer);
 
