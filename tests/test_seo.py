@@ -199,7 +199,7 @@ assert "['/leaderboard', 'Leaderboards']" not in app_js and ">Leaderboards</a>" 
 print("Leaderboard + Players tab labels: ok")
 
 # Global footer tagline uses "ranked matchmaking platform" and carries the free CS2 skins phrase.
-assert "Invite only, solo queue ranked matchmaking platform. Verified Steam identities, real matches, real ELO, and free CS2 skins for top 10 players at the end of each season.</div>" in app_js, "footer tagline missing free CS2 skins phrase"
+assert "Invite only, solo queue ranked matchmaking platform. Verified Steam identities, real matches, real rewards, and free CS2 skins for top 10 players at the end of each season.</div>" in app_js, "footer tagline missing free CS2 skins phrase"
 assert "real matches, real stats." not in app_js and "Invite-only solo queue ranking platform." not in app_js, "old footer tagline still present"
 footer_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
 assert ".footer-row { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }" in footer_css, "footer row should be centered"
@@ -412,12 +412,22 @@ for name in ("index.html", "how-it-works.html", "leaderboard.html", "forum.html"
     assert 'rel="canonical" href="https://www.queuedcs.com/' in page_text
 assert "At season end, the top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in home
 assert "The top 10 ladder players earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in hiw
-assert "The top 10 players at season end earn free CS2 skins as seasonal Counter-Strike 2 skin rewards." in lb
+assert "Grind Matchmaking to climb the ELO ladder across NA, EU and Asia. Top 10 players at the end of each season receive free skin rewards!" in lb
+assert "Climb the CS2 ranked ELO ladder across NA, EU and Asia." not in lb
 assert "Talk free CS2 skins, Counter-Strike 2 skin rewards and everything else with the community." not in fo
 print("free CS2 skins SEO copy + keywords across pages: ok")
 
 # Front-end content audit (final copy pass).
 assert "Frames and backgrounds change how your profile looks" not in (ROOT / "static" / "shop.html").read_text(encoding="utf-8")
+# Shop: two gold/yellow background cosmetics + centered cosmetic cards.
+db_src = (ROOT / "db.py").read_text(encoding="utf-8")
+for needle in ('"bg-gilded", "Gilded Grid", "background"', '"bg-amber", "Amber Forge", "background"'):
+    assert needle in db_src, "db.py missing gold background cosmetic " + needle
+shop_css = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+for needle in (".bg-gilded {", ".bg-amber {", ".cos-body { padding: 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }"):
+    assert needle in shop_css, "app.css missing shop/background style " + needle
+profile_src = (ROOT / "static" / "js" / "profile.js").read_text(encoding="utf-8")
+assert "'bg-gilded', 'bg-amber'" in profile_src, "profile.js background whitelist missing new gold backgrounds"
 forum_html = (ROOT / "static" / "forum.html").read_text(encoding="utf-8")
 assert "Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas." in forum_html
 assert ">Discuss queue system, matchmaking, ranked ladder, map veto system and Queued future ideas.</p>" in forum_html

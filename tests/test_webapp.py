@@ -239,6 +239,8 @@ css = text("static/css/app.css")
 for needle in (
     ".play-top-row", ".play-top-card", ".webapp-window .site-header",
     ".webapp-window .site-footer", "grid-template-columns: 1fr 1fr",
+    ".play-top-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .55fr) minmax(0, .65fr);",
+    ".play-top-card.play-elo-card {", ".play-elo-value {", ".play-rewards-line {",
     ".webapp-actions { display: flex; flex-direction: column; align-items: center;",
     '.nav-links a[href="/lobby"].active { font-size: 16px; }',
     ".faq-no, .faq-yes, .faq-region-hi { font-family: var(--font-display); font-weight: 700; font-size: 28px;",
@@ -252,14 +254,18 @@ for needle in (
 assert "Pick the region where you are playing" not in lobby_html
 assert lobby_html.index('id="server-status-card"') < lobby_html.index('id="play-top-row"')
 row_html = lobby_html[lobby_html.index('id="play-top-row"'):lobby_html.index('id="referral-box"')]
-assert row_html.index('id="season-play"') < row_html.index('id="webapp-card"')
+assert row_html.index('id="season-play"') < row_html.index('id="play-elo-card"') < row_html.index('id="webapp-card"')
+assert 'id="play-elo-value"' in row_html and 'Current ELO' in row_html and '>Current ELO<' in row_html
+assert 'play-elo-card' in row_html and 'Current ELO' in row_html and 'rank-level' not in row_html
 assert 'class="server-status-card off"' in lobby_html and 'class="server-status-dot"' in lobby_html
 # Compact Server status chip lives in the header next to the NA/EU/Asia region selector (no banner row above the top row).
 head_html = lobby_html[lobby_html.index('class="section-head play-head"'):lobby_html.index('id="play-top-row"')]
 assert 'class="play-head-side"' in head_html and 'id="region-seg"' in head_html and 'id="server-status-card"' in head_html
 assert head_html.index('id="region-seg"') < head_html.index('id="server-status-card"')
 # Short Queue up subtext keeps the region selector + server status on the same row as the heading.
-assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard." in head_html
+assert "Grind Matchmaking to climb the ELO ladder across NA, EU and Asia." in head_html
+assert 'class="play-rewards-line">Top 10 players at the end of each season receive free skin rewards!</p>' in head_html
+assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard." not in head_html
 assert "Queue up while servers are open; accept, map veto and server setup start when the match is found." not in lobby_html
 assert "Players are matched only with others within 3,000 ELO of each other." not in head_html
 assert 'id="server-status-card"' not in row_html
@@ -324,15 +330,18 @@ for needle in ("DEFAULT_ALERT_SRC = '/assets/audio/match-alert.mp3'", "ALERT_DUR
     assert needle in lobby_js, "lobby.js missing default match alert / volume " + needle
 for needle in ('id="alert-test" type="button">Test match found alert</button>',
                'class="alert-test-row"', 'id="alert-volume" type="range" min="0" max="100" step="5" value="100"',
-               'id="alert-volume-val"', 'class="tiny muted alert-server-note"',
-               "Server list and ping appear here once real game servers are configured."):
+               'id="alert-volume-val"', 'class="field alert-file-field"',
+               'id="alert-file" accept="audio/*"'):
     assert needle in lobby_html, "lobby.html missing alert button/volume/note " + needle
+assert "Server list and ping appear here once real game servers are configured." not in lobby_html
+assert "alert-server-note" not in lobby_html
 assert 'id="alert-test"' in lobby_html and '>Test alert</button>' not in lobby_html
 for needle in (
     ".alert-test-row { display: flex; align-items: center; justify-content: center;",
     ".alert-volume { display: inline-flex; align-items: center;",
     '.alert-volume input[type="range"] { width: 118px;',
-    ".alert-server-note { margin-top: 10px; text-align: center; }",
+    ".alert-file-field { align-items: center; text-align: center; }",
+    "#alert-file::file-selector-button",
 ):
     assert needle in css, "app.css missing centered alert row/volume style " + needle
 alert_mp3 = ROOT / "static" / "assets" / "audio" / "match-alert.mp3"

@@ -76,7 +76,8 @@
       <div>
         <div class="eyebrow">Matchmaking</div>
         <h1 style="font-size:clamp(36px,6vw,60px)">Queue up</h1>
-        <p class="tiny muted" style="margin:4px 0 0">Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard.</p>
+        <p class="tiny muted" style="margin:4px 0 0">Grind Matchmaking to climb the ELO ladder across NA, EU and Asia.</p>
+        <p class="play-rewards-line">Top 10 players at the end of each season receive free skin rewards!</p>
       </div>
       <div class="play-head-side">
         <div class="region-pick">
@@ -94,10 +95,15 @@
     </div>
     <div class="play-top-row" id="play-top-row">
       <div id="season-play"></div>
+      <div class="play-top-card play-elo-card" id="play-elo-card">
+        <div class="eyebrow">Current ELO</div>
+        <div class="play-elo-value" id="play-elo-value">—</div>
+        <div class="play-elo-meta" id="play-elo-meta">Sign in to view ELO</div>
+      </div>
       <div class="play-top-card webapp-card" id="webapp-card">
         <div class="eyebrow">Web app</div>
-        <p style="margin:0 0 8px;font-weight:600">Use the web app for matchmaking</p>
-        <p class="tiny muted" id="webapp-note" style="margin:0 0 10px">No download or EXE — opens in its own window in any browser.</p>
+        <p class="webapp-title">Use the web app for matchmaking</p>
+        <p class="tiny muted webapp-note" id="webapp-note">No download or EXE — opens in its own window in any browser.</p>
         <div class="webapp-actions">
           <button class="btn btn-sm btn-primary" id="open-webapp-btn" type="button">Open web app</button>
           <span class="tiny muted" id="webapp-status"></span>
@@ -178,7 +184,7 @@
         <div class="kv"><span>Matchmaking</span><span id="mm-open">Closed</span></div>
         <div class="kv"><span>Search timer</span><span id="search-timer">Not searching</span></div>
         <div class="kv"><span>Match alert</span><span><label class="check-row"><input type="checkbox" id="alert-mute"> Mute</label></span></div>
-        <div class="field" style="margin-top:10px"><label class="tiny muted" for="alert-file">Custom alert sound (this browser)</label>
+        <div class="field alert-file-field" style="margin-top:10px"><label class="tiny muted" for="alert-file">Custom alert sound (this browser)</label>
           <input type="file" id="alert-file" accept="audio/*"></div>
         <div class="alert-test-row">
           <button class="btn btn-sm" id="alert-test" type="button">Test match found alert</button>
@@ -186,7 +192,6 @@
             <input id="alert-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Match found alert volume">
             <span id="alert-volume-val">100%</span></label>
         </div>
-        <div class="tiny muted alert-server-note">Server list and ping appear here once real game servers are configured.</div>
       </div>
     </div>
 

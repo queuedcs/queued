@@ -512,7 +512,9 @@ for gone_txt in ("within 3,000 ELO", "15,000", "15 tiers", "Supreme", "Sovereign
     assert gone_txt not in text("static/index.html"), "index still has old 15-tier/3,000 copy: " + gone_txt
     assert gone_txt not in text("static/how-it-works.html"), "how-it-works still has old 15-tier/3,000 copy: " + gone_txt
 lobby_html_elo = text("static/lobby.html")
-assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard." in lobby_html_elo
+assert "Grind Matchmaking to climb the ELO ladder across NA, EU and Asia." in lobby_html_elo
+assert "Top 10 players at the end of each season receive free skin rewards!" in lobby_html_elo
+assert "Ranked solo 5v5 matchmaking. Queue up, play on real servers, and climb the leaderboard." not in lobby_html_elo
 assert "Queue up while servers are open" not in lobby_html_elo and "Players are matched only with others within 3,000 ELO" not in lobby_html_elo
 # Home FAQ chart: 8 tiers, former Tier 8-15 colors in order, all glowing.
 idx = text("static/index.html")

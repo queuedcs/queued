@@ -473,6 +473,8 @@ DEFAULT_COSMETICS = [
     ("bg-grid", "Tactical Grid", "background", "free", 0, "Standard blue grid", "bg-grid", 1),
     ("bg-vector", "Vector Sweep", "background", "free", 0, "Diagonal blue sweep", "bg-vector", 2),
     ("bg-deep", "Deep Space", "background", "free", 0, "Midnight navy", "bg-deep", 3),
+    ("bg-gilded", "Gilded Grid", "background", "free", 0, "Gold-lit tactical grid with warm shimmer", "bg-gilded", 4),
+    ("bg-amber", "Amber Forge", "background", "free", 0, "Deep amber beams and golden glow", "bg-amber", 5),
     ("frame-none", "Standard Issue", "frame", "free", 0, "Clean blue edge", "frame-none", 10),
     ("frame-ice", "Ice Halo", "frame", "free", 0, "Glowing ice border", "frame-ice", 11),
     ("frame-corner", "Holo Edge", "frame", "free", 0, "Shifting holographic edge", "frame-corner", 12),

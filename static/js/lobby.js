@@ -565,6 +565,26 @@
     if (status) status.textContent = '';
   }
 
+  function renderPlayElo() {
+    const card = $('play-elo-card');
+    const val = $('play-elo-value');
+    const meta = $('play-elo-meta');
+    if (!card || !val) return;
+    const u = state.user || {};
+    const elo = Number(u.elo);
+    if (!u.steamid64 || u.elo == null || !isFinite(elo)) {
+      val.textContent = '—';
+      if (meta) meta.textContent = 'Sign in to view ELO';
+      card.style.removeProperty('--elo-color');
+      return;
+    }
+    const color = /^#[0-9a-fA-F]{6}$/.test(u.rankColor || '') ? u.rankColor : '#7fb6f0';
+    card.style.setProperty('--elo-color', color);
+    val.textContent = Q.fmt(elo);
+    const peak = Number(u.peak_elo);
+    if (meta) meta.textContent = isFinite(peak) && peak > 0 && u.peak_elo != null ? 'Peak ' + Q.fmt(peak) + ' ELO' : 'Your exact ladder ELO';
+  }
+
   function loadStoredRegionLock() {
     try {
       const raw = JSON.parse(localStorage.getItem(REGION_LOCK_KEY) || 'null');
@@ -990,6 +1010,7 @@
     renderRegion();
     renderMatchStatus();
     renderWebAppCard();
+    renderPlayElo();
     const webAppBtn = $('open-webapp-btn');
     if (webAppBtn) webAppBtn.addEventListener('click', function () { if (Q.openWebApp) Q.openWebApp(); });
     Q.seasonBanner($('season-play'), { hype: 'Warm up in the lobby' });
