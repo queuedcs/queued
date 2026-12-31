@@ -356,7 +356,7 @@ head = alert_mp3.read_bytes()[:3]
 assert head == b"ID3" or head[:2] == b"\xff\xfb", "default match alert is not an MP3"
 
 # Discord invite button: glowing blurple icon to the right of Upgrade / Upgraded in every header.
-for needle in ("https://discord.gg/kH34jE8V8X", 'class="discord-link"', 'target="_blank"', 'rel="noopener noreferrer"',
+for needle in ("https://discord.gg/Wc38gUtye", 'class="discord-link"', 'target="_blank"', 'rel="noopener noreferrer"',
                'aria-label="Join the Queued Discord"', "navExtra + discordLink"):
     assert needle in app_js, "app.js missing Discord invite button " + needle
 assert app_js.count("navExtra + discordLink") == 2, "Discord button must follow Upgrade/Upgraded in signed-in and signed-out headers"

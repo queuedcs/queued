@@ -218,11 +218,11 @@ assert ".footer-row { display: flex; flex-direction: column; align-items: center
 assert ".footer-links { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }" in footer_css, "footer links should be centered"
 for needle in (
     '<a href="https://www.youtube.com/@queuedcs" target="_blank" rel="noopener noreferrer">YouTube</a>',
-    '<a href="https://discord.gg/kH34jE8V8X" target="_blank" rel="noopener noreferrer">Discord</a>',
+    '<a href="https://discord.gg/Wc38gUtye" target="_blank" rel="noopener noreferrer">Discord</a>',
 ):
     assert needle in app_js, "footer missing social link: " + needle
 account_js = (ROOT / "static" / "js" / "account.js").read_text(encoding="utf-8")
-assert 'https://discord.gg/kH34jE8V8X' in account_js and "Join Queued Discord" in account_js, "account page missing Discord community link"
+assert 'https://discord.gg/Wc38gUtye' in account_js and "Join Queued Discord" in account_js, "account page missing Discord community link"
 print("footer tagline: ranked matchmaking + real rewards, centered + social links: ok")
 
 # Friends is account-scoped: not a header tab, lives in the signed-in account dropdown
